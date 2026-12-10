@@ -6,31 +6,31 @@ use std::ffi::c_void;
 
 use std::mem::size_of;
 
-use std::path::::{Path, PathBuf};
+use std::path::{Path, PathBuf};
 
-use windows::core::::{w, PCWSTR};
+use windows::core::{w, PCWSTR};
 
-use windows::Win32::Foundation::::{SIZE};
+use windows::Win32::Foundation::{SIZE};
 
-use windows::Win32::Graphics::Direct2D::Common::::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_PIXEL_FORMAT, D2D_SIZE_U};
+use windows::Win32::Graphics::Direct2D::Common::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_PIXEL_FORMAT, D2D_SIZE_U};
 
-use windows::Win32::Graphics::Direct2D::::{ID2D1Bitmap, ID2D1RenderTarget, D2D1_BITMAP_PROPERTIES};
+use windows::Win32::Graphics::Direct2D::{ID2D1Bitmap, ID2D1RenderTarget, D2D1_BITMAP_PROPERTIES};
 
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 
-use windows::Win32::Graphics::Gdi::::{DeleteObject, HGDIOBJ, HPALETTE};
+use windows::Win32::Graphics::Gdi::{DeleteObject, HGDIOBJ, HPALETTE};
 
-use windows::Win32::Graphics::Imaging::::{GUID_WICPixelFormat32bppPBGRA, IWICBitmapSource, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant, WICBitmapPaletteTypeCustom, WICBitmapUseAlpha, WICDecodeMetadataCacheOnDemand};
+use windows::Win32::Graphics::Imaging::{GUID_WICPixelFormat32bppPBGRA, IWICBitmapSource, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant, WICBitmapPaletteTypeCustom, WICBitmapUseAlpha, WICDecodeMetadataCacheOnDemand};
 
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 
-use windows::Win32::UI::Shell::::{IShellItemImageFactory, SHCreateItemFromParsingName, SHCreateMemStream, SHGetFileInfoW, ShellExecuteW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY};
+use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SHCreateMemStream, SHGetFileInfoW, ShellExecuteW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY};
 
-use windows::Win32::UI::WindowsAndMessaging::::{DestroyIcon, SW_SHOWNORMAL};
+use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, SW_SHOWNORMAL};
 
-use crate::config::::{resolve_resources_dir};
+use crate::config::{resolve_resources_dir};
 
-use crate::theme::::{AUTUMN_ICON_TINT};
+use crate::theme::{AUTUMN_ICON_TINT};
 
 
 

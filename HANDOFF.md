@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed. The desktop-widget overlay is detached from startup, event handling, timers and shutdown. The menu-bar Control Center/media path owns `SystemMediaEngine` directly; WASAPI loopback stays idle until visible VU is requested. Windows MSVC CI run `48603476469` passed all-target checking and test-binary compilation for commit `729e667`; the helper-module extraction in this commit is awaiting CI. CI compiles tests but does not execute the full suite; manual runtime smoke testing remains outstanding.
+Status: **Steps 1–4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed. The desktop-widget overlay is detached from startup, event handling, timers and shutdown. The menu-bar Control Center/media path owns `SystemMediaEngine` directly; WASAPI loopback stays idle until visible VU is requested. Windows MSVC CI run `48603476469` passed all-target checking and test-binary compilation for commit `729e667`; the first helper-module commit exposed an extra colon in generated grouped imports; the corrected follow-up is awaiting CI. CI compiles tests but does not execute the full suite; manual runtime smoke testing remains outstanding.
 
 ---
 
