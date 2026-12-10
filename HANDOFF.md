@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — empty-space menu is limited to menu-bar actions and basic Windows shortcuts |
-| 4 | Delete products + wire-out | ❌ Not started |
+| 4 | Delete products + wire-out | 🟡 Tray menu pruned; module wire-out not started |
 | 5 | Repo / asset cleanup | ❌ Not started |
 | 6 | Verify | 🟡 `cargo check` green; `cargo test` = 214 pass / 8 fail (see §7) |
 
@@ -137,9 +137,9 @@ Remove from `src/main.rs` (current reference counts):
 - onboarding — 29 refs (now redirected to `menu_bar_ui`, so mostly deletable)
 - `WM_APP_PALETTE_UPDATED` handlers
 
-Tray menu cleanup (`main.rs` ~4156 `show_tray_menu`, ~4362–4390 handler):
-keep Open settings / Start with Windows / Quit; drop video-wallpaper, game-mode,
-onboarding, export-logs entries or retarget them.
+Tray menu cleanup is complete in `src/main.rs`: it now contains only Menu Bar Settings, Start with Windows, and Quit. Removed the taskbar-mode, taskbar-shape, widgets, video-wallpaper, game-mode, onboarding, diagnostics/export, and taskbar-now controls and their tray dispatch code.
+
+A Windows MSVC `cargo check --locked` GitHub Actions workflow was added at `.github/workflows/windows-check.yml` so this branch can be compiled on a Windows runner.
 
 Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 `desktop_widgets.rs`, `soundscapes.rs`, `suites.rs`, `rainmeter_*`, `widgets_*`,
