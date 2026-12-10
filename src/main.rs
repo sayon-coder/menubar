@@ -6,7 +6,6 @@ mod dcomp_surface;
 mod diagnostics;
 mod dock_themes;
 mod glass_menu;
-mod horology_config;
 mod liquid_backdrop;
 mod mac_dock;
 mod menu_bar_ui;

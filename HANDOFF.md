@@ -273,3 +273,10 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - The field was not part of the active animation model: `anim_fps`, `anim_frame_ms`, `dock_anim_fps` and `effective_anim_fps` provide the actual runtime behavior. Removed only the orphaned write and old-field assertions; all frame-rate cadence, clamping, INI `anim_fps` round-trip and legacy unknown-key handling remain tested.
 - The old `viz_eco_fps=1` INI test fixture remains deliberately, confirming that this removed legacy key is harmless and ignored.
 - Follow-up Windows CI is pending for this repair commit.
+
+### Horology preference catalogue removal — this commit
+
+- Deleted `src/horology_config.rs`, the remaining data-only catalogue of 10 Horology themes and per-part bezel/dial preferences. The desktop widgets that consumed this schema were already removed; no active renderer or menu-bar surface referenced it.
+- Removed `mod horology_config;` from `main.rs` and the dead `ThemePalette::for_horology` adapter from `theme.rs`.
+- Kept the distinct `TaskbarTheme::SwissHorologyDock`, `SkeletonHorologyCalibre` and shared `realistic_pbr` taskbar theme materials; those still feed the visible menu-bar/taskbar theme system and are not the removed per-widget Horology catalogue.
+- CI status for the preceding FPS-compatibility repair is still pending at commit preparation time; this deletion is dependency-audited and will be validated by the next Windows CI run.
