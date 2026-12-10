@@ -6082,7 +6082,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                                 }
                             }
                         }
-
+                    }
                 }
             }
         }
