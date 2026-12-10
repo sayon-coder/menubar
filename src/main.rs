@@ -90,7 +90,7 @@ use config::{
 };
 use mac_dock::{MacDockAction, MacDockEngine};
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
-use settings_ui::{SettingsCommand, SettingsController, StudioTab, WidgetPage};
+use settings_ui::{SettingsCommand, SettingsController};
 use system_media::CcAction;
 use taskbar_hide::{
     has_maximized_or_fullscreen_on_monitor, has_maximized_or_fullscreen_window,
@@ -1825,7 +1825,7 @@ unsafe extern "system" fn global_wnd_proc(
             state.widgets.sync_cfg_snapshot(&state.config);
             schedule_config_save(state);
             sync_clock_24h_if_changed(state);
-            state.settings.sync_from_config(&state.config);
+            state.menu_bar_ui.sync_from_config(&state.config);
             LRESULT(0)
         }
         WM_APP_ENSURE_WIDGETS_Z => {
@@ -1838,62 +1838,9 @@ unsafe extern "system" fn global_wnd_proc(
             state.widgets.sync_cfg_snapshot(&state.config);
             refresh_widget_cover_state(state);
             schedule_config_save(state);
-            state.settings.sync_from_config(&state.config);
+            state.menu_bar_ui.sync_from_config(&state.config);
             if wparam.0 != 0 {
-                sync_studio_live(state);
-                match wparam.0 {
-                    1 => state.settings.open_tab(
-                        &state.config,
-                        state.hider.is_hidden,
-                        StudioTab::DesktopWidgets,
-                        WidgetPage::CustomizeApps,
-                    ),
-                    2 => state.settings.open_tab(
-                        &state.config,
-                        state.hider.is_hidden,
-                        StudioTab::DesktopWidgets,
-                        WidgetPage::MusicFolders,
-                    ),
-                    3 => state.settings.open_tab(
-                        &state.config,
-                        state.hider.is_hidden,
-                        StudioTab::DesktopWidgets,
-                        WidgetPage::CustomizeControlCenter,
-                    ),
-                    4 => state.settings.open_tab(
-                        &state.config,
-                        state.hider.is_hidden,
-                        StudioTab::Wallpaper,
-                        WidgetPage::Gallery,
-                    ),
-                    5 => state.settings.open_tab(
-                        &state.config,
-                        state.hider.is_hidden,
-                        StudioTab::DesktopWidgets,
-                        WidgetPage::PickInstalledApp,
-                    ),
-                    n if (10..24).contains(&n) => {
-                        if let Some(id) = crate::widgets_extra::ExtWidgetId::from_idx(n - 10) {
-                            state.settings.open_tab(
-                                &state.config,
-                                state.hider.is_hidden,
-                                StudioTab::DesktopWidgets,
-                                WidgetPage::ExtFolders(id),
-                            );
-                        }
-                    }
-                    n if (30..30 + crate::config::RainmeterSkinId::COUNT).contains(&n) => {
-                        if let Some(id) = crate::config::RainmeterSkinId::from_idx(n - 30) {
-                            state.settings.open_custom_skin(
-                                &state.config,
-                                state.hider.is_hidden,
-                                id,
-                            );
-                        }
-                    }
-                    _ => state.settings.open(&state.config, state.hider.is_hidden),
-                }
-                maybe_auto_check_updates_on_open(state, false);
+                state.menu_bar_ui.open(&state.config);
                 update_viz_timer(state);
             }
             LRESULT(0)
@@ -2719,7 +2666,7 @@ unsafe extern "system" fn global_wnd_proc(
                 WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
                     if !mac_dock::is_tray_overflow_suppressing_tray_click() {
                         sync_studio_live(state);
-                        state.settings.open(&state.config, state.hider.is_hidden);
+                        state.menu_bar_ui.open(&state.config);
                         maybe_auto_check_updates_on_open(state, false);
                     }
                 }
@@ -2998,7 +2945,7 @@ fn toggle_taskbar_manual(state: &mut AppState) {
     }
     schedule_config_save(state);
     evaluate_mode_and_apply(state, true);
-    state.settings.sync_from_config(&state.config);
+    state.menu_bar_ui.sync_from_config(&state.config);
 }
 
 fn handle_settings_command(state: &mut AppState, cmd: SettingsCommand, prev_pill: PillMode) {
@@ -3496,7 +3443,7 @@ fn handle_dock_action(state: &mut AppState, act: MacDockAction) {
             sync_clock_24h_if_changed(state);
             evaluate_mode_and_apply(state, true);
             state.widgets.apply_config(&state.config);
-            state.settings.sync_from_config(&state.config);
+            state.menu_bar_ui.sync_from_config(&state.config);
             sync_studio_live(state);
         }
         MacDockAction::TraySetVolume(v) => {
