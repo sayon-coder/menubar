@@ -184,7 +184,21 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 
 ---
 
-## 5. Toolchain notes (this machine)
+## 5. User build / runtime requirement
+
+The end user should **not** install Rust, Cargo, Visual Studio Build Tools, the Windows SDK,
+Inno Setup or .NET just to run AutumnBar. The intended delivery is one standalone
+`AutumnDeck.exe`; Windows CI builds it using the MSVC Rust toolchain and uploads it as
+the `AutumnBar-Windows-x64` workflow artifact. The release workflow sets
+`-C target-feature=+crt-static` to statically link the supported MSVC C runtime.
+
+The main executable can also act as its own recovery watchdog when no sibling
+`AutumnWatchdog.exe` exists: it relaunches itself using the `--watchdog` argument.
+The menu-bar-only build does not require the old `AutumnXamlTap.dll` taskbar-style injection
+component for its intended no-taskbar-modification path. Only `AutumnDeck.exe` should be
+placed in the user's Startup folder after a successful runtime smoke test.
+
+## 6. Toolchain notes (this machine)
 
 - `cargo 1.100.1`, Rustup home `C:\Users\USER\.rustup`.
 - Default toolchain is **`stable-x86_64-pc-windows-gnu`**; `stable-x86_64-pc-windows-msvc`
@@ -199,7 +213,7 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 
 ---
 
-## 7. Test updates
+## 8. Test updates
 
 The eight baseline failures listed in the original handoff were tied to retired dock geometry
 and the legacy Studio UI. Those eight obsolete tests have been removed from
@@ -222,7 +236,7 @@ Control Center actions, clock/calendar, settings live-apply, tray Quit and start
 
 ---
 
-## 6. Suggested working order
+## 7. Suggested working order
 
 1. Step 3 is complete; retain the menu-only context menu and verify the four style options.
 2. Continue Step 4 in dependency-aware slices: remove wallpaper call sites and timers first,
