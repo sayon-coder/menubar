@@ -29,7 +29,7 @@ jobs:
       - name: Validate packaging PowerShell syntax
         shell: pwsh
         run: |
-          $files = @("build.ps1", "package.ps1")
+          $files = @("build.ps1", "package.ps1", "assets/generate_icon.ps1")
           foreach ($file in $files) {
             $tokens = $null
             $parseErrors = $null
