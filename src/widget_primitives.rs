@@ -96,39 +96,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows_numerics::{Matrix3x2, Vector2};
 
 use crate::config::{
-    resolve_resources_dir, self_exe_path, AppConfig, AppShortcut, ClockAlign, ClockElemId,
+    resolve_resources_dir, self_exe_path, AppConfig, ClockAlign, ClockElemId,
     ClockElemTransform, ClockStyle, MacDockHideMode, TaskbarMode, TaskbarVizStyle,
 };
-use crate::dcomp_surface::DCompSwapSurface;
-use crate::system_media::{CcAction, CcSnapshot, MediaSnapshot, SystemMediaEngine};
+use crate::system_media::MediaSnapshot;
 use crate::taskbar_styler::{paint_widget_elemental_fx, VizSnapshot};
-use crate::theme::{
-    resolve_apps_icon_tint, resolve_apps_palette, resolve_clock_palette, resolve_palette_for,
-    tint_u64_key, ThemePalette, AUTUMN_ICON_TINT,
-};
+use crate::theme::ThemePalette;
 
-use crate::widget_config::{ExtWidgetId, EXT_WIDGET_COUNT};
+use crate::widget_config::ExtWidgetId;
 
 
-pub(crate) use crate::bar_render_support::{
-    apply_duotone_tint_pbgra,
-    launch_app_path,
-    load_app_bitmap_for_path,
-    load_app_bitmap_for_path_tinted,
-    load_app_pixels_for_path,
-    load_custom_icon_file_pbgra,
-    load_png_bytes_pixels,
-    load_png_file_pixels,
-    pbgra_pixels_to_d2d_tinted,
-    trim_transparent_icon_pbgra,
-    wic_src_to_d2d,
-    wic_src_to_d2d_tinted,
-    wic_src_to_pbgra_pixels,
-    load_shell_item_pixels,
-    EMBED_ICON_SETTINGS,
-    EMBED_ICON_GEMINI,
-    EMBED_ICON_WISPR
-};
+
 
 const EMBED_FONTS: [&[u8]; 9] = [
     include_bytes!(r"..\assets\fonts\Morganite Bold.ttf"),
@@ -145,14 +123,9 @@ const EMBED_FONTS: [&[u8]; 9] = [
 
 const PT_TO_PX_DOC_PAD: f32 = 96.0 / 72.0;
 pub const PT_TO_PX: f32 = PT_TO_PX_DOC_PAD; // Rainmeter specifies FontSize in pt; DirectWrite uses DIPs (96 DPI px).
-const SC_MINIMIZE_CMD: usize = 0xF020;
 
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
-}
-
-fn filetime_to_u64(ft: FILETIME) -> u64 {
-    ((ft.dwHighDateTime as u64) << 32) | (ft.dwLowDateTime as u64)
 }
 
 pub fn rgba_u8(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
@@ -795,294 +768,6 @@ unsafe fn draw_layout_with_shadow(
     rt.DrawTextLayout(Vector2 { X: x, Y: y }, layout, br, D2D1_DRAW_TEXT_OPTIONS_NONE);
 }
 
-pub fn derive_app_name(path: &str) -> String {
-    let lower = path.trim().to_ascii_lowercase();
-    if lower == "ms-settings:" {
-        return "Settings".to_string();
-    }
-    if lower == "explorer.exe" {
-        return "Files".to_string();
-    }
-    Path::new(path.trim())
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .filter(|s| !s.is_empty())
-        .unwrap_or("App")
-        .to_string()
-}
-
-pub fn pick_app_file(owner: HWND) -> Option<String> {
-    let mut buf = vec![0u16; 520];
-    let filter = to_wide("Apps & Shortcuts (*.exe;*.lnk;*.url)\0*.exe;*.lnk;*.url\0All Files (*.*)\0*.*\0");
-    let title = to_wide("Select App, Shortcut, or URL to Add");
-    let mut ofn = OPENFILENAMEW {
-        lStructSize: size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: owner,
-        lpstrFilter: PCWSTR(filter.as_ptr()),
-        lpstrFile: PWSTR(buf.as_mut_ptr()),
-        nMaxFile: buf.len() as u32,
-        lpstrTitle: PCWSTR(title.as_ptr()),
-        Flags: OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_NODEREFERENCELINKS,
-        ..Default::default()
-    };
-    let ok = unsafe { GetOpenFileNameW(&mut ofn).as_bool() };
-    if ok {
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        let s = String::from_utf16_lossy(&buf[..end]).trim().to_string();
-        if !s.is_empty() {
-            return Some(s);
-        }
-    }
-    None
-}
-
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InstalledAppInfo {
-    pub name: String,
-    pub path: String,
-}
-
-unsafe fn pwstr_to_string_free(p: PWSTR) -> String {
-    if p.is_null() {
-        return String::new();
-    }
-    let mut len = 0usize;
-    while *p.0.add(len) != 0 {
-        len += 1;
-    }
-    let s = String::from_utf16_lossy(std::slice::from_raw_parts(p.0, len));
-    CoTaskMemFree(Some(p.0 as *const c_void));
-    s
-}
-
-/// Enumerates all installed applications visible in Windows `Applications` (`shell:AppsFolder`),
-/// including Store/UWP/MSIX packages, Electron/Squirrel apps, and Start Menu Win32 shortcuts.
-pub fn enumerate_installed_apps() -> Vec<InstalledAppInfo> {
-    unsafe {
-        let com_ok = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
-        let mut out: Vec<InstalledAppInfo> = Vec::new();
-        let mut seen: HashSet<String> = HashSet::new();
-
-        if let Ok(folder) =
-            SHGetKnownFolderItem::<IShellItem>(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)
-        {
-            if let Ok(enum_items) = folder.BindToHandler::<_, IEnumShellItems>(None, &BHID_EnumItems)
-            {
-                let mut batch: [Option<IShellItem>; 32] = std::array::from_fn(|_| None);
-                loop {
-                    let mut fetched = 0u32;
-                    let hr = enum_items.Next(&mut batch, Some(&mut fetched));
-                    let count = fetched as usize;
-                    if count == 0 {
-                        break;
-                    }
-                    for item_opt in &mut batch[..count] {
-                        if let Some(item) = item_opt.take() {
-                            let name = item
-                                .GetDisplayName(SIGDN_NORMALDISPLAY)
-                                .ok()
-                                .map(|p| pwstr_to_string_free(p).trim().to_string())
-                                .unwrap_or_default();
-                            if name.is_empty() {
-                                continue;
-                            }
-                            let rel = item
-                                .GetDisplayName(SIGDN_PARENTRELATIVEPARSING)
-                                .ok()
-                                .map(|p| pwstr_to_string_free(p).trim().to_string())
-                                .unwrap_or_default();
-                            let abs = item
-                                .GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING)
-                                .ok()
-                                .map(|p| pwstr_to_string_free(p).trim().to_string())
-                                .unwrap_or_default();
-
-                            // Skip bare web documentation URLs often dumped into Start Menu folders
-                            let low_rel = rel.to_ascii_lowercase();
-                            let low_abs = abs.to_ascii_lowercase();
-                            if low_rel.starts_with("http://")
-                                || low_rel.starts_with("https://")
-                                || low_abs.starts_with("http://")
-                                || low_abs.starts_with("https://")
-                            {
-                                continue;
-                            }
-
-                            let launch_path = if !rel.is_empty() {
-                                if rel.contains(":\\") || rel.starts_with("\\\\") {
-                                    rel
-                                } else {
-                                    format!(r"shell:AppsFolder\{}", rel)
-                                }
-                            } else if !abs.is_empty() {
-                                abs
-                            } else {
-                                continue;
-                            };
-
-                            let dedup_key = format!(
-                                "{}|{}",
-                                name.to_ascii_lowercase(),
-                                launch_path.to_ascii_lowercase()
-                            );
-                            if seen.insert(dedup_key) {
-                                out.push(InstalledAppInfo {
-                                    name,
-                                    path: launch_path,
-                                });
-                            }
-                        }
-                    }
-                    if hr.is_err() || count < batch.len() {
-                        break;
-                    }
-                }
-            }
-        }
-
-        out.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()));
-        if com_ok {
-            CoUninitialize();
-        }
-        out
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-pub struct AppIconPool {
-    cache: HashMap<String, Option<ID2D1Bitmap>>,
-}
-
-impl AppIconPool {
-    pub fn new() -> Self {
-        Self {
-            cache: HashMap::new(),
-        }
-    }
-
-    pub fn invalidate(&mut self) {
-        self.cache.clear();
-    }
-
-    pub fn get(&self, path: &str) -> Option<&ID2D1Bitmap> {
-        self.cache.get(path)?.as_ref()
-    }
-
-    pub unsafe fn sync_paths(
-        &mut self,
-        paths: &[&str],
-        wic: Option<&IWICImagingFactory>,
-        rt: &ID2D1RenderTarget,
-    ) {
-        let Some(w) = wic else {
-            return;
-        };
-        if self.cache.len() >= 96 {
-            self.cache.clear();
-        }
-        for &p in paths {
-            if !self.cache.contains_key(p) {
-                let bmp = load_app_bitmap_for_path(w, rt, p, false);
-                self.cache.insert(p.to_string(), bmp);
-            }
-        }
-    }
-}
-
-struct CachedAppIconSlot {
-    path: String,
-    prefer_themed_png: bool,
-    raw_pixels: Option<(u32, u32, Vec<u8>, bool)>,
-    tint_key: u64,
-    bmp: Option<ID2D1Bitmap>,
-}
-
-pub struct AppIconCache {
-    slots: Vec<Option<CachedAppIconSlot>>,
-}
-
-impl AppIconCache {
-    pub fn new() -> Self {
-        Self { slots: Vec::new() }
-    }
-
-    pub fn invalidate(&mut self) {
-        self.slots.clear();
-    }
-
-    pub fn slot(&self, idx: usize) -> Option<&ID2D1Bitmap> {
-        self.slots.get(idx)?.as_ref()?.bmp.as_ref()
-    }
-
-    pub unsafe fn sync_apps(
-        &mut self,
-        apps: &[AppShortcut],
-        wic: Option<&IWICImagingFactory>,
-        rt: &ID2D1RenderTarget,
-        tint: Option<((u8, u8, u8), (u8, u8, u8))>,
-    ) {
-        let target_key = tint_u64_key(tint);
-        let prefer_themed_png = tint.is_some();
-        self.slots.resize_with(apps.len(), || None);
-        for (idx, app) in apps.iter().enumerate() {
-            let need_shell_load = match &self.slots[idx] {
-                Some(entry) => {
-                    entry.path != app.path || entry.prefer_themed_png != prefer_themed_png
-                }
-                None => true,
-            };
-            if need_shell_load {
-                if let Some(w) = wic {
-                    let raw_pixels = load_app_pixels_for_path(w, &app.path, prefer_themed_png);
-                    let bmp = raw_pixels.as_ref().and_then(|(pw, ph, buf, pre_autumn)| {
-                        let eff_tint = if *pre_autumn && tint == Some(AUTUMN_ICON_TINT) {
-                            None
-                        } else {
-                            tint
-                        };
-                        pbgra_pixels_to_d2d_tinted(rt, *pw, *ph, buf, eff_tint)
-                    });
-                    // Cache both hits and misses (None) so missing icons never repeat Shell COM lookups per frame.
-                    self.slots[idx] = Some(CachedAppIconSlot {
-                        path: app.path.clone(),
-                        prefer_themed_png,
-                        raw_pixels,
-                        tint_key: target_key,
-                        bmp,
-                    });
-                }
-            } else if let Some(entry) = self.slots[idx].as_mut() {
-                if entry.tint_key != target_key {
-                    // Pure in-RAM duotone re-tint: zero Shell COM IPC or disk reads during Hue slider drags!
-                    entry.bmp = entry.raw_pixels.as_ref().and_then(|(pw, ph, buf, pre_autumn)| {
-                        let eff_tint = if *pre_autumn && tint == Some(AUTUMN_ICON_TINT) {
-                            None
-                        } else {
-                            tint
-                        };
-                        pbgra_pixels_to_d2d_tinted(rt, *pw, *ph, buf, eff_tint)
-                    });
-                    entry.tint_key = target_key;
-                }
-            }
-        }
-    }
-}
-
 /// Zero-allocation deterministic FNV-1a key builder for cached widget foreground bitmaps.
 pub struct FgKeyHasher(u64);
 
@@ -1402,49 +1087,6 @@ impl WidgetFgCacheSlot {
     }
 }
 
-pub struct WidgetFgBmpCache {
-    pub cache_gen: u64,
-    pub clock: WidgetFgCacheSlot,
-    pub clock_sec: [WidgetFgCacheSlot; 2],
-    pub apps: WidgetFgCacheSlot,
-    pub vitals: WidgetFgCacheSlot,
-    pub cc: WidgetFgCacheSlot,
-    pub music: WidgetFgCacheSlot,
-    pub ext: [WidgetFgCacheSlot; EXT_WIDGET_COUNT],
-}
-
-impl Default for WidgetFgBmpCache {
-    fn default() -> Self {
-        Self {
-            cache_gen: 1,
-            clock: WidgetFgCacheSlot::default(),
-            clock_sec: [WidgetFgCacheSlot::default(), WidgetFgCacheSlot::default()],
-            apps: WidgetFgCacheSlot::default(),
-            vitals: WidgetFgCacheSlot::default(),
-            cc: WidgetFgCacheSlot::default(),
-            music: WidgetFgCacheSlot::default(),
-            ext: std::array::from_fn(|_| WidgetFgCacheSlot::default()),
-        }
-    }
-}
-
-impl WidgetFgBmpCache {
-    pub fn clear(&mut self) {
-        self.cache_gen = self.cache_gen.wrapping_add(1).max(1);
-        self.clock.clear();
-        for s in &mut self.clock_sec {
-            s.clear();
-        }
-        self.apps.clear();
-        self.vitals.clear();
-        self.cc.clear();
-        self.music.clear();
-        for slot in &mut self.ext {
-            slot.clear();
-        }
-    }
-}
-
 /// Computes the extra bounding margin required by Pen Canvas per-element offsets/scales.
 pub fn elem_transforms_pad(transforms: &[ClockElemTransform], s: f32) -> f32 {
     let mut max_off = 0.0f32;
@@ -1456,54 +1098,6 @@ pub fn elem_transforms_pad(transforms: &[ClockElemTransform], s: f32) -> f32 {
         }
     }
     max_off
-}
-
-/// Builds a tight axis-aligned clip rectangle around a widget (respecting Pen Canvas element
-/// offsets) so GPU rasterization and glows never span across the full-monitor overlay surface.
-pub fn widget_clip_rect_with_transforms(
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-    base_pad: f32,
-    transforms: &[ClockElemTransform],
-    s: f32,
-) -> D2D_RECT_F {
-    let mut x0 = x - base_pad;
-    let mut y0 = y - base_pad;
-    let mut x1 = x + w + base_pad;
-    let mut y1 = y + h + base_pad;
-    for tr in transforms {
-        if tr.visible && (tr.dx != 0 || tr.dy != 0 || tr.scale_pct != 100) {
-            let tx = tr.dx as f32 * s;
-            let ty = tr.dy as f32 * s;
-            let epad = base_pad * (tr.scale_pct as f32 / 100.0).max(1.0);
-            x0 = x0.min(x + tx - epad);
-            y0 = y0.min(y + ty - epad);
-            x1 = x1.max(x + w + tx + epad);
-            y1 = y1.max(y + h + ty + epad);
-        }
-    }
-    D2D_RECT_F {
-        left: x0.floor(),
-        top: y0.floor(),
-        right: x1.ceil(),
-        bottom: y1.ceil(),
-    }
-}
-
-fn widget_viz_has_active_motion(
-    fx_viz: Option<&VizSnapshot>,
-    live_material_anim: bool,
-) -> bool {
-    fx_viz
-        .map(|v| {
-            v.hover_mix > 0.004
-                || v.hover_active
-                || v.ripples.iter().any(|r| r.active)
-                || (live_material_anim && v.phase > 0.0001)
-        })
-        .unwrap_or(false)
 }
 
 pub fn dt_logical_size(cfg: &AppConfig) -> (f32, f32) {
@@ -1666,66 +1260,6 @@ pub(crate) fn rim_gradient_stops(
             D2D1_GRADIENT_STOP { position: 0.55, color: pal.text_col(r_base * 0.24) },
             D2D1_GRADIENT_STOP { position: 1.0, color: pal.deep_col(r_base * 0.60) },
         ]
-    }
-}
-
-#[inline]
-unsafe fn draw_sun_orb_bar(
-    rt: &ID2D1RenderTarget,
-    bar_x: f32,
-    bar_y: f32,
-    bar_w: f32,
-    bar_h: f32,
-    sec: u32,
-    s: f32,
-    pal: &ThemePalette,
-) {
-    let sec_pct = (sec as f32 / 59.0).clamp(0.02, 1.0);
-    let fill_w = (bar_w * sec_pct).max(bar_h);
-    let r = bar_h * 0.5;
-    let active_tr = current_active_elem_tr();
-    let track_rr = D2D1_ROUNDED_RECT {
-        rect: D2D_RECT_F { left: bar_x, top: bar_y, right: bar_x + bar_w, bottom: bar_y + bar_h },
-        radiusX: r,
-        radiusY: r,
-    };
-    let track_col = elem_col_rgba(
-        active_tr.and_then(|t| t.color_rgb),
-        0.18,
-        rgba_u8(pal.text_primary.0, pal.text_primary.1, pal.text_primary.2, 0.14),
-    );
-    if let Ok(track_br) = rt.CreateSolidColorBrush(&track_col, None) {
-        rt.FillRoundedRectangle(&track_rr, &track_br);
-    }
-    let fill_rr = D2D1_ROUNDED_RECT {
-        rect: D2D_RECT_F { left: bar_x, top: bar_y, right: bar_x + fill_w, bottom: bar_y + bar_h },
-        radiusX: r,
-        radiusY: r,
-    };
-    let (c1, c2, ang) = resolve_elem_grad_colors(
-        active_tr.as_ref(),
-        1.0,
-        pal.deep_col(1.0),
-        pal.light_col(1.0),
-    );
-    let bar_stops = [
-        D2D1_GRADIENT_STOP { position: 0.0, color: c1 },
-        D2D1_GRADIENT_STOP { position: 1.0, color: c2 },
-    ];
-    let (gp0, gp1) = grad_endpoints_for_rect((bar_x, bar_y, bar_x + fill_w, bar_y + bar_h), ang);
-    if let Some(fill_br) = create_linear_grad(rt, gp0, gp1, &bar_stops) {
-        rt.FillRoundedRectangle(&fill_rr, &fill_br);
-    }
-    let orb_pt = Vector2 { X: bar_x + fill_w, Y: bar_y + r };
-    let halo_col = D2D1_COLOR_F { a: 0.28, ..c2 };
-    if let Ok(halo_br) = rt.CreateSolidColorBrush(&halo_col, None) {
-        rt.FillEllipse(&D2D1_ELLIPSE { point: orb_pt, radiusX: 7.0 * s, radiusY: 7.0 * s }, &halo_br);
-    }
-    if let Ok(g_br) = rt.CreateSolidColorBrush(&c2, None) {
-        rt.FillEllipse(&D2D1_ELLIPSE { point: orb_pt, radiusX: 3.5 * s, radiusY: 3.5 * s }, &g_br);
-    }
-    if let Ok(c_br) = rt.CreateSolidColorBrush(&pal.text_col(1.0), None) {
-        rt.FillEllipse(&D2D1_ELLIPSE { point: orb_pt, radiusX: 1.8 * s, radiusY: 1.8 * s }, &c_br);
     }
 }
 

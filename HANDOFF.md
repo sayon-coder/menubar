@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced.** Wallpaper, Studio, updater and soundscape runtimes are removed. Persisted extended-widget models live in `widget_config.rs`. The uninstantiated desktop overlay module has now been deleted; its remaining shared Direct2D/DirectWrite, transform/cache/layout, Dynamic Island media and time helpers are extracted into `widget_primitives.rs`. Windows CI run `48607286883` passed the config extraction; CI for this helper-module extraction is pending. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced; desktop overlay deletion and primitive extraction are Windows-CI verified.** `desktop_widgets.rs` is deleted, and shared Direct2D/DirectWrite, transform/cache/layout, Dynamic Island media and time support is in `widget_primitives.rs`. CI run `48608033316` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for commit `4172c41`. This follow-up removes app enumeration/icon caches and overlay-only helpers; CI for this cleanup is pending. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -117,6 +117,8 @@ The underlying dock engine and its broader dock-related helpers remain in the so
 
 ### Step 4 — Legacy product runtime removal (partial) ✅
 
+- Windows MSVC run `48608033316` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for the overlay-removal/helper-extraction commit `4172c41`. This workflow compiles test binaries but does not execute the full test suite.
+
 **CI follow-up (run `48606546107`, failed; corrected).** The schema split initially missed `encode_search_query` and broke the legacy `ExtWidgetTheme`/`ExtWidgetConfig` paths. Commit `ed1d135` made the encoder crate-visible and restored type compatibility exports. The duplicate test attribute was removed in `cc29a93`. Windows MSVC run `48607286883` passed all-target checking and test-binary compilation for `cc29a93`.
 
 Removed from `src/main.rs` and the repository:
@@ -136,7 +138,7 @@ Remaining dependency work:
 - `src/desktop_widgets.rs` has been deleted. The overlay had already been detached from `main.rs`; the shared helpers still needed by the menu bar, Quick Settings, clock/media rendering, suite previews and Rainmeter renderers now live in `src/widget_primitives.rs`.
 - `widget_primitives.rs` retains DirectWrite font/text-format support, foreground-cache primitives, transform/layout helpers, Dynamic Island media rendering, `WidgetHitZone`, `LocalTimeInfo` and `chrono_local`. App launching/icon decoding remains separately owned by `src/bar_render_support.rs`.
 - All remaining consumers (`widgets_extra.rs`, `widgets_phase2.rs`, `suites.rs`, `horology_widgets.rs`, the three Rainmeter renderer modules and `main.rs`) import from `widget_primitives.rs`; no active source module should reference `desktop_widgets`.
-- The old desktop overlay renderer and its module-local tests are removed. The new helper module is a temporary compatibility layer; prune unused helpers only after CI confirms the extraction.
+- The old desktop overlay renderer and its module-local tests are removed. A follow-up trim deleted unused Start Menu app enumeration/icon-cache classes, the obsolete overlay bitmap-cache wrapper, and overlay-only clip/ambient/sun-orb helpers from `widget_primitives.rs`. The retained helper module should stay limited to APIs imported by active menu-bar, media, clock and skin-renderer consumers.
 - `src/mac_dock.rs` remains the host for top-bar rendering, menu popovers and dock internals; keep it until unused bottom-dock code can be isolated safely.
 - Trim inert wallpaper/soundscape/smart-rule config fields and legacy INI handling only after checking migration and palette-matching behavior.
 - Review `src/theme.rs`, `src/dock_themes.rs`, `src/suites.rs`, `src/rainmeter_*`, `src/widgets_*` and `src/horology_*` after widget extraction.
