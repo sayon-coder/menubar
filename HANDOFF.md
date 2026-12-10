@@ -244,3 +244,7 @@ Keep the app compiling after every slice.
 - `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
 - `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4` remain only because the wallpaper implementation/packaging still references that product path. Remove them with the wallpaper feature and packaging edits, not separately.
 - The Step 3 code edit is committed but has not been built or exercised on Windows in this session. The last known test result remains the pre-Step-3 baseline of 214 passed / 8 failed.
+
+## 9. Build verification automation
+
+Added `.github/workflows/autumnbar-ci.yml` to compile on `windows-latest` with the stable MSVC Rust toolchain for pushes to `main`, pull requests, and manual dispatch. It runs `cargo check --locked --all-targets` and `cargo test --locked --no-run`. The workflow deliberately compiles test binaries without executing the known 214-pass / 8-fail legacy test baseline; once those tests are reconciled, add a full `cargo test --locked` gate.
