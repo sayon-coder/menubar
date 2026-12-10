@@ -239,6 +239,7 @@ Keep the app compiling after every slice.
 
 - Tracked files: 76.
 - Tracked content size: approximately 12.23 MiB (GitHub tree blob-size sum; not a checkout size or release binary size).
+- Compared with the original baseline tree, 17 tracked files totalling 9,401,268 bytes (~8.97 MiB) have been removed: README/showcase media, duplicate taskbar icon outputs and obsolete asset-generation utilities.
 - Largest remaining tracked source files: `src/settings_ui.rs` (1.89 MB), `src/mac_dock.rs` (1.10 MB), `src/desktop_widgets.rs` (833 KB), `src/dock_themes.rs` (701 KB), `src/config.rs` (560 KB) and `src/taskbar_styler.rs` (448 KB).
 - `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
 - `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4` remain only because the wallpaper implementation/packaging still references that product path. Remove them with the wallpaper feature and packaging edits, not separately.
