@@ -185,6 +185,7 @@ const IDM_CLEAN_TOPBAR_FULL: usize = 4174;
 const IDM_CLEAN_TOPBAR_FLOAT: usize = 4175;
 const IDM_CLEAN_TOPBAR_DESK_ONLY: usize = 4176;
 const IDM_CLEAN_TOPBAR_STACKED: usize = 4177;
+const IDM_CLEAN_TOPBAR_SPLIT: usize = 4178;
 const IDM_DOCK_ICON_SIZE_BASE: usize = 4180;
 const DOCK_ICON_SIZE_PRESETS: [u8; 8] = [24, 32, 36, 44, 48, 64, 80, 96];
 const IDM_DOCK_SYNC_WIN_PINS: usize = 4133;
@@ -8547,6 +8548,12 @@ impl MacDockEngine {
                             "Style: Floating Glass Pill",
                             cfg.clean_top_bar_style == CleanTopBarStyle::Floating,
                         );
+                        add_checked_item(
+                            tb_sub,
+                            IDM_CLEAN_TOPBAR_SPLIT,
+                            "Style: Split Glass Islands",
+                            cfg.clean_top_bar_style == CleanTopBarStyle::SplitIslands,
+                        );
                         let lbl = to_wide("Menu Bar Position & Style");
                         let _ = AppendMenuW(hmenu, MF_POPUP, tb_sub.0 as usize, PCWSTR(lbl.as_ptr()));
                     }
@@ -8603,6 +8610,11 @@ impl MacDockEngine {
                     }
                     IDM_CLEAN_TOPBAR_FLOAT => {
                         cfg.clean_top_bar_style = CleanTopBarStyle::Floating;
+                        save_config(cfg);
+                        action = MacDockAction::ConfigUpdated;
+                    }
+                    IDM_CLEAN_TOPBAR_SPLIT => {
+                        cfg.clean_top_bar_style = CleanTopBarStyle::SplitIslands;
                         save_config(cfg);
                         action = MacDockAction::ConfigUpdated;
                     }
