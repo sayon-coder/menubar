@@ -1030,7 +1030,6 @@ fn main() {
         }
         crate::taskbar_styler::evict_all();
         crate::dock_themes::clear_luxury_hud_caches();
-        crate::desktop_widgets::evict_tf_cache();
         crate::realistic_pbr::evict_all();
         crate::horology_pbr::evict_all();
         CoUninitialize();
@@ -4307,7 +4306,6 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     state.widgets.cleanup();
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
-    crate::desktop_widgets::evict_tf_cache();
     crate::realistic_pbr::evict_all();
     crate::horology_pbr::evict_all();
 }
@@ -4372,7 +4370,6 @@ fn restore_on_exit(state: &mut AppState) {
     state.soundscape.stop();
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
-    crate::desktop_widgets::evict_tf_cache();
     crate::realistic_pbr::evict_all();
     crate::horology_pbr::evict_all();
     if !state.clean_exit_event.0.is_null() {
