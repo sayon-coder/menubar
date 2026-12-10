@@ -31,17 +31,19 @@ try {
     }
     if (Test-Path $tapOld) { Remove-Item $tapOld -Force -ErrorAction SilentlyContinue }
     if ($needTap -and (Test-Path $tapCpp)) {
-            if ($vcvars -and (Test-Path $vcvars)) {
-            if (Test-Path $tapTmp) { Remove-Item $tapTmp -Force -ErrorAction SilentlyContinue }
-            cmd /c "call `"$vcvars`" >nul && cl /nologo /O2 /MT /EHsc /Fo`"$env:TEMP\tap.obj`" /LD `"$tapCpp`" /Fe:`"$tapTmp`" ole32.lib oleaut32.lib user32.lib /link /IMPLIB:`"$env:TEMP\tap.lib`" /EXPORT:DllGetClassObject,PRIVATE /EXPORT:DllCanUnloadNow,PRIVATE"
-            if ($LASTEXITCODE -eq 0 -and (Test-Path $tapTmp)) {
-                icacls "$tapTmp" /grant "*S-1-15-2-1:(RX)" /Q | Out-Null
-                if (Test-Path $tapDll) { Move-Item -Path $tapDll -Destination $tapOld -Force -ErrorAction SilentlyContinue }
-                Move-Item -Path $tapTmp -Destination $tapDll -Force
-                Remove-Item $tapOld -Force -ErrorAction SilentlyContinue
-                Remove-Item "$env:TEMP\tap.obj","$env:TEMP\tap.lib","$env:TEMP\tap.exp" -Force -ErrorAction SilentlyContinue
-            }
+        if (-not $vcvars -or -not (Test-Path $vcvars)) {
+            throw "AutumnXamlTap.dll needs the MSVC C++ build tools. Install the Visual C++ build tools, then rerun build.ps1."
         }
+        if (Test-Path $tapTmp) { Remove-Item $tapTmp -Force -ErrorAction SilentlyContinue }
+        cmd /c "call `"$vcvars`" >nul && cl /nologo /O2 /MT /EHsc /Fo`"$env:TEMP\tap.obj`" /LD `"$tapCpp`" /Fe:`"$tapTmp`" ole32.lib oleaut32.lib user32.lib /link /IMPLIB:`"$env:TEMP\tap.lib`" /EXPORT:DllGetClassObject,PRIVATE /EXPORT:DllCanUnloadNow,PRIVATE"
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tapTmp)) {
+            throw "Failed to build AutumnXamlTap.dll (MSVC exit code $LASTEXITCODE)."
+        }
+        icacls "$tapTmp" /grant "*S-1-15-2-1:(RX)" /Q | Out-Null
+        if (Test-Path $tapDll) { Move-Item -Path $tapDll -Destination $tapOld -Force -ErrorAction SilentlyContinue }
+        Move-Item -Path $tapTmp -Destination $tapDll -Force
+        Remove-Item $tapOld -Force -ErrorAction SilentlyContinue
+        Remove-Item "$env:TEMP\tap.obj","$env:TEMP\tap.lib","$env:TEMP\tap.exp" -Force -ErrorAction SilentlyContinue
     }
 
     foreach ($rcBase in @("AutumnDeck", "AutumnWatchdog")) {
