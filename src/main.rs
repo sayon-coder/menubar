@@ -86,7 +86,6 @@ const WM_APP_DEFERRED_INIT: u32 = WM_APP + 24;
 const WM_APP_EXPLORER_PREF_CHANGED: u32 = WM_APP + 26;
 const WM_APP_MAC_DOCK_SYNC: u32 = WM_APP + 27;
 const WM_APP_EXPORT_LOGS: u32 = WM_APP + 29;
-const WM_APP_OPEN_ONBOARDING: u32 = WM_APP + 30;
 const WM_APP_DOCK_ICON_READY: u32 = WM_APP + 31;
 const WM_APP_DUPLICATE_LAUNCH: u32 = WM_APP + 35;
 const WM_APP_TRAY_OVERFLOW_FALLBACK: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_FALLBACK;
@@ -213,30 +212,19 @@ fn is_minimized_cli_flag(args: &[String]) -> bool {
         .any(|a| a.eq_ignore_ascii_case("--minimized") || a.eq_ignore_ascii_case("--start-minimized"))
 }
 
-fn resolve_deferred_init_windows(
-    minimized_cli: bool,
-    open_onboarding_cli: bool,
-    open_settings_cli: bool,
-    onboarding_done: bool,
-) -> (bool, bool) {
-    if minimized_cli && !open_onboarding_cli && !open_settings_cli {
-        return (false, false);
-    }
-    let open_onboarding = open_onboarding_cli || !onboarding_done;
-    let open_settings = open_settings_cli && !open_onboarding;
-    (open_onboarding, open_settings)
+fn should_open_settings_on_deferred_init(minimized_cli: bool, open_settings_cli: bool) -> bool {
+    open_settings_cli && !minimized_cli
 }
 
 fn should_suppress_duplicate_popup(
     dup_minimized: bool,
     dup_open_settings: bool,
-    dup_open_onboarding: bool,
     primary_start_minimized: bool,
     primary_silent_or_logon: bool,
     elapsed_since_start_ms: u64,
     os_uptime_ms: u64,
 ) -> bool {
-    if dup_open_settings || dup_open_onboarding {
+    if dup_open_settings {
         return false;
     }
     if dup_minimized {
@@ -672,7 +660,6 @@ fn main() {
     let cli_args: Vec<String> = std::env::args().collect();
     let minimized_on_start = is_minimized_cli_flag(&cli_args);
     let open_settings_on_start = cli_args.iter().any(|a| a.eq_ignore_ascii_case("--settings"));
-    let open_onboarding_on_start = cli_args.iter().any(|a| a.eq_ignore_ascii_case("--onboarding"));
     if cli_args.iter().any(|a| a.eq_ignore_ascii_case("--portable")) {
         config::set_portable_cli_flag(true);
     }
@@ -713,11 +700,9 @@ fn main() {
                 for _ in 0..40 {
                     if let Ok(existing) = FindWindowW(w!("AutumnDeckHiddenWnd"), PCWSTR::null()) {
                         if !existing.0.is_null() && is_instance_alive(existing) {
-                            if !minimized_on_start || open_settings_on_start || open_onboarding_on_start {
+                            if !minimized_on_start || open_settings_on_start {
                                 let dup_msg = if open_settings_on_start {
                                     WM_APP_OPEN_SETTINGS
-                                } else if open_onboarding_on_start {
-                                    WM_APP_OPEN_ONBOARDING
                                 } else {
                                     WM_APP_DUPLICATE_LAUNCH
                                 };
@@ -737,11 +722,9 @@ fn main() {
                 if !owns_mutex {
                     if let Ok(existing) = FindWindowW(w!("AutumnDeckHiddenWnd"), PCWSTR::null()) {
                         if !existing.0.is_null() && is_instance_alive(existing) {
-                            if !minimized_on_start || open_settings_on_start || open_onboarding_on_start {
+                            if !minimized_on_start || open_settings_on_start {
                                 let dup_msg = if open_settings_on_start {
                                     WM_APP_OPEN_SETTINGS
-                                } else if open_onboarding_on_start {
-                                    WM_APP_OPEN_ONBOARDING
                                 } else {
                                     WM_APP_DUPLICATE_LAUNCH
                                 };
@@ -851,9 +834,8 @@ fn main() {
 
     unsafe {
         GLOBAL_STATE_PTR = &mut *boxed;
-        let init_flags = (open_onboarding_on_start as usize)
-            | ((open_settings_on_start as usize) << 1)
-            | ((minimized_on_start as usize) << 2);
+        let init_flags = (open_settings_on_start as usize)
+            | ((minimized_on_start as usize) << 1);
         let _ = PostMessageW(
             Some(hidden_hwnd),
             WM_APP_DEFERRED_INIT,
@@ -986,7 +968,6 @@ fn handle_cli_ipc() -> Option<bool> {
         let cmd_msg = match low.as_str() {
             "--show" => Some(WM_APP_FORCE_SHOW),
             "--settings" => Some(WM_APP_OPEN_SETTINGS),
-            "--onboarding" => Some(WM_APP_OPEN_ONBOARDING),
             "--quit" | "--exit" => Some(WM_APP_QUIT),
             _ => None,
         };
@@ -1427,12 +1408,6 @@ unsafe extern "system" fn global_wnd_proc(
             }
             LRESULT(0)
         }
-        WM_APP_OPEN_ONBOARDING => {
-            if !state.shutting_down {
-                state.menu_bar_ui.open(&state.config);
-            }
-            LRESULT(0)
-        }
         WM_APP_EXPORT_LOGS => {
             if !state.shutting_down {
                 let _ = diagnostics::export_support_bundle(&state.config, state.game_mode_active, true);
@@ -1467,14 +1442,11 @@ unsafe extern "system" fn global_wnd_proc(
                 // Execute all cross-process Shell / Taskbar / WinEvent / UI initialization ONLY
                 // AFTER `GetMessageW` is actively pumping so Explorer / COM / DWM calls never
                 // stall or deadlock an un-pumped STA startup thread!
-                let cli_onboard = (wparam.0 & 1) != 0;
-                let cli_settings = (wparam.0 & 2) != 0;
-                let cli_minimized = (wparam.0 & 4) != 0;
-                let (_open_onboarding, open_settings) = resolve_deferred_init_windows(
+                let cli_settings = (wparam.0 & 1) != 0;
+                let cli_minimized = (wparam.0 & 2) != 0;
+                let open_settings = should_open_settings_on_deferred_init(
                     cli_minimized,
-                    cli_onboard,
                     cli_settings,
-                    state.config.onboarding_done,
                 );
 
                 let hook_show = SetWinEventHook(
@@ -3101,21 +3073,20 @@ mod tests {
         ]));
         assert!(!is_minimized_cli_flag(&["AutumnDeck.exe".into()]));
 
-        // --minimized keeps both Onboarding & Settings suppressed even before onboarding finishes
-        assert_eq!(resolve_deferred_init_windows(true, false, false, false), (false, false));
-        // Normal first run opens Onboarding; explicit --settings opens Settings when onboarding_done=true
-        assert_eq!(resolve_deferred_init_windows(false, false, false, false), (true, false));
-        assert_eq!(resolve_deferred_init_windows(false, false, true, true), (false, true));
-        assert_eq!(resolve_deferred_init_windows(false, false, false, true), (false, false));
+        // First run shows the menu bar; Settings opens only when explicitly requested.
+        assert!(!should_open_settings_on_deferred_init(true, false));
+        assert!(!should_open_settings_on_deferred_init(false, false));
+        assert!(should_open_settings_on_deferred_init(false, true));
+        assert!(!should_open_settings_on_deferred_init(true, true));
 
         // Duplicate instance with --minimized never pops Settings
-        assert!(should_suppress_duplicate_popup(true, false, false, false, false, 60_000, 300_000));
-        // Explicit --settings or --onboarding ALWAYS opens Studio
-        assert!(!should_suppress_duplicate_popup(true, true, false, true, true, 1_000, 10_000));
+        assert!(should_suppress_duplicate_popup(true, false, false, false, 60_000, 300_000));
+        // Explicit --settings ALWAYS opens Menu Bar Settings.
+        assert!(!should_suppress_duplicate_popup(true, true, true, true, 1_000, 10_000));
         // Dual logon launch within 25s (MSIX or legacy Run + Task) suppresses popup when start_minimized=true
-        assert!(should_suppress_duplicate_popup(false, false, false, true, true, 3_000, 15_000));
+        assert!(should_suppress_duplicate_popup(false, false, true, true, 3_000, 15_000));
         // Manual relaunch >25s later still opens Studio Settings normally
-        assert!(!should_suppress_duplicate_popup(false, false, false, true, false, 35_000, 500_000));
+        assert!(!should_suppress_duplicate_popup(false, false, true, false, 35_000, 500_000));
     }
 
     #[test]

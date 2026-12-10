@@ -2285,7 +2285,6 @@ pub struct AppConfig {
 
     pub game_mode_pause: bool,
     pub start_minimized: bool,
-    pub onboarding_done: bool,
 
     // Phase 5: Virtual Mac Dock Engine (Pure Win32 Shell Hook + Direct2D)
     pub mac_dock_enabled: bool,
@@ -3975,7 +3974,6 @@ impl Default for AppConfig {
 
             game_mode_pause: true,
             start_minimized: true,
-            onboarding_done: false,
 
             mac_dock_enabled: true,
             menu_bar_only: true,
@@ -4075,7 +4073,6 @@ impl AppConfig {
         self.mac_dock_enabled = true;
         self.dock_bar_enabled = true;
         self.clean_top_bar_enabled = true;
-        self.onboarding_done = true;
         self.tb_match_wallpaper = false;
         if self.mac_dock_hide == MacDockHideMode::StealthHide {
             self.mac_dock_hide = MacDockHideMode::AlwaysVisible;
@@ -5339,7 +5336,6 @@ pub fn load_config() -> AppConfig {
 #[allow(dead_code)]
 pub fn export_setup_to_path(cfg: &AppConfig, dest: &Path) -> Result<(), String> {
     let mut portable = cfg.clone();
-    portable.onboarding_done = true;
     let body = serialize_config_ini(&portable);
     write_atomic_synced(dest, &body).map_err(|e| format!("Failed to write setup: {e}"))
 }
@@ -5360,7 +5356,6 @@ pub fn import_setup_from_path(src: &Path) -> Result<AppConfig, String> {
     }
     let is_v5 = text.contains("[AutumnStudioV5]");
     let (mut imported, _, saw_dock_sync_flag) = parse_config_body(&text, is_v5);
-    imported.onboarding_done = true;
     if imported.tb_theme.uses_virtual_dock() {
         imported.mac_dock_enabled = true;
     } else if !imported.tb_theme.supports_super_dock() {
@@ -5627,7 +5622,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
         vec![(String::new(), String::new()); MAX_DOCK_CUSTOM_ICONS];
     let mut saw_tb_match_wallpaper = false;
     let mut saw_dock_sync_flag = false;
-    let mut saw_onboarding = false;
     let mut saw_anim_fps = false;
     let mut saw_viz_color_mode = false;
     let mut saw_dock_bar_enabled = false;
@@ -5696,10 +5690,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 }
                 "game_mode_pause" => cfg.game_mode_pause = parse_bool(val),
                 "start_minimized" => cfg.start_minimized = parse_bool(val),
-                "onboarding_done" => {
-                    cfg.onboarding_done = parse_bool(val);
-                    saw_onboarding = true;
-                }
                 "mac_dock_enabled" => cfg.mac_dock_enabled = parse_bool(val),
                 "mac_dock_edge" => cfg.mac_dock_edge = MacDockEdge::from_str(val),
                 "mac_dock_hide" => cfg.mac_dock_hide = MacDockHideMode::from_str(val),
@@ -5909,9 +5899,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
     } else if cfg.tb_match_wallpaper {
         cfg.tb_viz_color_mode = VizColorMode::MatchWallpaper;
     }
-    if !saw_onboarding {
-        cfg.onboarding_done = true;
-    }
     if !saw_dock_hover_preview && cfg.dock_thumb_delay_ms == 0 {
         cfg.dock_hover_preview = false;
     }
@@ -6058,7 +6045,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     ));
     out.push_str(&format!("game_mode_pause={}\n", b(cfg.game_mode_pause)));
     out.push_str(&format!("start_minimized={}\n", b(cfg.start_minimized)));
-    out.push_str(&format!("onboarding_done={}\n", b(cfg.onboarding_done)));
     out.push_str(&format!("mac_dock_enabled={}\n", b(cfg.mac_dock_enabled)));
     out.push_str(&format!("mac_dock_edge={}\n", cfg.mac_dock_edge.as_str()));
     out.push_str(&format!("mac_dock_hide={}\n", cfg.mac_dock_hide.as_str()));
@@ -7001,7 +6987,6 @@ mod tests {
         assert!(imported.widgets_24h);
         assert_eq!(imported.anim_fps, 60);
         assert!(!imported.game_mode_pause);
-        assert!(imported.onboarding_done);
         let bad_file = dir.join("not_a_setup.txt");
         fs::write(&bad_file, "hello world\nnot an autumn setup\n").unwrap();
         assert!(import_setup_from_path(&bad_file).is_err());
