@@ -58,7 +58,7 @@ The old wallpaper tint control was also removed from the Menu Bar Settings windo
 Some large files remain because they still contain code used by the bar or preserve existing user configuration:
 
 - `src/mac_dock.rs`: the filename is historical; it still contains the top-bar renderer, popovers, tray UI and shared menu handling. The module cannot be deleted as a whole.
-- `src/desktop_widgets.rs`, `src/widgets_extra.rs`, `src/widgets_phase2.rs`, `src/system_media.rs`: shared system snapshots and actions currently support Control Center, media, audio visualization and related popovers. Separating those providers from desktop-widget rendering is a later refactor.
+- `src/desktop_widgets.rs`, `src/widgets_extra.rs`, `src/widgets_phase2.rs`, `src/system_media.rs`: shared system snapshots and actions currently support Control Center, media, audio visualization and related popovers. In Menu Bar Edition, all persisted custom desktop skins are forced off. The desktop-widget renderer skips Direct2D, DirectWrite, WIC, DirectComposition and embedded-font initialization when no desktop widget/skin is enabled; the object remains as the shared media/system snapshot provider. Separating that provider into a smaller dedicated module is a later refactor.
 - `src/taskbar_styler.rs`, `src/taskbar_hide.rs`, `src/watchdog.rs`: retained for safe Explorer/taskbar cleanup and emergency work-area recovery. The watchdog's staged portable-update subsystem was removed.
 - `src/soundscapes.rs`: reduced to the `SoundscapeTrack` enum and serialization helpers only, so older `config.ini` values can still be read. Playback and audio engine code are gone.
 - Legacy wallpaper, Studio, update and widget fields remain in `src/config.rs` where needed for config-file compatibility or shared configuration serialization. They should only be removed after a dedicated migration/compatibility audit.
@@ -77,7 +77,7 @@ Other old theme/suite/Rainmeter/horology modules have not yet been proven entire
 
 The first extraction CI run exposed compile errors; they were fixed. A later run passed `cargo check --all-targets`. The first post-extraction test run had six dock-only failures plus one contradictory boot-settle assertion. The six tests were removed because their dock expectations no longer describe this menu-bar-only build, and the contradictory assertion was removed. Commit `fc0bdb5` then passed Windows MSVC `cargo check --all-targets` and `cargo test --all-targets`.
 
-The subsequent build-script and CI edits do not change Rust source. The latest branch-head run should still be checked before signing off the extraction.
+The menu-bar edition now also has a regression test proving that legacy persisted custom desktop skins are disabled. The latest branch-head workflow is expanded to validate PowerShell syntax, build release artifacts with MSVC, create the portable ZIP, run `cargo check --all-targets` and run `cargo test --all-targets`; verify that full run before signing off.
 
 ## Remaining work
 
