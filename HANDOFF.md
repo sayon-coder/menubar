@@ -211,8 +211,11 @@ A Windows MSVC GitHub Actions workflow now runs:
 1. `cargo check --all-targets`
 2. `cargo test --all-targets`
 
-The first run of `cargo check --all-targets` passed. The test result for the latest
-branch head must be confirmed in Actions before Step 6 can be marked complete.
+The first run of `cargo check --all-targets` passed. The latest PR-head test run completed with **213 passed and 1 failed**:
+`settings_ui::tests::phase3_wallpaper_studio_toggles_static_image_and_thumb_cache` failed at
+`src/settings_ui.rs:34946` because the decoded BMP thumbnail was not uploaded into
+`D2D WallpaperThumbCache`. This is a remaining test failure; investigate it before Step 6
+can be marked complete.
 
 Manual runtime verification remains required: top bar position, unmodified Windows taskbar,
 Control Center actions, clock/calendar, settings live-apply, tray Quit and startup toggle.
