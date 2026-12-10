@@ -3459,9 +3459,7 @@ fn evaluate_mode_and_apply(state: &mut AppState, force_style: bool) {
         write_status_snapshot("SHOW", state);
     }
 
-    state
-        .settings
-        .sync_status_only(&state.config, state.hider.is_hidden);
+    state.menu_bar_ui.sync_from_config(&state.config);
     update_viz_timer(state);
     update_dock_timer(state);
     update_tray_tooltip(state.hidden_hwnd, state.hider.is_hidden, &state.config);
