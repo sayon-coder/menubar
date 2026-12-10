@@ -7610,6 +7610,11 @@ impl AppConfig {
         self.clean_top_bar_enabled = true;
         self.onboarding_done = true;
         self.widgets_enabled = false;
+        // Older config.ini files may still have desktop Rainmeter skins enabled. This
+        // edition has no desktop-widget surface, so prevent those legacy skins rendering.
+        for skin in &mut self.custom_skins {
+            skin.enabled = false;
+        }
         self.wallpaper_enabled = false;
         self.auto_check_updates = false;
         self.smart_rules_enabled = false;
@@ -13094,6 +13099,27 @@ ext_elem_0_4=0,0,100,0,0x778899,100,1
                 th
             );
         }
+    }
+
+    #[test]
+    fn menu_bar_edition_disables_legacy_desktop_skins() {
+        let mut cfg = AppConfig::default();
+        cfg.widgets_enabled = true;
+        cfg.wallpaper_enabled = true;
+        cfg.auto_check_updates = true;
+        cfg.smart_rules_enabled = true;
+        cfg.custom_skins[0].enabled = true;
+        cfg.custom_skins[1].enabled = true;
+
+        cfg.apply_menu_bar_edition();
+
+        assert!(cfg.menu_bar_only);
+        assert!(!cfg.widgets_enabled);
+        assert!(cfg.custom_skins.iter().all(|skin| !skin.enabled));
+        assert!(!cfg.wallpaper_enabled);
+        assert!(!cfg.auto_check_updates);
+        assert!(!cfg.smart_rules_enabled);
+        assert!(cfg.is_clean_top_bar_active());
     }
 
     #[test]
