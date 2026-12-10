@@ -27,7 +27,6 @@ mod system_media;
 mod taskbar_hide;
 mod taskbar_styler;
 mod theme;
-mod updater;
 mod video_wallpaper;
 mod widgets_extra;
 mod widgets_phase2;
@@ -120,7 +119,6 @@ const WM_APP_EXPORT_LOGS: u32 = WM_APP + 29;
 const WM_APP_DOCK_ICON_READY: u32 = WM_APP + 31;
 const WM_APP_WP_STATE_CHANGED: u32 = WM_APP + 32;
 const WM_APP_DUPLICATE_LAUNCH: u32 = WM_APP + 35;
-const WM_APP_UPDATE_STATE: u32 = WM_APP + 36;
 const WM_APP_TRAY_OVERFLOW_FALLBACK: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_FALLBACK;
 const WM_APP_TRAY_OVERFLOW_DONE: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_DONE;
 
@@ -140,7 +138,6 @@ const TIMER_BOOT_WP: usize = 113;
 const TIMER_DOCK_SYNC_DEBOUNCE: usize = 114;
 const TIMER_CONFIG_SAVE_DEBOUNCE: usize = 115;
 const TIMER_DISPLAY_SETTLE: usize = 116;
-const TIMER_AUTO_UPDATE: usize = 117;
 
 static DOCK_SYNC_QUEUED: AtomicBool = AtomicBool::new(false);
 static EVAL_SCHED_QUEUED: AtomicBool = AtomicBool::new(false);
@@ -225,7 +222,6 @@ struct AppState {
     menu_bar_ui: MenuBarUi,
     widgets: desktop_widgets::DesktopWidgets,
     wallpaper: video_wallpaper::VideoWallpaperEngine,
-    updater: updater::UpdateManager,
     soundscape: soundscapes::SoundscapeEngine,
     last_smart_decision: smart_rules::SmartRuleDecision,
     tray_icon: HICON,
@@ -251,7 +247,6 @@ struct AppState {
     last_eval_recheck: Option<Instant>,
     last_applied_24h: bool,
     launch_tick: u64,
-    last_open_update_check_epoch: u64,
     started_silent_or_logon: bool,
     config_dirty: bool,
     clean_exit_event: HANDLE,
@@ -825,7 +820,6 @@ fn main() {
     let mut mac_dock = MacDockEngine::new(hinst);
     mac_dock.set_notify_target(hidden_hwnd, WM_APP_DOCK_ICON_READY);
     let menu_bar_ui = MenuBarUi::new(hinst);
-    let updater = updater::UpdateManager::new(hidden_hwnd, WM_APP_UPDATE_STATE);
     let soundscape = soundscapes::SoundscapeEngine::new();
     let initial_smart_decision = smart_rules::evaluate_smart_rules(
         smart_rules::current_local_hour(),
@@ -861,7 +855,6 @@ fn main() {
         menu_bar_ui,
         widgets,
         wallpaper,
-        updater,
         soundscape,
         last_smart_decision: initial_smart_decision,
         tray_icon,
@@ -887,7 +880,6 @@ fn main() {
         last_eval_recheck: None,
         last_applied_24h: initial_24h,
         launch_tick: boot_tick,
-        last_open_update_check_epoch: 0,
         started_silent_or_logon: minimized_on_start || boot_tick < 120_000,
         config_dirty: false,
         clean_exit_event,
@@ -1733,13 +1725,6 @@ unsafe extern "system" fn global_wnd_proc(
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_PILL_SYNC, 5000, None);
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_WIDGETS_TICK, 400, None);
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 450, None);
-                if config::is_msix_packaged() {
-                    let restart_arg = if open_settings { "--settings" } else { "--minimized" };
-                    updater::register_store_app_restart(restart_arg);
-                }
-                if state.config.auto_check_updates {
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_AUTO_UPDATE, 2_500, None);
-                }
                 sync_soundscape(state);
                 update_viz_timer(state);
                 update_dock_timer(state);
@@ -1910,52 +1895,7 @@ unsafe extern "system" fn global_wnd_proc(
             }
             LRESULT(0)
         }
-        WM_APP_UPDATE_STATE => {
-            if !state.shutting_down {
-                let snap = state.updater.snapshot();
-                if let Some(epoch) = state.updater.take_checked_epoch_update() {
-                    state.config.last_update_check_epoch = epoch;
-                    schedule_config_save(state);
-                }
-                                diagnostics::record_event(
-                    "UPDATE",
-                    &format!(
-                        "channel={} stage={:?} status={}",
-                        snap.channel.channel_id(),
-                        snap.stage,
-                        snap.status_text
-                    ),
-                );
-                if state.updater.take_quit_requested() {
-                    shutdown_app(state);
-                } else {
-                    match state.updater.take_store_ui_phase() {
-                        updater::STORE_PHASE_DOWNLOAD_TRY_SILENT => {
-                            state
-                                .updater
-                                .run_store_download_on_ui_thread(state.hidden_hwnd, false);
-                        }
-                        updater::STORE_PHASE_DOWNLOAD_INTERACTIVE => {
-                            state
-                                .updater
-                                .run_store_download_on_ui_thread(state.hidden_hwnd, true);
-                        }
-                        updater::STORE_PHASE_PREPARE_AND_DEPLOY => {
-                            release_watchdog_for_store_update(state);
-                            updater::register_store_app_restart("--settings");
-                            state
-                                .updater
-                                .run_store_deploy_on_ui_thread(state.hidden_hwnd);
-                        }
-                        updater::STORE_PHASE_REARM_WATCHDOG => {
-                            rearm_watchdog_after_store_cancel(state);
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            LRESULT(0)
-        }
+
         WM_TIMER => {
             if state.shutting_down {
                 return LRESULT(0);
@@ -2442,10 +2382,7 @@ unsafe extern "system" fn global_wnd_proc(
                         save_config_async(&state.config);
                     }
                 }
-                TIMER_AUTO_UPDATE => {
-                    let _ = KillTimer(Some(state.hidden_hwnd), TIMER_AUTO_UPDATE);
-                    maybe_auto_check_updates_on_open(state, true);
-                }
+
                 _ => {}
             }
             LRESULT(0)
@@ -2589,8 +2526,8 @@ unsafe extern "system" fn global_wnd_proc(
             match mouse_msg {
                 WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
                     if !mac_dock::is_tray_overflow_suppressing_tray_click() {
-                                state.menu_bar_ui.open(&state.config);
-                        maybe_auto_check_updates_on_open(state, false);
+                        state.menu_bar_ui.open(&state.config);
+                        
                     }
                 }
                 WM_RBUTTONUP => {
@@ -3534,48 +3471,6 @@ unsafe fn add_check_item(hmenu: HMENU, id: usize, label: &str, checked: bool) {
         MF_STRING | MF_UNCHECKED
     };
     let _ = AppendMenuW(hmenu, fl, id, PCWSTR(w.as_ptr()));
-}
-
-fn maybe_auto_check_updates_on_open(state: &mut AppState, force_now: bool) {
-    if state.shutting_down || !state.config.auto_check_updates {
-        return;
-    }
-    let snap = state.updater.snapshot();
-    if snap.is_busy() || snap.stage == updater::UpdateStage::Available {
-        return;
-    }
-    let now = config::unix_epoch_secs();
-    if !force_now
-        && !updater::should_run_open_update_check(
-            state.config.auto_check_updates,
-            state.last_open_update_check_epoch,
-            now,
-        )
-    {
-        return;
-    }
-    state.last_open_update_check_epoch = now;
-    state.updater.start_check(state.hidden_hwnd, true);
-}
-
-/// Signals `AutumnWatchdog.exe` to exit cleanly right before Microsoft Store begins MSIX
-/// package deployment so no helper process inside `WindowsApps` holds locks or triggers a
-/// Store "Paused" state.
-fn release_watchdog_for_store_update(state: &mut AppState) {
-    if !state.clean_exit_event.0.is_null() {
-        unsafe {
-            let _ = SetEvent(state.clean_exit_event);
-            let _ = CloseHandle(state.clean_exit_event);
-        }
-        state.clean_exit_event = HANDLE::default();
-        std::thread::sleep(Duration::from_millis(60));
-    }
-}
-
-fn rearm_watchdog_after_store_cancel(state: &mut AppState) {
-    if !state.shutting_down && state.clean_exit_event.0.is_null() {
-        state.clean_exit_event = spawn_watchdog();
-    }
 }
 
 fn is_os_session_ending_lparam(lparam: isize) -> bool {
