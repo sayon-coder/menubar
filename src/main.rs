@@ -1663,7 +1663,7 @@ unsafe extern "system" fn global_wnd_proc(
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_PILL_SYNC, 5000, None);
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_MAINTENANCE, 400, None);
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 450, None);
-                                update_viz_timer(state);
+                update_viz_timer(state);
                 update_dock_timer(state);
                 write_status_snapshot("READY", state);
             }
@@ -1675,11 +1675,10 @@ unsafe extern "system" fn global_wnd_proc(
             LRESULT(0)
         }
         WM_APP_MEDIA_REDRAW => {
-                        if state.config.mac_dock_enabled {
+            if state.config.mac_dock_enabled {
                 sync_dock_snapshots(state);
                 update_dock_timer(state);
             }
-            
             update_viz_timer(state);
             LRESULT(0)
         }
@@ -2045,12 +2044,11 @@ unsafe extern "system" fn global_wnd_proc(
                             }
                         }
                     }
-                                        update_viz_timer(state);
+                    update_viz_timer(state);
 
                     if state.maintenance_ticks >= 75 {
                         state.maintenance_ticks = 0;
-                        // Only trim working set when animations & Studio are idle/covered so active
-                        // rendering never suffers page-fault stutters every 30s.
+                        // Keep periodic working-set trimming off the menu-bar render path while active.
                         if state.viz_timer_ms == 0 && !state.menu_bar_ui.is_visible() {
                             config::trim_process_working_set();
                         }
@@ -2701,9 +2699,8 @@ fn update_dock_timer(state: &mut AppState) {
             }
         }
     }
-    }
+}
 
-#[allow(clippy::too_many_arguments)]
 fn compute_viz_timer_ms(
     anim_fps: u32,
     game_mode_paused: bool,
@@ -3272,7 +3269,6 @@ mod tests {
         assert!(!should_short_circuit_boot_settle(true, false));
     }
 
-    #[test]
     #[test]
     fn viz_timer_cadence_scales_dynamically_with_anim_fps() {
         assert_eq!(compute_viz_timer_ms(60, false, false, false, false), 0);
