@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced.** Wallpaper, Studio, updater and soundscape runtimes are removed; the desktop overlay is detached from startup. Serializable extended-widget IDs/themes/configuration, font style, notes and world-clock data have been separated into `widget_config.rs`, away from the rendering/runtime module. The Windows MSVC CI pass for the previous icon-support extraction is recorded; CI for this config split is pending. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced.** Wallpaper, Studio, updater and soundscape runtimes are removed; the desktop overlay is detached from startup. Serializable extended-widget IDs/themes/configuration, font style, notes and world-clock data have been extracted into `widget_config.rs`. A generated import-list error was found and corrected in this follow-up commit; Windows CI for the corrected config split is pending. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -195,11 +195,11 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Run Windows MSVC CI for the data-only widget config split in this commit; the previous icon-support extraction `093b9bd` passed its Windows compile/test-build workflow.
-2. Move the remaining shared layout helpers (`dt_logical_size`, clock transforms and music layout) into narrow presentation-support modules; update consumers, then remove the desktop overlay and unused renderer code in a Windows-CI-verified slice.
-3. Move remaining shared layout helpers (`dt_logical_size`, clock transforms and music layout) to narrow presentation-support modules, then delete the uninstantiated desktop overlay and legacy widget renderers when imports reach zero.
-4. Prune widget-only config fields/defaults/INI serialization and residual suite, Rainmeter and theme dependencies in compiling slices.
-5. Rerun `cargo test --locked` and perform a manual Windows runtime smoke test.
+1. Confirm Windows MSVC CI passes for the `widget_config.rs` data-model extraction and corrected imports.
+2. Move shared rendering/layout helpers (`dt_logical_size`, clock transforms, music layout and any remaining D2D caches) into a narrow presentation-support module; update all consumers.
+3. Remove `desktop_widgets.rs` and the unused `widgets_extra.rs` rendering/runtime code after importer references reach zero. Keep only data/config primitives still needed by `config.ini` migration.
+4. Prune legacy widget/Rainmeter/suite/horology theme graphs, fonts and icons in isolated compiling slices. Preserve backwards-compatible INI parsing where required.
+5. Rerun `cargo test --locked` after reconciling historical dock-layout failures, then perform a manual Windows runtime smoke test.
 
 Keep the app compiling after every slice.
 
