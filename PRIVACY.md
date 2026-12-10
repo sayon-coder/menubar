@@ -1,46 +1,31 @@
-# Privacy Policy & Permissions Disclosure for AutumnDeck
+# Privacy Policy — AutumnBar
 
-**Effective Date:** December 5, 2026  
-**Project:** AutumnDeck  
-**Maintainer:** Shreyas ([@Shreyas123g](https://github.com/Shreyas123g))  
-**Repository:** [https://github.com/Shreyas123g/AutumnDeck](https://github.com/Shreyas123g/AutumnDeck)
+**Effective date:** December 11, 2026  
+**Project:** AutumnBar (Windows menu-bar edition)  
+**Repository:** https://github.com/sayon-coder/menubar
 
----
+## 1. Data collection and network activity
 
-## 1. No Telemetry or Data Collection
-AutumnDeck is free and open-source desktop software. It does **not** collect, store, profile, or transmit any personally identifiable information, keystrokes, browsing history, device identifiers, or usage telemetry to the developer or any third party.
+AutumnBar does not include telemetry, analytics, advertising trackers, or an application-managed HTTP client. The current menu-bar runtime does not automatically send configuration, diagnostic information, window information, audio levels, or device identifiers to the maintainer or to third parties.
 
----
+Some settings and support actions may open a web page in the user's default browser after the user explicitly selects the related link. Once the browser opens the external site, that site handles the connection under its own privacy policy. The application does not silently contact those sites in the background.
 
-## 2. Feature & Permission Breakdown
+## 2. Local Windows capabilities
 
-### Core Features (Enabled for Taskbar & Dock Functionality)
-- **Window & Taskbar Management (Win32 / UI Automation):** Enumerates open top-level windows, reads window titles/icons, and adjusts taskbar/work-area layout locally in memory so the replacement dock/taskbar works accurately.
-- **Pinned Shortcuts & Launcher Grid:** Reads your Windows taskbar pinned `.lnk` / AppUserModelID shortcuts to mirror them in the dock. In **Portable Mode**, `.lnk` shortcuts are copied into `.\Data\Shortcuts\` with relative paths (`Data\Shortcuts\...`) so portable configs never store personal `C:\Users\...` paths.
+AutumnBar uses Windows APIs locally to draw and manage the top menu bar, read the current foreground-window and system-tray state needed for display, and provide the enabled Quick Settings controls for supported system features such as Wi-Fi, Bluetooth, audio and battery status. These operations are performed through the local Windows session; they are not application telemetry.
 
-### Optional Update Check (On by Default — Toggleable Anytime)
-- **In-App Update Check (`On` by default, toggleable Off anytime in `⚙` App Settings):** Checks for new releases when Auto-Check Updates is enabled or when you click **Check Updates**:
-  - **Microsoft Store Edition:** Official Windows Microsoft Store service (`Windows.Services.Store`) only — never contacts GitHub.
-  - **Installer / Portable Editions:** HTTPS requests to `https://github.com/Shreyas123g/AutumnDeck/releases/latest` (`latest.json` SHA-256 manifest) solely to compare version numbers and download user-confirmed Setup `.exe` or Portable `.zip` updates. In Portable Mode, updates stage and replace binaries strictly inside the portable app folder (`.\Data\update_tmp\`, `.\Data\update_stage\`) without touching `%APPDATA%` or overwriting `.\Data\`.
+Start with Windows is optional. When enabled, the application writes its launch command to the current user's Windows Run registry key. Turning the option off removes that application startup entry.
 
-### Strictly Opt-In Features (Off Until Enabled by You)
-- **Weather Widget (`Off` by default):** Only when you enable the Weather widget does AutumnDeck query coarse HTTPS IP geolocation (`https://ipwho.is`) and weather forecast (`https://api.open-meteo.com`, fallback `https://wttr.in`) to display temperature and forecast data. No personal data is sent.
-- **Live Wallpaper & Custom Media (`Off` by default):** Includes 12 built-in offline D3D11 Live Themes. AutumnDeck **never** scans `Downloads`, `Videos`, `Pictures`, `OneDrive`, or external folders automatically; custom local videos/images are loaded only when you explicitly pick a file via **Browse Media...**.
-- **Audio Visualizer / Audio React (`Opt-in` when enabled on dock/taskbar/wallpaper):** Captures desktop audio levels locally via Windows WASAPI loopback strictly in memory for real-time FFT spectrum rendering. Nothing is ever recorded or stored.
-- **Clipboard History / Quick Notes Widgets (`Off` by default):** Accessed strictly locally in RAM / local config only while the corresponding desktop widget is enabled.
+## 3. Local storage
 
----
+Configuration and preferences are stored locally in `%APPDATA%\AutumnDeck\config.ini`. Portable mode stores configuration in the `Data` directory beside the application. The `AutumnDeck` directory name is retained for compatibility with existing settings.
 
-## 3. Local Storage
-All user configuration, themes, widget layouts, and preferences are stored locally in `%APPDATA%\AutumnDeck\config.ini` (or inside `.\Data\config.ini` + `.\Data\Shortcuts\` in Portable Mode). AutumnDeck does **not** upload configuration or touch external folders without explicit action.
+User-requested support-bundle exports are written to the local Diagnostics folder. A support bundle can contain application diagnostics, selected configuration values and system details. It is not uploaded by AutumnBar; the user decides whether to share the exported file.
 
----
+## 4. Audio, media and personal content
 
-## 4. Distribution & Code Signing
-Standalone GitHub Release binaries are currently unsigned. The Microsoft Store edition is digitally signed by Microsoft.
-- **Maintainer & Committer:** [@Shreyas123g](https://github.com/Shreyas123g)
-
----
+Media controls interact with Windows' system media sessions. Any audio-level information used by an enabled visualizer is processed locally for display and is not transmitted by the application. AutumnBar does not provide the removed live-wallpaper, weather-widget, desktop-widget, or cloud-update features.
 
 ## 5. Contact
-If you have questions regarding privacy or permissions, please open an issue on the [GitHub repository](https://github.com/Shreyas123g/AutumnDeck/issues).
+
+For questions or to report a privacy issue, use the GitHub repository's issue tracker: https://github.com/sayon-coder/menubar/issues

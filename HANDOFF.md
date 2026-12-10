@@ -1,6 +1,6 @@
 # AutumnBar — Handoff / Continuation Plan
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 Status: **Legacy playback engines and desktop-widget products are removed. This cleanup also removes their dormant AppConfig schemas, wallpaper path/cache migration and INI persistence while retaining current Windows desktop-wallpaper sampling for translucent bar surfaces. Windows CI and runtime verification are required for this new source slice.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
@@ -29,8 +29,8 @@ the normal Windows taskbar untouched.
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
 | 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay renderers and desktop-widget preference schemas removed; shared dock configuration still needs extraction |
-| 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
-| 6 | Verify | 🟡 Latest Windows MSVC all-target check + test-binary compilation passed; full suite execution and runtime smoke test pending |
+| 5 | Repo / asset cleanup | 🟡 Partial — README/showcase assets, duplicate utilities, installer scripts and unused bundled fonts removed; privacy disclosure updated |
+| 6 | Verify | 🟡 Windows CI retry for the legacy preference-schema cleanup is running; full suite execution and runtime smoke test pending |
 
 GitHub changes are committed snapshots. No uncommitted local working-tree state is required to continue in a new session.
 
@@ -169,8 +169,9 @@ Completed:
 - Wallpaper live-scene images/masks and starter MP4 removed with their playback engines.
 
 Still pending:
-- Audit unused fonts/icons after the desktop-widget and legacy visual-suite modules are extracted.
-- Keep `PRIVACY.md` until the remaining weather/network-facing widget features are removed or documented, then rewrite it for AutumnBar.
+- Completed: deleted all nine unreferenced files under `assets/fonts/` (1,736,808 bytes). Retained `assets/icons/App_Gemini.png`, `App_Wispr_Flow.png` and `App_settings_2.png` because `bar_render_support.rs` embeds/loads them; retained the application icon and both `.rc` files for native executable resources.
+- Rewrote `PRIVACY.md` for the current AutumnBar menu-bar runtime. The source audit found no HTTP/network client calls; user-initiated support/product links open in the browser.
+- Remaining: continue the shared dock/top-bar renderer separation and audit obsolete configuration/build identity. No other bundled font files remain.
 
 ### Step 6 — Verify
 
@@ -222,15 +223,14 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 Keep the app compiling after every slice.
 
-## 8. Repository snapshot after cleanup (2026-12-10)
+## 8. Repository snapshot after cleanup (2026-12-11)
 
-- Current tracked files: 55.
-- Current tracked content: approximately 6.93 MiB (GitHub tree blob-size sum; not checkout size or release binary size).
-- Compared with baseline commit `97659ba`, 42 tracked files totalling 15,002,698 bytes (~14.31 MiB) have been removed. Baseline tree: 93 files / ~21.20 MiB; current tree: 55 files / ~6.93 MiB.
-- `README.md`, `assets/screenshots/`, `assets/live_scenes/`, and starter wallpaper media are intentionally absent. Do not recreate a README unless explicitly requested.
-- `src/desktop_widgets.rs`, Studio/updater/wallpaper/smart-rule/soundscape modules, `src/widget_config.rs` and legacy installers are removed. `src/widget_primitives.rs` remains only for shared top-bar rendering primitives.
+- Current tracked files after the font cleanup: 35.
+- Current tracked content: 3.48 MiB (3,647,324 bytes; GitHub tree blob-size sum, not checkout size or release binary size).
+- Original baseline tree: 93 files / 21.20 MiB. Current tree after this cleanup: 35 files / 3.48 MiB.
+- This pass removes 9 unreferenced bundled font files totalling 1,736,808 bytes. No source code, native resource scripts or embedded icon assets are removed in this pass.
+- `README.md`, `assets/screenshots/`, `assets/live_scenes/`, `assets/fonts/` and starter wallpaper media are intentionally absent. Do not recreate a README unless explicitly requested.
 - `AutumnWatchdog.exe` remains needed for crash/recovery and taskbar restoration.
-
 
 ## 9. Build verification automation
 
