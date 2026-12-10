@@ -93,7 +93,7 @@ Wiring in `src/main.rs`:
 - `MacDockAction::OpenSettingsDock` → `menu_bar_ui.open()` (3550)
 - `IDM_DOCK_SETTINGS` in all dock menus already routes to `OpenSettingsDock`
 
-### Step 3 — partial ✅
+### Step 3 — Bar menu label routing ✅
 
 - Bar menu label already renamed: `dock_themes.rs:12101` `(CleanTopBarItem::MenuStudio, "Bar", 44.0)`.
 - `CleanTopBarItem::MenuStudio` click → `MacDockAction::OpenSettingsDock` (`mac_dock.rs:7190`).
@@ -115,7 +115,7 @@ Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, wid
 
 The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. No runtime or test claim is made from this source-only edit: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating the change as verified.
 
-### Step 4 — Dependency audit (removal not yet started)
+### Step 4 audit — dependency map (product removals not yet started)
 
 Source inspection confirms that deleting the old products as files alone will break the application. `src/main.rs` still constructs and drives the legacy controllers and refers to them throughout the message loop, timers, tray, diagnostics and shutdown path. Current source-reference counts from the audit:
 
@@ -148,8 +148,7 @@ src/updater.rs
 src/smart_rules.rs
 ```
 
-> The plan says "live_wallpaper_* (5)" but there are **eight** such modules in the tree.
-> Check each one's dependants before deleting.
+> The repository currently contains seven `live_wallpaper_*` modules plus `video_wallpaper.rs` (eight wallpaper-related modules total). Trace each module's dependants before deleting.
 
 Remove from `src/main.rs` (current reference counts):
 
@@ -180,7 +179,7 @@ Completed in the current pass:
 Still pending:
 - Delete `assets/live_scenes/`, `Autumn_Sanctuary_Starter.mp4` and `build_starter_video.cpp` only after the wallpaper modules and their references are removed.
 - Audit and trim packaging references (`package.ps1`, `package_msix.py`, `build.ps1`, `installer/`) after deciding the supported standalone distribution path.
-- Review `.gitignore` for stale wallpaper/live-scene entries while retaining `/target/`, `*.exe` and build outputs.
+- Review `.gitignore` for stale wallpaper/live-scene entries while retaining `/target/`, `*.exe` and build outputs. The obsolete `generate_screenshots.py` ignore entry has now been removed.
 
 ### Step 6 — Verify
 
@@ -235,3 +234,12 @@ Recommended order: the two `settings_ui` tests should disappear only when Step 4
 4. Step 6: full tests and a manual smoke run on Windows — bar at top, native taskbar at bottom, menus/popovers/clock, settings live-apply, tray quit and Start-with-Windows.
 
 Keep the app compiling after every slice.
+
+## 8. Repository snapshot after cleanup (2026-12-10)
+
+- Tracked files: 76.
+- Tracked content size: approximately 12.23 MiB (GitHub tree blob-size sum; not a checkout size or release binary size).
+- Largest remaining tracked source files: `src/settings_ui.rs` (1.89 MB), `src/mac_dock.rs` (1.10 MB), `src/desktop_widgets.rs` (833 KB), `src/dock_themes.rs` (701 KB), `src/config.rs` (560 KB) and `src/taskbar_styler.rs` (448 KB).
+- `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
+- `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4` remain only because the wallpaper implementation/packaging still references that product path. Remove them with the wallpaper feature and packaging edits, not separately.
+- The Step 3 code edit is committed but has not been built or exercised on Windows in this session. The last known test result remains the pre-Step-3 baseline of 214 passed / 8 failed.
