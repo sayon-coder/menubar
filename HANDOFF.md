@@ -279,10 +279,10 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Deleted `src/horology_config.rs`, the remaining data-only catalogue of 10 Horology themes and per-part bezel/dial preferences. The desktop widgets that consumed this schema were already removed; no active renderer or menu-bar surface referenced it.
 - Removed `mod horology_config;` from `main.rs` and the dead `ThemePalette::for_horology` adapter from `theme.rs`.
 - Kept the distinct `TaskbarTheme::SwissHorologyDock`, `SkeletonHorologyCalibre` and shared `realistic_pbr` taskbar theme materials; those still feed the visible menu-bar/taskbar theme system and are not the removed per-widget Horology catalogue.
-- CI status for the preceding FPS-compatibility repair is still pending at commit preparation time; this deletion is dependency-audited and will be validated by the next Windows CI run.
+- The preceding FPS-compatibility repair `38f81db` passed Windows MSVC CI. The Horology deletion commit `90dba50` is being validated separately by Windows CI run `48618512959`.
 
 ### Windows CI confirmation — `38f81db`
 
 - The `viz_eco_fps` follow-up fix passed Windows MSVC CI run `48618271094`.
 - Successful steps: `cargo check --locked --all-targets` and `cargo test --locked --no-run` (test binaries compiled; tests were not executed).
-- Current HEAD at the time this note was written is the separate Horology catalogue deletion `90dba50`; its own CI is still pending.
+- The subsequent handoff-only documentation commit `8367bac` records the successful FPS-repair CI result; the Horology source change remains `90dba50` and is independently covered by CI run `48618512959`.
