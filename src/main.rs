@@ -203,8 +203,7 @@ struct MenuBarMediaBridge {
 impl MenuBarMediaBridge {
     fn new(hwnd: HWND, notify_msg: u32) -> Self {
         let engine = SystemMediaEngine::new(hwnd, notify_msg);
-        // Audio capture is opt-in and wakes only when the menu-bar visualizer actually needs it.
-        engine.set_viz_needed(false);
+        // The menu-bar edition does not run audio-capture or spectrum-analysis workers.
         engine.set_cc_active(false);
         engine.set_audio_outputs_active(false);
         Self { hwnd, engine }
@@ -214,7 +213,7 @@ impl MenuBarMediaBridge {
     fn attach(&mut self) {}
     fn apply_config(&mut self, _cfg: &AppConfig) {}
     fn reset_fx_clock(&mut self) {}
-    fn wants_audio_viz_tick(&self) -> bool { self.engine.is_audio_active() }
+    fn wants_audio_viz_tick(&self) -> bool { false }
     fn has_active_interactive_fx(&self) -> bool { false }
     fn tick_fast(&mut self) {}
     fn sync_cfg_snapshot(&mut self, _cfg: &AppConfig) {}
@@ -228,8 +227,8 @@ impl MenuBarMediaBridge {
     fn tick(&mut self) {}
     fn telemetry_extended(&self) -> (f32, f32, f32, f32, f32) { (0.0, 0.0, 0.0, 0.0, 0.0) }
     fn is_covered_trimmed(&self) -> bool { true }
-    fn is_audio_active(&self) -> bool { self.engine.is_audio_active() }
-    fn bands(&self) -> [f32; 12] { self.engine.bands() }
+    fn is_audio_active(&self) -> bool { false }
+    fn bands(&self) -> [f32; 12] { [0.0; 12] }
     fn has_desktop_host(&self) -> bool { true }
     fn cc_snapshot(&self) -> crate::system_media::CcSnapshot { self.engine.cc_snapshot() }
     fn telemetry(&self) -> (f32, f32, f32) { (0.0, 0.0, 0.0) }
@@ -241,8 +240,8 @@ impl MenuBarMediaBridge {
         self.engine.set_audio_outputs_active(active);
     }
     fn wants_wasapi_loopback(&self) -> bool { false }
-    fn set_viz_needed(&self, needed: bool) { self.engine.set_viz_needed(needed); }
-    fn set_anim_fps(&self, fps: u32) { self.engine.set_anim_fps(fps); }
+    fn set_viz_needed(&self, _needed: bool) {}
+    fn set_anim_fps(&self, _fps: u32) {}
     fn wants_fast_60fps(&self) -> bool { false }
     fn ambient_idle_only(&self) -> bool { false }
     fn wants_fast_30fps(&self) -> bool { false }
