@@ -20,15 +20,12 @@ mod mac_dock;
 mod menu_bar_ui;
 mod rainmeter_skins;
 mod realistic_pbr;
-mod smart_rules;
 mod soundscapes;
 mod suites;
 mod system_media;
 mod taskbar_hide;
 mod taskbar_styler;
 mod theme;
-mod updater;
-mod video_wallpaper;
 mod widgets_extra;
 
 use std::fs;
@@ -111,16 +108,13 @@ const WM_APP_WIDGETS_SYNC: u32 = WM_APP + 21;
 const WM_APP_MEDIA_REDRAW: u32 = WM_APP + 22;
 const WM_APP_TAP_READY: u32 = WM_APP + 23;
 const WM_APP_DEFERRED_INIT: u32 = WM_APP + 24;
-const WM_APP_PALETTE_UPDATED: u32 = WM_APP + 25;
 const WM_APP_EXPLORER_PREF_CHANGED: u32 = WM_APP + 26;
 const WM_APP_MAC_DOCK_SYNC: u32 = WM_APP + 27;
 const WM_APP_VIZ_WAKE: u32 = WM_APP + 28;
 const WM_APP_EXPORT_LOGS: u32 = WM_APP + 29;
 const WM_APP_OPEN_ONBOARDING: u32 = WM_APP + 30;
 const WM_APP_DOCK_ICON_READY: u32 = WM_APP + 31;
-const WM_APP_WP_STATE_CHANGED: u32 = WM_APP + 32;
 const WM_APP_DUPLICATE_LAUNCH: u32 = WM_APP + 35;
-const WM_APP_UPDATE_STATE: u32 = WM_APP + 36;
 const WM_APP_TRAY_OVERFLOW_FALLBACK: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_FALLBACK;
 const WM_APP_TRAY_OVERFLOW_DONE: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_DONE;
 
@@ -131,16 +125,13 @@ const TIMER_ENSURE_TASKBAR: usize = 104;
 const TIMER_PILL_SYNC: usize = 105;
 const TIMER_PILL_RECHECK_1: usize = 106;
 const TIMER_PILL_RECHECK_2: usize = 107;
-const TIMER_WIDGETS_TICK: usize = 108;
 const TIMER_VIZ_TICK: usize = 109;
 const TIMER_BOOT_SETTLE: usize = 110;
 const TIMER_PILL_RECHECK_3: usize = 111;
 const TIMER_DOCK_TICK: usize = 112;
-const TIMER_BOOT_WP: usize = 113;
 const TIMER_DOCK_SYNC_DEBOUNCE: usize = 114;
 const TIMER_CONFIG_SAVE_DEBOUNCE: usize = 115;
 const TIMER_DISPLAY_SETTLE: usize = 116;
-const TIMER_AUTO_UPDATE: usize = 117;
 
 static DOCK_SYNC_QUEUED: AtomicBool = AtomicBool::new(false);
 static EVAL_SCHED_QUEUED: AtomicBool = AtomicBool::new(false);
@@ -285,10 +276,6 @@ struct AppState {
     mac_dock: MacDockEngine,
     menu_bar_ui: MenuBarUi,
     widgets: MenuBarMediaBridge,
-    wallpaper: video_wallpaper::VideoWallpaperEngine,
-    updater: updater::UpdateManager,
-    soundscape: soundscapes::SoundscapeEngine,
-    last_smart_decision: smart_rules::SmartRuleDecision,
     tray_icon: HICON,
     taskbar_created_msg: u32,
     peek_leave_ticks: u8,
@@ -300,13 +287,10 @@ struct AppState {
     dock_timer_ms: u32,
     dock_hi_res_timer: bool,
     game_mode_active: bool,
-    on_battery_or_saver: bool,
-    external_app_focused: bool,
     last_dock_reserves: Vec<(RECT, taskbar_hide::TaskbarEdge, i32)>,
     last_workarea_watchdog: Instant,
     shutting_down: bool,
     os_session_ending: bool,
-    maintenance_ticks: u32,
     self_workarea_broadcast_until: Option<Instant>,
     mode_switch_settle_until: Option<Instant>,
     last_eval_recheck: Option<Instant>,
@@ -909,19 +893,7 @@ fn main() {
     let mut mac_dock = MacDockEngine::new(hinst);
     mac_dock.set_notify_target(hidden_hwnd, WM_APP_DOCK_ICON_READY);
     let menu_bar_ui = MenuBarUi::new(hinst);
-    let updater = updater::UpdateManager::new(hidden_hwnd, WM_APP_UPDATE_STATE);
-    let soundscape = soundscapes::SoundscapeEngine::new();
-    let initial_smart_decision = smart_rules::evaluate_smart_rules(
-        smart_rules::current_local_hour(),
-        None,
-        &config,
-    );
-    settings.sync_smart_rule_decision(initial_smart_decision);
     let widgets = MenuBarMediaBridge::new(hidden_hwnd, WM_APP_MEDIA_REDRAW);
-    let mut wallpaper = video_wallpaper::VideoWallpaperEngine::new(hinst);
-    wallpaper.set_palette_notify(hidden_hwnd, WM_APP_PALETTE_UPDATED);
-    wallpaper.set_state_notify(hidden_hwnd, WM_APP_WP_STATE_CHANGED);
-    wallpaper.set_chameleon_sampling(config.any_match_wallpaper());
     let tray_icon = create_amber_pill_icon();
     let taskbar_created_msg = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
 
@@ -937,10 +909,6 @@ fn main() {
         mac_dock,
         menu_bar_ui,
         widgets,
-        wallpaper,
-        updater,
-        soundscape,
-        last_smart_decision: initial_smart_decision,
         tray_icon,
         taskbar_created_msg,
         peek_leave_ticks: 0,
@@ -952,13 +920,10 @@ fn main() {
         dock_timer_ms: 0,
         dock_hi_res_timer: false,
         game_mode_active: false,
-        on_battery_or_saver: is_on_battery_or_power_saver(),
-        external_app_focused: false,
         last_dock_reserves: Vec::new(),
         last_workarea_watchdog: Instant::now() - Duration::from_secs(60),
         shutting_down: false,
         os_session_ending: false,
-        maintenance_ticks: 0,
         self_workarea_broadcast_until: None,
         mode_switch_settle_until: None,
         last_eval_recheck: None,
@@ -1580,23 +1545,11 @@ unsafe extern "system" fn global_wnd_proc(
         if state.shutting_down {
             return LRESULT(0);
         }
-        add_tray_icon(
-            state.hidden_hwnd,
-            state.tray_icon,
-            state.hider.is_hidden,
-            &state.config,
-        );
-        state.hider.clear_monitor_cache();
-        state.styler.invalidate_cache();
-        if state.config.wallpaper_enabled {
-            state.wallpaper.on_explorer_restarted();
-        }
-        state.widgets.rebind_desktop_host();
-        state.widgets.render();
+        add_tray_icon(state.hidden_hwnd, state.tray_icon, false, &state.config);
+        state.mac_dock.invalidate_windows();
         evaluate_mode_and_apply(state, true);
-        schedule_pill_rechecks(state.hidden_hwnd);
-        state.boot_settle_ticks = 8;
-        let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 450, None);
+        state.boot_settle_ticks = 1;
+        let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 350, None);
         return LRESULT(0);
     }
 
@@ -1821,15 +1774,9 @@ unsafe extern "system" fn global_wnd_proc(
 
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_EDGE_PEEK, 60, None);
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_PILL_SYNC, 5000, None);
-                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_WIDGETS_TICK, 400, None);
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 450, None);
-                if config::is_msix_packaged() {
-                    let restart_arg = if open_settings { "--settings" } else { "--minimized" };
-                    updater::register_store_app_restart(restart_arg);
-                }
-                if state.config.auto_check_updates {
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_AUTO_UPDATE, 2_500, None);
-                }
+if state.config.auto_check_updates {
+                    }
                     update_viz_timer(state);
                 update_dock_timer(state);
                 write_status_snapshot("READY", state);
@@ -1978,93 +1925,13 @@ unsafe extern "system" fn global_wnd_proc(
                 }
                 TIMER_EVAL_DEBOUNCE => {
                     let _ = KillTimer(Some(state.hidden_hwnd), TIMER_EVAL_DEBOUNCE);
-                    if state.config.mac_dock_enabled {
-                        if state.config.mac_dock_hide == MacDockHideMode::SmartAutoHide
-                            || (state.config.wallpaper_enabled
-                                && state.config.wallpaper_pause_maximized)
-                            || state.config.game_mode_pause
-                        {
-                            let has_max = has_maximized_or_fullscreen_window();
-                            let widgets_max = has_maximized_or_fullscreen_on_monitor(
-                                state.widgets.target_mon_rect(),
-                            );
-                            let game_fs = state.config.game_mode_pause
-                                && is_fullscreen_game_or_app_active();
-                            state.game_mode_active = game_fs;
-                            state.widgets.set_covered_by_maximized(widgets_max || game_fs);
-                            let prev_wp = state.wallpaper.is_active();
-                            state.wallpaper.update_pause_for_cover(
-                                (has_max && state.config.wallpaper_pause_maximized) || game_fs,
-                            );
-                            if prev_wp != state.wallpaper.is_active() {
-                                                    write_status_snapshot("WALLPAPER", state);
-                            }
-                            state.mac_dock.tick(&state.config);
-                            update_dock_timer(state);
-                            update_viz_timer(state);
-                        }
-                    } else if state.styler.bar_geometry_changed() {
-                        if !state.hider.is_hidden {
-                            state.hider.clear_monitor_cache();
-                        } else {
-                            state.hider.refresh_geometry_cache();
-                        }
-                        if state.config.mode != TaskbarMode::AlwaysVisible {
-                            evaluate_mode_and_apply(state, true);
-                        } else {
-                            state.styler.sync_taskbar(&state.config, true);
-                        }
-                        schedule_pill_rechecks(state.hidden_hwnd);
-                    } else if state.config.mode != TaskbarMode::AlwaysVisible {
-                        if state.hider.is_hidden {
-                            state.hider.refresh_geometry_cache();
-                        }
-                        evaluate_mode_and_apply(
-                            state,
-                            state.hider.is_hidden && !state.hider.peek_visible,
-                        );
-                        if !state.hider.is_hidden || state.hider.peek_visible {
-                            schedule_pill_rechecks(state.hidden_hwnd);
-                        }
+                    if state.mac_dock.is_active() {
+                        state.mac_dock.tick(&state.config);
+                        update_dock_timer(state);
                     } else {
-                        if state.config.widgets_enabled
-                            || state.config.any_custom_skin_enabled()
-                            || (state.config.wallpaper_enabled && state.config.wallpaper_pause_maximized)
-                            || state.config.game_mode_pause
-                        {
-                            let has_max = has_maximized_or_fullscreen_window();
-                            let game_fs = state.config.game_mode_pause
-                                && is_fullscreen_game_or_app_active();
-                            state.game_mode_active = game_fs;
-                            refresh_widget_cover_state(state);
-                            let prev_wp = state.wallpaper.is_active();
-                            state.wallpaper.update_pause_for_cover(
-                                (has_max && state.config.wallpaper_pause_maximized) || game_fs,
-                            );
-                            if prev_wp != state.wallpaper.is_active() {
-                                                    write_status_snapshot("WALLPAPER", state);
-                            }
-                            update_viz_timer(state);
-                        }
-                        if !state.hider.is_hidden || state.hider.peek_visible {
-                            state.styler.ensure_zorder_only(&state.config);
-                            if matches!(
-                                state.config.pill_mode,
-                                PillMode::SplitPills | PillMode::UnifiedPill
-                            ) {
-                                let now = Instant::now();
-                                if state
-                                    .last_eval_recheck
-                                    .map(|t| now.duration_since(t) >= Duration::from_millis(150))
-                                    .unwrap_or(true)
-                                {
-                                    state.last_eval_recheck = Some(now);
-                                    schedule_pill_rechecks(state.hidden_hwnd);
-                                }
-                            }
-                        }
+                        evaluate_mode_and_apply(state, false);
                     }
-                }
+                },
                 TIMER_EDGE_PEEK => {
                     if state.config.mac_dock_enabled {
                         if state.hider.is_hidden
@@ -2097,22 +1964,11 @@ unsafe extern "system" fn global_wnd_proc(
                 }
                 TIMER_DISPLAY_SETTLE => {
                     let _ = KillTimer(Some(state.hidden_hwnd), TIMER_DISPLAY_SETTLE);
-                    if !state.hider.is_hidden {
-                        state.hider.clear_monitor_cache();
-                    } else {
-                        state.hider.refresh_geometry_cache();
-                    }
-                    state.styler.invalidate_for_layout_change();
-                    state.wallpaper.handle_display_change();
-                    state.widgets.handle_display_change();
-                    state.widgets.rebind_desktop_host();
-                    state.widgets.render();
+                    state.hider.clear_monitor_cache();
+                    state.mac_dock.invalidate_windows();
                     evaluate_mode_and_apply(state, true);
-                    if !state.config.mac_dock_enabled {
-                        schedule_pill_rechecks(state.hidden_hwnd);
-                    }
                     write_status_snapshot("DISPLAY_SETTLE", state);
-                }
+                },
                 TIMER_DOCK_TICK => {
                     if state.config.mac_dock_enabled {
                         state.mac_dock.tick(&state.config);
@@ -2168,252 +2024,32 @@ unsafe extern "system" fn global_wnd_proc(
                 TIMER_PILL_RECHECK_3 => {
                     let _ = KillTimer(Some(state.hidden_hwnd), TIMER_PILL_RECHECK_3);
                 }
-                TIMER_WIDGETS_TICK => {
-                    state.maintenance_ticks = state.maintenance_ticks.wrapping_add(1);
-                    if state.maintenance_ticks % 2 == 0 {
-                        let prev_bat = state.on_battery_or_saver;
-                        let prev_ext = state.external_app_focused;
-                        state.on_battery_or_saver = is_on_battery_or_power_saver();
-                        state.external_app_focused = is_external_app_focused();
-                        if (prev_bat != state.on_battery_or_saver
-                            || prev_ext != state.external_app_focused)
-                            && state.config.mac_dock_enabled
-                        {
-                            update_dock_timer(state);
-                        }
-                        let has_max = has_maximized_or_fullscreen_window();
-                        let game_fs =
-                            state.config.game_mode_pause && is_fullscreen_game_or_app_active();
-                        if game_fs != state.game_mode_active {
-                            state.game_mode_active = game_fs;
-                            diagnostics::record_event(
-                                "GAME_MODE",
-                                if game_fs { "enter_fullscreen_pause" } else { "exit_fullscreen_pause" },
-                            );
-                            if game_fs && state.hider.peek_visible {
-                                let overlay_only = state.config.mode == TaskbarMode::HoverReveal;
-                                state.hider.peek_hide(overlay_only);
-                                state.styler.hide_overlays();
-                            }
-                            if state.config.mac_dock_enabled {
-                                state.mac_dock.tick(&state.config);
-                                update_dock_timer(state);
-                            }
-                        }
-                        let widgets_max = has_maximized_or_fullscreen_on_monitor(
-                            state.widgets.target_mon_rect(),
-                        );
-                        state
-                            .widgets
-                            .set_covered_by_maximized(widgets_max || state.game_mode_active);
-                        if state.config.wallpaper_enabled {
-                            let prev_act = state.wallpaper.is_active();
-                            state.wallpaper.update_pause_for_cover(
-                                (has_max && state.config.wallpaper_pause_maximized)
-                                    || state.game_mode_active,
-                            );
-                            if prev_act != state.wallpaper.is_active() {
-                                if state.wallpaper.is_active() {
-                                    state.widgets.rebind_desktop_host();
-                                }
-                                write_status_snapshot("WALLPAPER", state);
-                                update_viz_timer(state);
-                            }
-                        }
-                        tick_smart_rules_and_soundscape(state);
-                    }
-                    state.widgets.tick();
+                TIMER_VIZ_TICK => {
                     if state.config.mac_dock_enabled {
                         sync_dock_snapshots(state);
-                        let dock_active = state.mac_dock.is_active();
-                        let tray_ov_active = mac_dock::is_tray_overflow_active();
-                        if should_rehide_stray_native_taskbar(
-                            state.config.mac_dock_enabled && !state.config.menu_bar_only,
-                            dock_active,
-                            state.hider.peek_visible,
-                            tray_ov_active,
-                            state.hider.any_target_taskbar_visible(),
-                        ) {
-                            let reserves = state.mac_dock.peek_work_area_reserves(&state.config);
-                            let expand_wa = !state.game_mode_active && reserves.is_empty();
-                            let mut wa_mutated = if state.hider.is_hidden {
-                                state.hider.settle_hidden(expand_wa)
-                            } else {
-                                state.hider.hide(expand_wa)
-                            };
-                            if !state.game_mode_active && !reserves.is_empty() {
-                                wa_mutated |= TaskbarHider::apply_dock_work_area(&reserves);
-                            }
-                            if wa_mutated {
-                                state.self_workarea_broadcast_until =
-                                    Some(Instant::now() + Duration::from_millis(1200));
-                            }
-                            state.last_dock_reserves = reserves;
-                            state.last_workarea_watchdog = Instant::now();
-                            state.mac_dock.ensure_panes_topmost();
-                            diagnostics::record_event(
-                                "DOCK",
-                                "re-hid stray native Windows taskbar while Dock active",
-                            );
-                        } else if dock_active
-                            && state.hider.is_hidden
-                            && !state.hider.peek_visible
-                            && !state.game_mode_active
-                            && !tray_ov_active
-                        {
-                            let reserves = state.mac_dock.peek_work_area_reserves(&state.config);
-                            let now_wa = Instant::now();
-                            let reserves_changed = reserves != state.last_dock_reserves;
-                            if should_run_workarea_watchdog(
-                                reserves_changed,
-                                state.last_workarea_watchdog,
-                                now_wa,
-                            ) {
-                                let _ = TaskbarHider::apply_dock_work_area(&reserves);
-                                state.last_dock_reserves = reserves;
-                                state.last_workarea_watchdog = now_wa;
-                            }
-                        }
-                    }
-                                        
-                    update_viz_timer(state);
-
-                    if state.maintenance_ticks >= 75 {
-                        state.maintenance_ticks = 0;
-                        if state.config.wallpaper_enabled && !state.wallpaper.is_active() {
-                            state.wallpaper.trim_gpu_memory();
-                        }
-                        // Only trim working set when animations & Studio are idle/covered so active
-                        // rendering never suffers page-fault stutters every 30s.
-                        if state.widgets.is_covered_trimmed()
-                            || (!state.wallpaper.is_active()
-                                && !state.widgets.has_active_interactive_fx()
-                                && !state.widgets.wants_audio_viz_tick()
-                                && !false)
-                        {
-                            config::trim_process_working_set();
-                        }
-                    }
-                }
-                TIMER_BOOT_WP => {
-                    let _ = KillTimer(Some(state.hidden_hwnd), TIMER_BOOT_WP);
-                    if !state.shutting_down && state.config.wallpaper_enabled {
-                        state.wallpaper.attach();
-                        let has_max = has_maximized_or_fullscreen_window();
-                        let decision = smart_rules::evaluate_smart_rules(
-                            smart_rules::current_local_hour(),
-                            smart_rules::foreground_process_exe_name().as_deref(),
-                            &state.config,
-                        );
-                        state.last_smart_decision = decision;
-                        let eff_wp_cfg =
-                            smart_rules::apply_runtime_smart_rules(&state.config, decision);
-                        state
-                            .wallpaper
-                            .apply_config_for_boot(&eff_wp_cfg, has_max);
-                                    if state.wallpaper.is_visible_on_desktop() {
-                            state.widgets.rebind_desktop_host();
-                        }
-                                    write_status_snapshot("WALLPAPER", state);
-                        update_viz_timer(state);
-                    }
-                }
-                TIMER_VIZ_TICK => {
-                    if state.game_mode_active && !false {
-                        update_viz_timer(state);
-                        return LRESULT(0);
-                    }
-                    let widgets_audio_on = state.widgets.wants_audio_viz_tick();
-                    let widgets_fx = state.widgets.has_active_interactive_fx();
-                    let audio_on = state.widgets.is_audio_active();
-                    let tb_visible = !state.config.mac_dock_enabled
-                        && (!state.hider.is_hidden || state.hider.peek_visible);
-                    let tb_fx_on = state.config.tb_show_fx
-                        && state.config.tb_viz_style != config::TaskbarVizStyle::Off;
-                    let tb_needs_audio = tb_visible && audio_on && tb_fx_on;
-                    let tb_ambient_on = tb_visible
-                        && tb_fx_on
-                        && state.config.tb_ambient_anim
-                        && state.config.tb_viz_style.is_ambient_live();
-                    let tb_active_decay = tb_visible
-                        && tb_fx_on
-                        && (state.styler.is_viz_hover_active()
-                            || (!tb_ambient_on && state.styler.has_viz_decay()));
-                    let dock_vu_active = state.config.mac_dock_enabled
-                        && state.config.mac_dock_hide != MacDockHideMode::StealthHide
-                        && state.config.w_tray.audio_style
-                            == config::TrayAudioMeterStyle::LiveVuEqualizer;
-                    let wp_shader_audio = state.config.wallpaper_enabled
-                        && state.config.wallpaper_theme.is_shader()
-                        && state.config.wallpaper_audio_react
-                        && state.wallpaper.is_active();
-                    let bands = if tb_needs_audio
-                        || tb_ambient_on
-                        || tb_active_decay
-                        || (audio_on
-                            && (false || dock_vu_active || wp_shader_audio))
-                    {
-                        state.widgets.bands()
-                    } else {
-                        [0.0; 12]
-                    };
-                    if widgets_audio_on || widgets_fx {
-                        state.widgets.tick_fast();
-                    }
-                    if dock_vu_active {
-                        state
-                            .mac_dock
-                            .sync_audio_bands(if audio_on { &bands } else { &[0.0; 12] });
+                        state.mac_dock.tick(&state.config);
                         update_dock_timer(state);
                     }
-                    if wp_shader_audio {
-                        state
-                            .wallpaper
-                            .sync_audio_bands(if audio_on { &bands } else { &[0.0; 12] });
-                    }
-                                        if tb_ambient_on || tb_needs_audio || tb_active_decay {
-                        state.styler.tick_visualizer(&state.config, &bands);
-                    }
-                                                            update_viz_timer(state);
-                }
+                    update_viz_timer(state);
+                },
                 TIMER_BOOT_SETTLE => {
-                    // Self-heal Explorer/Progman host readiness during Windows bootup,
-                    // short-circuiting immediately on tick 1 when Explorer & DWM are already settled.
-                    if state.boot_settle_ticks == 0 || state.shutting_down {
+                    if state.shutting_down || state.boot_settle_ticks == 0 {
                         let _ = KillTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE);
                     } else {
                         state.boot_settle_ticks -= 1;
-                        let taskbar_ok = state.hider.main_taskbar_exists();
-                        let need_styler_check = !state.config.mac_dock_enabled
-                            && (!state.hider.is_hidden || state.hider.peek_visible)
-                            && !mac_dock::is_any_tray_overflow_open();
-                        let styler_ok = !need_styler_check || state.styler.is_settled(&state.config);
-                        let widgets_ok = !(state.config.widgets_enabled
-                            || state.config.any_custom_skin_enabled())
-                            || state.widgets.has_desktop_host();
-                        let wp_ok = !state.config.wallpaper_enabled
-                            || !state.wallpaper.is_visible_on_desktop()
-                            || state.wallpaper.is_behind_defview();
-
-                        if should_short_circuit_boot_settle(taskbar_ok, styler_ok, widgets_ok, wp_ok) {
-                            write_status_snapshot("BOOT_SETTLED", state);
-                            let _ = KillTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE);
-                            config::trim_process_working_set();
-                        } else {
-                            if taskbar_ok && !styler_ok && !state.styler.is_tap_connecting() {
-                                let need_dwm_only = state.styler.tap_connected
-                                    && !state.styler.has_dwm_refreshed(&state.config);
-                                state.styler.sync_taskbar(&state.config, need_dwm_only);
+                        if state.hider.main_taskbar_exists() {
+                            state.mac_dock.ensure_panes_topmost();
+                            if state.boot_settle_ticks == 0 {
+                                write_status_snapshot("BOOT_SETTLED", state);
+                                let _ = KillTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE);
+                                config::trim_process_working_set();
                             }
-                            if !widgets_ok {
-                                state.widgets.rebind_desktop_host();
-                            }
-                            if !wp_ok {
-                                state.wallpaper.place_behind_icons();
-                            }
+                        } else if state.boot_settle_ticks == 0 {
+                            state.boot_settle_ticks = 1;
+                            let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 600, None);
                         }
                     }
-                }
+                },
                 TIMER_CONFIG_SAVE_DEBOUNCE => {
                     let _ = KillTimer(Some(state.hidden_hwnd), TIMER_CONFIG_SAVE_DEBOUNCE);
                     if state.config_dirty {
@@ -2438,7 +2074,6 @@ unsafe extern "system" fn global_wnd_proc(
             state.styler.invalidate_cache();
             state.last_dock_reserves.clear();
             state.last_workarea_watchdog = Instant::now() - Duration::from_secs(60);
-            state.wallpaper.handle_display_change();
             if state.config.any_match_wallpaper() {
                 let _ = theme::ensure_wallpaper_palette_for_config(&state.config, true);
             }
@@ -2995,54 +2630,13 @@ fn is_desktop_shell_class(class_name: &str) -> bool {
     .any(|expected| c.eq_ignore_ascii_case(expected))
 }
 
-fn is_on_battery_or_power_saver() -> bool {
-    let mut pwr = SYSTEM_POWER_STATUS::default();
-    if unsafe { GetSystemPowerStatus(&mut pwr).is_ok() } {
-        pwr.ACLineStatus == 0 || pwr.SystemStatusFlag != 0
-    } else {
-        false
-    }
-}
 
-fn is_external_app_focused() -> bool {
-    unsafe {
-        let fg = GetForegroundWindow();
-        if fg.0.is_null() {
-            return false;
-        }
-        let mut fg_pid = 0u32;
-        let _ = GetWindowThreadProcessId(fg, Some(&mut fg_pid));
-        if fg_pid == 0 || fg_pid == std::process::id() {
-            return false;
-        }
-        let mut cls_buf = [0u16; 96];
-        let n = GetClassNameW(fg, &mut cls_buf) as usize;
-        let cls = String::from_utf16_lossy(&cls_buf[..n]);
-        !is_desktop_shell_class(&cls)
-    }
-}
 
-fn should_run_workarea_watchdog(
-    reserves_changed: bool,
-    last_check: Instant,
-    now: Instant,
-) -> bool {
-    reserves_changed || now.duration_since(last_check) >= Duration::from_secs(15)
-}
 
-fn should_rehide_stray_native_taskbar(
-    mac_dock_enabled: bool,
-    dock_active: bool,
-    peek_visible: bool,
-    tray_overflow_active: bool,
-    any_native_visible: bool,
-) -> bool {
-    mac_dock_enabled
-        && dock_active
-        && !peek_visible
-        && !tray_overflow_active
-        && any_native_visible
-}
+
+
+
+
 
 
 
@@ -3085,118 +2679,19 @@ fn update_dock_timer(state: &mut AppState) {
     
 }
 
-#[allow(clippy::too_many_arguments)]
-fn compute_viz_timer_ms(
-    anim_fps: u32,
-    game_mode_paused: bool,
-    widgets_60fps: bool,
-    tb_ambient: bool,
-    tb_audio: bool,
-    tb_decay: bool,
-    widgets_audio: bool,
-    settings_fast: bool,
-    widgets_ambient_idle: bool,
-    widgets_fx_30fps: bool,
-    widgets_fx: bool,
-    settings_anim: bool,
-) -> u32 {
-    if game_mode_paused {
-        return 0;
-    }
-    let active_ms = AppConfig::anim_frame_ms_for(anim_fps);
-    let widgets_active_non_idle = widgets_fx && !widgets_ambient_idle;
-    if widgets_60fps
-        || tb_audio
-        || tb_decay
-        || widgets_audio
-        || widgets_fx_30fps
-        || widgets_active_non_idle
-        || tb_ambient
-    {
-        active_ms
-    } else if widgets_ambient_idle {
-        // Gentle idle ambient motion (snow/water/tourbillon with no cursor hover or audio):
-        // throttle cleanly to ~15-30 FPS instead of burning full 60-120 FPS GPU while idle.
-        (active_ms * 2).clamp(33, 66)
-    } else if settings_fast {
-        active_ms.max(16)
-    } else if settings_anim {
-        (active_ms * 2).clamp(45, 90)
-    } else {
-        0
-    }
-}
+
 
 fn update_viz_timer(state: &mut AppState) {
-    let settings_vis = false;
-    let settings_anim =
-        false;
-    let settings_fast = settings_anim && false;
-    let tb_visible = !state.config.mac_dock_enabled
-        && (!state.hider.is_hidden || state.hider.peek_visible);
-    let dock_vu_enabled = state.config.mac_dock_enabled
-        && state.config.mac_dock_hide != MacDockHideMode::StealthHide
-        && state.config.w_tray.audio_style == config::TrayAudioMeterStyle::LiveVuEqualizer;
-    let tb_fx_on = state.config.tb_show_fx
-        && state.config.tb_viz_style != config::TaskbarVizStyle::Off;
-    let wp_shader_audio = state.config.wallpaper_enabled
-        && state.config.wallpaper_theme.is_shader()
-        && state.config.wallpaper_audio_react
-        && state.wallpaper.is_active();
-    let viz_needed = (!state.game_mode_active
-        && ((tb_visible && tb_fx_on)
-            || dock_vu_enabled
-            || wp_shader_audio
-            || state.widgets.wants_wasapi_loopback()))
-        || settings_vis;
-    let eff_fps = state
-        .config
-        .effective_anim_fps(state.on_battery_or_saver, state.external_app_focused);
-    state.widgets.set_viz_needed(viz_needed);
-    state.widgets.set_anim_fps(eff_fps);
-
-    let tb_ambient = tb_visible
-        && tb_fx_on
-        && state.config.tb_ambient_anim
-        && state.config.tb_viz_style.is_ambient_live();
-    let audio_on = state.widgets.is_audio_active();
-    let wp_audio_on = wp_shader_audio && audio_on;
-    if !wp_audio_on && state.wallpaper.is_active() {
-        state.wallpaper.sync_audio_bands(&[0.0; 12]);
-    }
-    let tb_audio = (tb_visible && audio_on && tb_fx_on)
-        || (dock_vu_enabled && audio_on)
-        || wp_audio_on;
-    let tb_decay = tb_visible
-        && tb_fx_on
-        && (state.styler.is_viz_hover_active()
-            || (!tb_ambient && state.styler.has_viz_decay()));
-    let widgets_audio = state.widgets.wants_audio_viz_tick();
-    let widgets_60fps = state.widgets.wants_fast_60fps();
-    let widgets_fx = state.widgets.has_active_interactive_fx();
-    let widgets_ambient_idle = widgets_fx && state.widgets.ambient_idle_only();
-    let widgets_fx_30fps = widgets_fx && state.widgets.wants_fast_30fps();
-
-    let want_ms = compute_viz_timer_ms(
-        eff_fps,
-        state.game_mode_active && !settings_vis,
-        widgets_60fps,
-        tb_ambient,
-        tb_audio,
-        tb_decay,
-        widgets_audio,
-        settings_fast,
-        widgets_ambient_idle,
-        widgets_fx_30fps,
-        widgets_fx,
-        settings_anim,
-    );
+    let enabled = state.config.mac_dock_enabled
+        && state.config.w_tray.audio_style == config::TrayAudioMeterStyle::LiveVuEqualizer
+        && !state.game_mode_active;
+    state.widgets.set_viz_needed(enabled);
+    state.widgets.set_anim_fps(state.config.dock_anim_fps());
+    let want_ms = if enabled && state.widgets.is_audio_active() {
+        AppConfig::anim_frame_ms_for(state.config.dock_anim_fps()).max(16)
+    } else { 0 };
     if want_ms != state.viz_timer_ms {
-        let was_off = state.viz_timer_ms == 0;
         state.viz_timer_ms = want_ms;
-        if want_ms > 0 && was_off {
-            state.widgets.reset_fx_clock();
-        }
         unsafe {
             if want_ms == 0 {
                 let _ = KillTimer(Some(state.hidden_hwnd), TIMER_VIZ_TICK);
@@ -3211,100 +2706,35 @@ fn update_viz_timer(state: &mut AppState) {
 
 
 
-fn apply_wallpaper_with_smart_rules(state: &mut AppState, force_static_refresh: bool) {
-    let decision = smart_rules::evaluate_smart_rules(
-        smart_rules::current_local_hour(),
-        smart_rules::foreground_process_exe_name().as_deref(),
-        &state.config,
-    );
-    state.last_smart_decision = decision;
-    let eff = smart_rules::apply_runtime_smart_rules(&state.config, decision);
-    state.wallpaper.apply_config_ex(&eff, force_static_refresh);
-    
+
+
+
+
+
+
+
+
+
+fn evaluate_mode_and_apply(state: &mut AppState, _force_style: bool) {
+    // AutumnBar owns only its top menu bar. Keep the native Windows taskbar visible.
+    state.config.apply_menu_bar_edition();
+    let _ = state.hider.set_include_secondary(state.config.secondary_display_enabled);
+    let reserves = state.mac_dock.desired_work_area_reserves(&state.config);
+    let work_area_changed = TaskbarHider::apply_dock_work_area(&reserves);
+    state.last_dock_reserves = reserves;
+    if work_area_changed {
+        state.self_workarea_broadcast_until = Some(Instant::now() + Duration::from_millis(1200));
+    }
+    state.mac_dock.sync(&state.config);
+    if !state.game_mode_active {
+        state.mac_dock.ensure_panes_topmost();
+    }
+    write_status_snapshot("MENU_BAR", state);
+    update_viz_timer(state);
+    update_dock_timer(state);
+    update_tray_tooltip(state.hidden_hwnd, false, &state.config);
 }
 
-fn tick_smart_rules_and_soundscape(state: &mut AppState) {
-    let fg_exe = if state.config.smart_rules_enabled && state.config.smart_focus_eco_apps {
-        smart_rules::foreground_process_exe_name()
-    } else {
-        None
-    };
-    let decision = smart_rules::evaluate_smart_rules(
-        smart_rules::current_local_hour(),
-        fg_exe.as_deref(),
-        &state.config,
-    );
-    if decision != state.last_smart_decision {
-        state.last_smart_decision = decision;
-        if state.config.wallpaper_enabled {
-            let eff = smart_rules::apply_runtime_smart_rules(&state.config, decision);
-            state.wallpaper.apply_config(&eff);
-        }
-    }
-    
-}
-
-
-
-fn refresh_widget_cover_state(state: &mut AppState) {
-    let widgets_max = has_maximized_or_fullscreen_on_monitor(state.widgets.target_mon_rect());
-    state
-        .widgets
-        .set_covered_by_maximized(widgets_max || state.game_mode_active);
-}
-
-fn evaluate_mode_and_apply(state: &mut AppState, force_style: bool) {
-    let _ = state
-        .hider
-        .set_include_secondary(state.config.secondary_display_enabled);
-    let has_max = has_maximized_or_fullscreen_window();
-    state.game_mode_active = state.config.game_mode_pause && is_fullscreen_game_or_app_active();
-    refresh_widget_cover_state(state);
-    let prev_wp = state.wallpaper.is_active();
-    state.wallpaper.update_pause_for_cover(
-        (has_max && state.config.wallpaper_pause_maximized) || state.game_mode_active,
-    );
-    if prev_wp != state.wallpaper.is_active() {
-        
-        write_status_snapshot("WALLPAPER", state);
-        update_viz_timer(state);
-    }
-
-    if state.config.mac_dock_enabled {
-        unsafe {
-            let _ = KillTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE);
-        }
-        kill_pill_rechecks(state.hidden_hwnd);
-        let dock_reserves = state.mac_dock.desired_work_area_reserves(&state.config);
-        let mut wa_mutated = false;
-        state.styler.hide_overlays();
-        state.styler.deactivate_tap_for_dock();
-        // Menu Bar Edition: never hide Shell_TrayWnd. The dock is disabled (`menu_bar_only`),
-        // so only the Top Bar's own work-area strip is reserved; the native Windows taskbar
-        // stays fully visible and functional.
-        sync_dock_snapshots(state);
-        state.mac_dock.sync(&state.config);
-        if !state.game_mode_active {
-            state.mac_dock.ensure_panes_topmost();
-        }
-        wa_mutated |= TaskbarHider::apply_dock_work_area(&dock_reserves);
-        state.last_dock_reserves = dock_reserves;
-        state.last_workarea_watchdog = Instant::now();
-        if wa_mutated {
-            state.self_workarea_broadcast_until =
-                Some(Instant::now() + Duration::from_millis(1200));
-        }
-        
-        }
-        write_status_snapshot("MAC_DOCK", state);
-        state
-            .settings
-            .sync_status_only(&state.config, state.hider.is_hidden);
-        update_viz_timer(state);
-        update_dock_timer(state);
-        update_tray_tooltip(state.hidden_hwnd, state.hider.is_hidden, &state.config);
-        return;
-    }
 
     let should_hide = match state.config.mode {
         TaskbarMode::StealthHide | TaskbarMode::HoverReveal => true,
@@ -3430,25 +2860,9 @@ fn show_tray_menu(state: &mut AppState) {
 
 
 
-/// Signals `AutumnWatchdog.exe` to exit cleanly right before Microsoft Store begins MSIX
-/// package deployment so no helper process inside `WindowsApps` holds locks or triggers a
-/// Store "Paused" state.
-fn release_watchdog_for_store_update(state: &mut AppState) {
-    if !state.clean_exit_event.0.is_null() {
-        unsafe {
-            let _ = SetEvent(state.clean_exit_event);
-            let _ = CloseHandle(state.clean_exit_event);
-        }
-        state.clean_exit_event = HANDLE::default();
-        std::thread::sleep(Duration::from_millis(60));
-    }
-}
 
-fn rearm_watchdog_after_store_cancel(state: &mut AppState) {
-    if !state.shutting_down && state.clean_exit_event.0.is_null() {
-        state.clean_exit_event = spawn_watchdog();
-    }
-}
+
+
 
 fn is_os_session_ending_lparam(lparam: isize) -> bool {
     const ENDSESSION_CLOSEAPP_FLAG: u32 = 0x0000_0001;
@@ -3463,7 +2877,6 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     }
     state.shutting_down = true;
     state.os_session_ending = true;
-    state.soundscape.signal_stop();
     set_dock_hi_res_timer(state, false);
     if state.config_dirty {
         state.config_dirty = false;
@@ -3478,7 +2891,6 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     taskbar_hide::mark_os_session_ending();
     state.styler.clear_shared_tap_only();
     state.widgets.prepare_os_shutdown();
-    state.wallpaper.stop_for_os_exit();
     state.mac_dock.disable();
     state.styler.hide_overlays();
     state.mac_dock.cleanup();
@@ -3498,7 +2910,6 @@ fn restore_on_exit(state: &mut AppState) {
         return;
     }
     state.shutting_down = true;
-    state.soundscape.signal_stop();
     set_dock_hi_res_timer(state, false);
     if state.config_dirty {
         state.config_dirty = false;
@@ -3544,8 +2955,6 @@ fn restore_on_exit(state: &mut AppState) {
         });
     state.mac_dock.cleanup();
     state.widgets.cleanup();
-    state.wallpaper.cleanup();
-    state.soundscape.stop();
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
     crate::realistic_pbr::evict_all();
@@ -3558,20 +2967,10 @@ fn restore_on_exit(state: &mut AppState) {
 }
 
 fn shutdown_app(state: &mut AppState) {
-    let reentrant_mf = state.wallpaper.is_in_mf_call();
     restore_on_exit(state);
     if !state.hidden_hwnd.0.is_null() {
         unsafe {
             let _ = DestroyWindow(state.hidden_hwnd);
-        }
-    }
-    if reentrant_mf {
-        // Invoked re-entrantly inside combase's STA modal PeekMessage loop under an active
-        // IMFMediaEngine call; returning up into torn-down MF/COM frames would deadlock or UAF.
-        // Terminate cleanly after full cleanup rather than running CRT LdrShutdownProcess destructors.
-        EXIT_CLEANUP_FINISHED.store(true, Ordering::SeqCst);
-        unsafe {
-            let _ = TerminateProcess(GetCurrentProcess(), 0);
         }
     }
 }
@@ -3681,94 +3080,22 @@ fn create_amber_pill_icon() -> HICON {
 
 fn write_status_snapshot(tag: &str, state: &AppState) {
     static LAST_STATUS_WRITE: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
-    let force_tag = matches!(tag, "INIT" | "EXIT" | "BOOT" | "BOOT_SETTLED")
-        || (tag == "WALLPAPER" && !state.wallpaper.is_static_loading());
-    if !force_tag {
+    if !matches!(tag, "INIT" | "EXIT" | "BOOT" | "BOOT_SETTLED") {
         if let Ok(mut guard) = LAST_STATUS_WRITE.lock() {
             let now = Instant::now();
-            if let Some(prev) = *guard {
-                if now.duration_since(prev) < Duration::from_millis(350) {
-                    return;
-                }
+            if guard.map(|prev| now.duration_since(prev) < Duration::from_millis(350)).unwrap_or(false) {
+                return;
             }
             *guard = Some(now);
         }
     }
-    let path: PathBuf = config::status_snapshot_path();
-    let monitors = TaskbarHider::query_all_monitors();
-    let tray_vis = unsafe {
-        FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null())
-            .map(|h| {
-                if !h.0.is_null() && IsWindowVisible(h).as_bool() {
-                    1
-                } else {
-                    0
-                }
-            })
-            .unwrap_or(0)
-    };
-    let work_str = monitors
-        .first()
-        .map(|m| {
-            format!(
-                "({},{},{},{})",
-                m.rcWork.left, m.rcWork.top, m.rcWork.right, m.rcWork.bottom
-            )
-        })
-        .unwrap_or_else(|| "(0,0,0,0)".to_string());
-
-    let (wp_bd, wp_bvalid, wp_bvis, wp_blay, wp_vvis, wp_lwa, wp_paint) = state.wallpaper.diagnostic_flags();
-    let tap_diag = state.styler.tap_diag_snapshot();
-    let tap_hr_str = tap_diag
-        .last_hr
-        .map(|h| format!("0x{:08X}", h as u32))
-        .unwrap_or_else(|| "none".to_string());
-    let tap_mode_str = if tap_diag.last_stage_mode.is_empty() {
-        "none"
-    } else {
-        tap_diag.last_stage_mode.as_str()
-    };
-    let wp_gpu_str = if state.wallpaper.adapter_name().is_empty() {
-        "none"
-    } else {
-        state.wallpaper.adapter_name()
-    };
     let content = format!(
-        "tag={} hidden={} peek={} mode={} pill={} surface={} alpha={} amber={} tap={} tap_tried={} tap_hr={} tap_mode={} pills={} bar={} work={} tray_vis={} widgets={} widgets_gpu={} wp={} wp_active={} wp_decode={:?} wp_gpu={} wp_fps={} wp_bd={} wp_hw={} wp_bvis={} wp_lay={} wp_lwa={} wp_paint={} wp_vvis={} pid={}\r\n",
-        tag,
-        state.hider.is_hidden,
-        state.hider.peek_visible,
-        state.config.mode.as_str(),
-        state.config.pill_mode.as_str(),
-        state.config.surface_mode.as_str(),
-        state.config.tint_alpha,
-        state.config.amber_border,
-        state.styler.tap_connected,
-        tap_diag.attempted,
-        tap_hr_str,
-        tap_mode_str,
-        state.styler.last_pill_count,
-        state.styler.last_bar_rect_str,
-        work_str,
-        tray_vis,
-        state.widgets.is_visible(),
-        state.widgets.gpu_backend_label(),
-        state.config.wallpaper_enabled,
-        state.wallpaper.is_active(),
-        state.wallpaper.decode_mode(),
-        wp_gpu_str,
-        state.config.wallpaper_fps_cap.as_str(),
-        wp_bd,
-        wp_bvalid,
-        wp_bvis,
-        wp_blay,
-        wp_lwa,
-        wp_paint,
-        wp_vvis,
-        std::process::id(),
+        "tag={} menu_bar_only={} bar_enabled={} pid={}\r\n",
+        tag, state.config.menu_bar_only, state.config.mac_dock_enabled, std::process::id()
     );
-    let _ = fs::write(path, content);
+    let _ = fs::write(config::status_snapshot_path(), content);
 }
+
 
 #[cfg(test)]
 mod tests {
