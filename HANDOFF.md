@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-11
-Status: **Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer, old app-list persistence, dormant watchdog update staging, the old Taskbar Styler renderer and TAP DLL build have been removed. `taskbar_styler.rs` is a 52-line inert compatibility shell; `legacy_restore.rs` preserves cleanup/recovery for old TAP/taskbar states. Current Windows desktop-wallpaper sampling remains only for translucent bar surfaces. Windows CI run `48642892317` was in progress for parent `1a57b22`; a fresh run is required for this commit. Interactive Windows smoke testing remains outstanding.**
+Status: **Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer, old app-list persistence, dormant watchdog update staging, the old Taskbar Styler renderer and TAP DLL build have been removed. `taskbar_styler.rs` is a 52-line inert compatibility shell; `legacy_restore.rs` preserves cleanup/recovery for old TAP/taskbar states. Current Windows desktop-wallpaper sampling remains only for translucent bar surfaces. Windows CI run `48642892317` compiled all targets but failed one watchdog test because the extracted WindowsApps path matcher over-escaped separators. The matcher is corrected here and the stale TAP-log diagnostic is removed. Fresh CI is pending. Interactive Windows smoke testing remains outstanding.**
 
 ---
 
@@ -395,3 +395,10 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Removed obsolete lifecycle TAP status fields and support-bundle TAP DLL/ACL/staging diagnostics. Support-bundle file reveal now uses `std::fs::canonicalize`.
 - Deleted `tap/AutumnXamlTap.cpp` and `tap/AutumnGuard.cpp`, and removed the TAP DLL compiler stage from `build.ps1`. No new TAP DLL is built or injected; legacy-detach logic remains only to clean older installs.
 - The current commit's Windows MSVC CI is pending. Previous full-suite CI run `48640993237` passed on `9b4ee9a`; run `48642892317` was triggered for parent `1a57b22`. After the current run succeeds, remove dead controller branches that still call the no-op façade, then audit `taskbar_hide.rs` for the minimal work-area/recovery API needed by the top bar.
+
+### CI correction after taskbar renderer extraction
+
+- Windows CI run `48642892317` confirmed `cargo check --locked --all-targets` passes. `cargo test --locked` ran 101 tests: 100 passed and `tests::watchdog_skips_explorer_com_in_msix_and_windowsapps` failed because the new shared `is_packaged_windowsapps_path` helper matched two literal backslashes instead of normal Windows path separators.
+- Corrected the helper to detect the `windowsapps` path segment case-insensitively. The main test already exercises a normal WindowsApps path and should now pass.
+- Removed the remaining `[TapDiagLogTail]` diagnostic section that looked for the obsolete `%TEMP%\\autumn_tap_diag.log` emitted by the retired TAP renderer.
+- Fresh Windows MSVC CI for this corrective commit is required before treating the extraction as verified.

@@ -427,7 +427,7 @@ pub(crate) unsafe fn restart_explorer_cleanly() {
 
 pub(crate) fn is_packaged_windowsapps_path(path: &Path) -> bool {
  let lower = path.to_string_lossy().to_ascii_lowercase();
- lower.contains("\\\\windowsapps\\\\") || lower.contains("/windowsapps/")
+ lower.contains("windowsapps")
 }
 pub(crate) fn spawn_detached_self(args: &[&str]) {
  use std::os::windows::process::CommandExt;

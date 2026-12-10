@@ -384,25 +384,6 @@ fn build_support_report(cfg: &AppConfig, game_mode_active: bool) -> String {
     }
     out.push('\n');
 
-    out.push_str("[TapDiagLogTail]\n");
-    let tap_log_file = std::env::temp_dir().join("autumn_tap_diag.log");
-    match fs::read_to_string(&tap_log_file) {
-        Ok(content) => {
-            let lines: Vec<&str> = content.lines().collect();
-            let start = lines.len().saturating_sub(25);
-            if lines.is_empty() {
-                out.push_str("(autumn_tap_diag.log is empty)\n");
-            } else {
-                for line in &lines[start..] {
-                    out.push_str(&sanitize_user_paths(line));
-                    out.push('\n');
-                }
-            }
-        }
-        Err(_) => out.push_str("(no autumn_tap_diag.log found — TAP DLL was not loaded by explorer.exe)\n"),
-    }
-    out.push('\n');
-
     out.push_str("[RuntimeEvents]\n");
     let events = snapshot_events();
     if events.is_empty() {
