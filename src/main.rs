@@ -8,6 +8,7 @@ mod dock_themes;
 mod glass_menu;
 mod liquid_backdrop;
 mod mac_dock;
+mod menu_bar_palette;
 mod menu_bar_ui;
 mod system_media;
 mod taskbar_hide;

@@ -146,7 +146,7 @@ use crate::system_media::{
 use crate::taskbar_hide::{
     has_maximized_or_fullscreen_on_monitor, is_fullscreen_game_on_monitor,
 };
-use crate::taskbar_styler::effective_taskbar_palette;
+use crate::menu_bar_palette::effective_menu_bar_palette;
 use crate::theme::ThemePalette;
 
 pub const MAC_DOCK_WND_CLASS: PCWSTR = w!("AutumnMacDockWnd");
@@ -6611,7 +6611,7 @@ impl MacDockEngine {
     }
 
     pub fn handle_thumb_paint(&mut self, cfg: &AppConfig) {
-        let pal = effective_taskbar_palette(cfg);
+        let pal = effective_menu_bar_palette(cfg);
         unsafe {
             self.thumb_popup.paint(
                 self.d2d.as_ref(),
@@ -10066,7 +10066,7 @@ impl MacDockEngine {
         cfg.w_tray.show_hidden_chevron.hash(&mut h);
         cfg.tb_match_wallpaper.hash(&mut h);
         if cfg.tb_match_wallpaper {
-            let wp_pal = effective_taskbar_palette(cfg);
+            let wp_pal = effective_menu_bar_palette(cfg);
             wp_pal.accent.hash(&mut h);
             wp_pal.accent_light.hash(&mut h);
             wp_pal.glass_top.hash(&mut h);
@@ -10139,7 +10139,7 @@ impl MacDockEngine {
             true,
         );
 
-        let pal = effective_taskbar_palette(cfg);
+        let pal = effective_menu_bar_palette(cfg);
         if self.solid_brush.is_none() {
             if let Some(ref rt) = self.dc_rt {
                 self.solid_brush =
@@ -11089,7 +11089,7 @@ impl MacDockEngine {
         let bitmaps: Vec<Option<ID2D1Bitmap>> = (0..self.slots.len())
             .map(|i| self.resolve_icon_bitmap(i, cfg))
             .collect();
-        let pal = effective_taskbar_palette(cfg);
+        let pal = effective_menu_bar_palette(cfg);
 
         if self.solid_brush.is_none() {
             if let Some(ref rt) = self.dc_rt {
@@ -18725,7 +18725,7 @@ fn send_win_chord(vk_byte: u16) {
 /// - Wallpaper-matched dock -> live wallpaper glass surface with auto black/white text.
 /// - Standard theme dock -> theme shelf color with auto black/white text.
 pub(crate) fn compute_dock_glass_menu_theme(cfg: &AppConfig) -> crate::glass_menu::GlassMenuTheme {
-    let pal = effective_taskbar_palette(cfg);
+    let pal = effective_menu_bar_palette(cfg);
     let spec = resolve_shelf_spec(cfg);
     let font_size_px = cfg.w_apps.label_font_size_px.clamp(10, 20) as f32;
     let custom_font_rgb = cfg
@@ -22258,7 +22258,7 @@ mod tests {
             cfg.clean_top_bar_enabled = true;
             cfg.clean_top_bar_edge = CleanTopBarEdge::Top;
             let spec = resolve_shelf_spec(&cfg);
-            let pal = effective_taskbar_palette(&cfg);
+            let pal = effective_menu_bar_palette(&cfg);
 
             // Build scenic textured wallpaper + Gaussian-blurred monitor backdrop
             let bw = 560u32;

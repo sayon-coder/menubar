@@ -367,3 +367,9 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Kept `ThemePalette::for_realistic_theme` and its string-keyed palette definitions because `dock_themes.rs::dock_palette` still uses those colors for theme palette presentation. This does not require the PBR bitmap/Direct2D renderer.
 - The top menu bar renderer and Control Center/clock popover code were not modified by this PBR removal.
 - Windows CI is required to verify compilation/tests after this extraction. Manual top-bar, theme and popover smoke tests remain required on the user's Windows PC.
+### Extract menu-bar palette resolver from taskbar styler
+
+- Moved the theme palette resolver and its elemental accent palette table into `src/menu_bar_palette.rs` as `effective_menu_bar_palette`.
+- `src/mac_dock.rs` now imports the menu-bar palette module directly; palette resolution no longer depends on the taskbar overlay module.
+- The extracted module keeps wallpaper-matched palette and custom accent behavior. The old taskbar-styler visualizer and overlay drawing code remain separate and are not copied into the new module.
+- This is a preparatory refactor for deleting `taskbar_styler.rs`; fresh Windows CI is required.
