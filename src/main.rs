@@ -9,13 +9,6 @@ mod glass_menu;
 mod horology_pbr;
 mod horology_widgets;
 mod liquid_backdrop;
-mod live_wallpaper_atlases;
-mod live_wallpaper_bakers_hd;
-mod live_wallpaper_geo_earth;
-mod live_wallpaper_shaders;
-mod live_wallpaper_shaders_ext;
-mod live_wallpaper_shaders_ext2;
-mod live_wallpaper_stellarium;
 mod mac_dock;
 mod menu_bar_ui;
 mod rainmeter_skins;
@@ -1883,7 +1876,6 @@ unsafe extern "system" fn global_wnd_proc(
                         if state.config.mac_dock_hide == MacDockHideMode::SmartAutoHide
                             || state.config.game_mode_pause
                         {
-                            let has_max = has_maximized_or_fullscreen_window();
                             let widgets_max = has_maximized_or_fullscreen_on_monitor(
                                 state.widgets.target_mon_rect(),
                             );
@@ -1924,7 +1916,6 @@ unsafe extern "system" fn global_wnd_proc(
                             || state.config.any_custom_skin_enabled()
                             || state.config.game_mode_pause
                         {
-                            let has_max = has_maximized_or_fullscreen_window();
                             let game_fs = state.config.game_mode_pause
                                 && is_fullscreen_game_or_app_active();
                             state.game_mode_active = game_fs;
@@ -2067,7 +2058,6 @@ unsafe extern "system" fn global_wnd_proc(
                         {
                             update_dock_timer(state);
                         }
-                        let has_max = has_maximized_or_fullscreen_window();
                         let game_fs =
                             state.config.game_mode_pause && is_fullscreen_game_or_app_active();
                         if game_fs != state.game_mode_active {
@@ -2228,7 +2218,8 @@ if tb_ambient_on || tb_needs_audio || tb_active_decay {
                         let styler_ok = !need_styler_check || state.styler.is_settled(&state.config);
                         let widgets_ok = !(state.config.widgets_enabled
                             || state.config.any_custom_skin_enabled())
-                            || state.widgets.has_desktop_host();                        if should_short_circuit_boot_settle(taskbar_ok, styler_ok, widgets_ok) {
+                            || state.widgets.has_desktop_host();
+                        if should_short_circuit_boot_settle(taskbar_ok, styler_ok, widgets_ok) {
                             write_status_snapshot("BOOT_SETTLED", state);
                             let _ = KillTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE);
                             config::trim_process_working_set();
@@ -3010,7 +3001,7 @@ let tb_audio = (tb_visible && audio_on && tb_fx_on)
 
 /// Applies only desktop-widget-owned edits (dragged coordinates, widget interaction modes,
 /// context bar toggles, inline notes/cities, and custom skin positions) so moving widgets
-/// never overwrites active soundscapes, wallpapers, smart rules, taskbar, or Studio settings.
+/// never overwrites menu-bar configuration or unrelated persisted preferences.
 fn merge_widget_cfg_sync(dst: &mut AppConfig, w_cfg: &AppConfig) {
     dst.widgets_enabled = w_cfg.widgets_enabled;
     dst.widgets_locked = w_cfg.widgets_locked;
@@ -3543,11 +3534,11 @@ mod tests {
 
     #[test]
     fn boot_settle_short_circuits_immediately_when_ready() {
-        assert!(should_short_circuit_boot_settle(true, true, true, true));
-        assert!(!should_short_circuit_boot_settle(false, true, true, true));
-        assert!(!should_short_circuit_boot_settle(true, false, true, true));
-        assert!(!should_short_circuit_boot_settle(true, true, false, true));
-        assert!(!should_short_circuit_boot_settle(true, true, true, false));
+        assert!(should_short_circuit_boot_settle(true, true, true));
+        assert!(!should_short_circuit_boot_settle(false, true, true));
+        assert!(!should_short_circuit_boot_settle(true, false, true));
+        assert!(!should_short_circuit_boot_settle(true, true, false));
+        assert!(!should_short_circuit_boot_settle(true, true, true));
     }
 
     #[test]
@@ -3610,7 +3601,7 @@ mod tests {
             compute_viz_timer_ms(120, false, false, false, false, false, false, true, false, false, false, true),
             16
         );
-        // Live Wallpaper Audio React alone (with taskbar & dock VU both off) drives active_ms (60/45 FPS)
+        // Widget audio visualization alone (with taskbar & dock VU both off) drives active_ms.
         assert_eq!(
             compute_viz_timer_ms(45, false, false, true, false, false, false, false, false, false, false, false),
             22
