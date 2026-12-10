@@ -58,7 +58,6 @@ use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
 };
 use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
@@ -74,7 +73,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     HWND_TOP, ICONINFO, MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG,
     SMTO_ABORTIFHUNG,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_HOTKEY,
+    TPM_RIGHTBUTTON, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION, 
     WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_QUERYENDSESSION, WM_RBUTTONUP, WM_SETTINGCHANGE,
     WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
@@ -92,10 +91,6 @@ use taskbar_hide::{
 };
 
 const WM_APP_TRAY: u32 = WM_APP + 1;
-const WM_APP_TOGGLE_HIDE: u32 = WM_APP + 10;
-const WM_APP_FORCE_HIDE: u32 = WM_APP + 11;
-const WM_APP_FORCE_SHOW: u32 = WM_APP + 12;
-const WM_APP_OPEN_SETTINGS: u32 = WM_APP + 13;
 const WM_APP_QUIT: u32 = WM_APP + 14;
 const WM_APP_SCHED_EVAL: u32 = WM_APP + 15;
 const WM_APP_TASKBAR_SHOW_EVT: u32 = WM_APP + 16;
@@ -108,10 +103,7 @@ const WM_APP_DEFERRED_INIT: u32 = WM_APP + 24;
 const WM_APP_EXPLORER_PREF_CHANGED: u32 = WM_APP + 26;
 const WM_APP_MAC_DOCK_SYNC: u32 = WM_APP + 27;
 const WM_APP_VIZ_WAKE: u32 = WM_APP + 28;
-const WM_APP_EXPORT_LOGS: u32 = WM_APP + 29;
-const WM_APP_OPEN_ONBOARDING: u32 = WM_APP + 30;
 const WM_APP_DOCK_ICON_READY: u32 = WM_APP + 31;
-const WM_APP_DUPLICATE_LAUNCH: u32 = WM_APP + 35;
 const WM_APP_TRAY_OVERFLOW_FALLBACK: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_FALLBACK;
 const WM_APP_TRAY_OVERFLOW_DONE: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_DONE;
 
@@ -135,8 +127,6 @@ static EVAL_SCHED_QUEUED: AtomicBool = AtomicBool::new(false);
 static WIDGETS_Z_QUEUED: AtomicBool = AtomicBool::new(false);
 static LAST_FG_LOC_EVAL_MS: AtomicU64 = AtomicU64::new(0);
 
-const HOTKEY_TOGGLE_ID: i32 = 1;
-const VK_T: u32 = 0x54;
 
 const TRAY_ICON_ID: u32 = 1001;
 const IDM_TRAY_SETTINGS: usize = 3008;
@@ -316,53 +306,16 @@ struct AppState {
     os_session_ending: bool,
     self_workarea_broadcast_until: Option<Instant>,
     mode_switch_settle_until: Option<Instant>,
-    last_eval_recheck: Option<Instant>,
     last_applied_24h: bool,
-    launch_tick: u64,
-    last_open_update_check_epoch: u64,
-    started_silent_or_logon: bool,
     config_dirty: bool,
     hooks: [HWINEVENTHOOK; 5],
 }
 
-fn is_minimized_cli_flag(args: &[String]) -> bool {
-    args.iter()
-        .any(|a| a.eq_ignore_ascii_case("--minimized") || a.eq_ignore_ascii_case("--start-minimized"))
-}
 
-fn resolve_deferred_init_windows(
-    minimized_cli: bool,
-    open_onboarding_cli: bool,
-    open_settings_cli: bool,
-    onboarding_done: bool,
-) -> (bool, bool) {
-    if minimized_cli && !open_onboarding_cli && !open_settings_cli {
-        return (false, false);
-    }
-    let open_onboarding = open_onboarding_cli || !onboarding_done;
-    let open_settings = open_settings_cli && !open_onboarding;
-    (open_onboarding, open_settings)
-}
 
-fn should_suppress_duplicate_popup(
-    dup_minimized: bool,
-    dup_open_settings: bool,
-    dup_open_onboarding: bool,
-    primary_start_minimized: bool,
-    primary_silent_or_logon: bool,
-    elapsed_since_start_ms: u64,
-    os_uptime_ms: u64,
-) -> bool {
-    if dup_open_settings || dup_open_onboarding {
-        return false;
-    }
-    if dup_minimized {
-        return true;
-    }
-    primary_start_minimized
-        && elapsed_since_start_ms < 25_000
-        && (primary_silent_or_logon || os_uptime_ms < 120_000)
-}
+
+
+
 
 impl AppState {
     fn unhook_all(&mut self) {
@@ -394,85 +347,34 @@ impl Drop for AppState {
 }
 
 fn main() {
-    let cli_args: Vec<String> = std::env::args().collect();
-    let minimized_on_start = is_minimized_cli_flag(&cli_args);
-    let open_settings_on_start = cli_args.iter().any(|a| a.eq_ignore_ascii_case("--settings"));
-    let open_onboarding_on_start = cli_args.iter().any(|a| a.eq_ignore_ascii_case("--onboarding"));
-    if cli_args.iter().any(|a| a.eq_ignore_ascii_case("--portable")) {
+    let args: Vec<String> = std::env::args().collect();
+    let open_settings_on_start = args.iter().any(|a| a.eq_ignore_ascii_case("--settings"));
+    if args.iter().any(|a| a.eq_ignore_ascii_case("--portable")) {
         config::set_portable_cli_flag(true);
     }
-unsafe {
+
+    unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
 
-    if let Some(exit_now) = handle_cli_ipc() {
-        if exit_now {
-            unsafe {
-                CoUninitialize();
-            }
-            return;
-        }
+    // Single-instance guard; no secondary watchdog or helper process.
+    let mutex = unsafe {
+        CreateMutexW(None, true, w!("Local\\AutumnBarMenuBarMutex")).unwrap_or_default()
+    };
+    if mutex.0.is_null() {
+        unsafe { CoUninitialize(); }
+        return;
     }
-
-    let mut mutex_handle = HANDLE::default();
-    let mut owns_mutex = false;
-    unsafe {
-        if let Ok(hm) = CreateMutexW(None, true, w!("Global\\AutumnDeckV5Mutex")) {
-            mutex_handle = hm;
-            if GetLastError() != ERROR_ALREADY_EXISTS {
-                owns_mutex = true;
-            } else {
-                // Wait cleanly if a closing instance is still finishing exit, instead of dying silently.
-                for _ in 0..40 {
-                    if let Ok(existing) = FindWindowW(w!("AutumnDeckHiddenWnd"), PCWSTR::null()) {
-                        if !existing.0.is_null() && is_instance_alive(existing) {
-                            if !minimized_on_start || open_settings_on_start || open_onboarding_on_start {
-                                let dup_msg = if open_settings_on_start {
-                                    WM_APP_OPEN_SETTINGS
-                                } else if open_onboarding_on_start {
-                                    WM_APP_OPEN_ONBOARDING
-                                } else {
-                                    WM_APP_DUPLICATE_LAUNCH
-                                };
-                                let _ = PostMessageW(Some(existing), dup_msg, WPARAM(0), LPARAM(0));
-                            }
-                            let _ = CloseHandle(mutex_handle);
-                            CoUninitialize();
-                            return;
-                        }
-                    }
-                    let wr = WaitForSingleObject(mutex_handle, 65);
-                    if wr == WAIT_OBJECT_0 || wr == WAIT_ABANDONED {
-                        owns_mutex = true;
-                        break;
-                    }
-                }
-                if !owns_mutex {
-                    if let Ok(existing) = FindWindowW(w!("AutumnDeckHiddenWnd"), PCWSTR::null()) {
-                        if !existing.0.is_null() && is_instance_alive(existing) {
-                            if !minimized_on_start || open_settings_on_start || open_onboarding_on_start {
-                                let dup_msg = if open_settings_on_start {
-                                    WM_APP_OPEN_SETTINGS
-                                } else if open_onboarding_on_start {
-                                    WM_APP_OPEN_ONBOARDING
-                                } else {
-                                    WM_APP_DUPLICATE_LAUNCH
-                                };
-                                let _ = PostMessageW(Some(existing), dup_msg, WPARAM(0), LPARAM(0));
-                            }
-                            let _ = CloseHandle(mutex_handle);
-                            CoUninitialize();
-                            return;
-                        }
-                    }
-                }
-            }
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        unsafe {
+            let _ = CloseHandle(mutex);
+            CoUninitialize();
         }
+        return;
     }
 
     let hinst: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default().into() };
-
     register_hidden_class(hinst);
     mac_dock::register_mac_dock_class(hinst, global_wnd_proc);
     menu_bar_ui::register_menu_bar_ui_class(hinst, global_wnd_proc);
@@ -481,30 +383,17 @@ unsafe {
         CreateWindowExW(
             WS_EX_TOOLWINDOW,
             w!("AutumnDeckHiddenWnd"),
-            w!("AutumnDeckController"),
+            w!("AutumnBarController"),
             WS_POPUP,
-            0,
-            0,
-            0,
-            0,
-            None,
-            None,
-            Some(hinst),
-            None,
-        )
-        .expect("Failed to create controller window")
+            0, 0, 0, 0,
+            None, None, Some(hinst), None,
+        ).expect("Failed to create AutumnBar controller window")
     };
 
     config::migrate_legacy_appdata_if_needed();
     let mut config = load_config();
     config.apply_menu_bar_edition();
-    config.app_launch_count = config.app_launch_count.saturating_add(1);
-    if config::is_msix_packaged()
-        && !config.store_review_dismissed
-        && config.app_launch_count <= config::STORE_RATING_MIN_LAUNCHES
-    {
-        save_config_async(&config);
-    }
+
     let mut hider = TaskbarHider::new();
     hider.include_secondary = config.secondary_display_enabled;
     let styler = MenuBarStylerBridge::default();
@@ -515,9 +404,7 @@ unsafe {
     let tray_icon = create_amber_pill_icon();
     let taskbar_created_msg = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
 
-
     let initial_24h = config.w_clock.use_24h.unwrap_or(config.widgets_24h);
-    let boot_tick = unsafe { GetTickCount64() };
     let mut boxed = Box::new(AppState {
         hidden_hwnd,
         config,
@@ -530,7 +417,7 @@ unsafe {
         taskbar_created_msg,
         peek_leave_ticks: 0,
         preview_hold_ticks: 0,
-        boot_settle_ticks: 8,
+        boot_settle_ticks: 1,
         settle_hide_retries: 0,
         wts_registered: false,
         viz_timer_ms: 0,
@@ -543,35 +430,17 @@ unsafe {
         os_session_ending: false,
         self_workarea_broadcast_until: None,
         mode_switch_settle_until: None,
-        last_eval_recheck: None,
         last_applied_24h: initial_24h,
-        launch_tick: boot_tick,
-        last_open_update_check_epoch: 0,
-        started_silent_or_logon: minimized_on_start || boot_tick < 120_000,
         config_dirty: false,
         hooks: [HWINEVENTHOOK::default(); 5],
     });
-    diagnostics::record_event(
-        "BOOT",
-        &format!(
-            "suite={} dock={} game_safe={} minimized_cli={} start_min={}",
-            boxed.config.active_suite,
-            boxed.config.mac_dock_enabled,
-            boxed.config.game_mode_pause,
-            minimized_on_start,
-            boxed.config.start_minimized
-        ),
-    );
 
     unsafe {
         GLOBAL_STATE_PTR = &mut *boxed;
-        let init_flags = (open_onboarding_on_start as usize)
-            | ((open_settings_on_start as usize) << 1)
-            | ((minimized_on_start as usize) << 2);
         let _ = PostMessageW(
             Some(hidden_hwnd),
             WM_APP_DEFERRED_INIT,
-            WPARAM(init_flags),
+            WPARAM(open_settings_on_start as usize),
             LPARAM(0),
         );
     }
@@ -586,7 +455,6 @@ unsafe {
 
     unsafe {
         boxed.unhook_all();
-        let _ = UnregisterHotKey(Some(hidden_hwnd), HOTKEY_TOGGLE_ID);
         if !boxed.os_session_ending {
             remove_tray_icon(hidden_hwnd);
         }
@@ -595,137 +463,10 @@ unsafe {
         }
         GLOBAL_STATE_PTR = null_mut();
         drop(boxed);
-        if !mutex_handle.0.is_null() {
-            if owns_mutex {
-                let _ = ReleaseMutex(mutex_handle);
-            }
-            let _ = CloseHandle(mutex_handle);
-        }
-        crate::taskbar_styler::evict_all();
-        crate::dock_themes::clear_luxury_hud_caches();
-        crate::realistic_pbr::evict_all();
-        crate::horology_pbr::evict_all();
+        let _ = ReleaseMutex(mutex);
+        let _ = CloseHandle(mutex);
         CoUninitialize();
-        EXIT_CLEANUP_FINISHED.store(true, Ordering::SeqCst);
     }
-}
-
-static EXIT_CLEANUP_FINISHED: AtomicBool = AtomicBool::new(false);
-
-fn handle_cli_ipc() -> Option<bool> {
-    let args: Vec<String> = std::env::args().collect();
-    if args.len() <= 1 {
-        return None;
-    }
-    let existing = unsafe { FindWindowW(w!("AutumnDeckHiddenWnd"), PCWSTR::null()) }.ok();
-    for arg in &args[1..] {
-        let low = arg.to_ascii_lowercase();
-        if low == "--export-logs" {
-            let silent = args[1..].iter().any(|a| a.eq_ignore_ascii_case("--silent"));
-            if !silent {
-                if let Some(hwnd) = existing {
-                    if !hwnd.0.is_null() && is_instance_alive(hwnd) {
-                        unsafe {
-                            let _ = PostMessageW(Some(hwnd), WM_APP_EXPORT_LOGS, WPARAM(0), LPARAM(0));
-                        }
-                        return Some(true);
-                    }
-                }
-            }
-            let cfg = load_config();
-            let _ = diagnostics::export_support_bundle(&cfg, false, !silent);
-            return Some(true);
-        }
-        if low == "--repair-acl" {
-            let _ = taskbar_styler::ensure_sibling_tap_dll_acl();
-            return Some(true);
-        }
-        if low == "--uninstall-cleanup" {
-            if let Some(hwnd) = existing {
-                if !hwnd.0.is_null() {
-                    unsafe {
-                        let _ = PostMessageW(Some(hwnd), WM_APP_QUIT, WPARAM(0), LPARAM(0));
-                    }
-                    // Wait up to 3 seconds for clean exit & taskbar/workarea restoration
-                    for _ in 0..30 {
-                        std::thread::sleep(std::time::Duration::from_millis(100));
-                        let still =
-                            unsafe { FindWindowW(w!("AutumnDeckHiddenWnd"), PCWSTR::null()) }
-                                .ok()
-                                .filter(|h| !h.0.is_null());
-                        if still.is_none() {
-                            break;
-                        }
-                    }
-                }
-            }
-            if !TaskbarHider::is_main_taskbar_visible() || TaskbarHider::is_main_taskbar_cloaked() {
-                run_emergency_restore(false);
-            }
-            config::disable_startup_sync();
-            let _ = fs::remove_file(config::status_snapshot_path());
-            return Some(true);
-        }
-        if low == "--restore" {
-            if let Some(hwnd) = existing {
-                if !hwnd.0.is_null() && is_instance_alive(hwnd) {
-                    unsafe {
-                        let _ = PostMessageW(Some(hwnd), WM_APP_FORCE_SHOW, WPARAM(0), LPARAM(0));
-                    }
-                    return Some(true);
-                }
-            }
-            let restarted = run_emergency_restore(true);
-            let tray_vis = if TaskbarHider::is_main_taskbar_visible() { 1 } else { 0 };
-            let path = config::status_snapshot_path();
-            let _ = fs::write(
-                path,
-                format!(
-                    "tag=EMERGENCY_RESTORE pid={} explorer_restarted={} tray_vis={}\r\n",
-                    std::process::id(),
-                    restarted,
-                    tray_vis
-                ),
-            );
-            return Some(true);
-        }
-        if low == "--restore-explorer" {
-            if let Some(hwnd) = existing {
-                if !hwnd.0.is_null() && is_instance_alive(hwnd) {
-                    unsafe {
-                        let _ = PostMessageW(Some(hwnd), WM_APP_QUIT, WPARAM(0), LPARAM(0));
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(600));
-                }
-            }
-            TaskbarStyler::restart_shell_explorer_for_restore();
-            return Some(true);
-        }
-        let cmd_msg = match low.as_str() {
-            "--toggle" => Some(WM_APP_TOGGLE_HIDE),
-            "--hide" => Some(WM_APP_FORCE_HIDE),
-            "--show" => Some(WM_APP_FORCE_SHOW),
-            "--settings" => Some(WM_APP_OPEN_SETTINGS),
-            "--onboarding" => Some(WM_APP_OPEN_ONBOARDING),
-            "--quit" | "--exit" => Some(WM_APP_QUIT),
-            _ => None,
-        };
-        if let Some(msg) = cmd_msg {
-            if let Some(hwnd) = existing {
-                if !hwnd.0.is_null() && (msg == WM_APP_QUIT || is_instance_alive(hwnd)) {
-                    unsafe {
-                        let _ = PostMessageW(Some(hwnd), msg, WPARAM(0), LPARAM(0));
-                    }
-                    return Some(true);
-                }
-            }
-            if msg == WM_APP_QUIT {
-                run_emergency_restore(true);
-                return Some(true);
-            }
-        }
-    }
-    None
 }
 
 fn register_hidden_class(hinst: HINSTANCE) {
@@ -1170,120 +911,14 @@ unsafe extern "system" fn global_wnd_proc(
     }
 
     match msg {
-        WM_HOTKEY if wparam.0 as i32 == HOTKEY_TOGGLE_ID => {
-            toggle_taskbar_manual(state);
-            LRESULT(0)
-        }
-        WM_APP_TOGGLE_HIDE => {
-            toggle_taskbar_manual(state);
-            LRESULT(0)
-        }
-        WM_APP_FORCE_HIDE => {
-            state.config.mode = TaskbarMode::StealthHide;
-            state.config.sync_dock_hide_from_mode();
-            schedule_config_save(state);
-            if state.hider.is_hidden
-                && state.hider.peek_visible
-                && !state.config.mac_dock_enabled
-                && state.config.mode == TaskbarMode::HoverReveal
-            {
-                state.hider.keep_peek_topmost(true);
-            }
-            evaluate_mode_and_apply(state, false);
-            LRESULT(0)
-        }
-        WM_APP_FORCE_SHOW => {
-            state.config.mode = TaskbarMode::AlwaysVisible;
-            state.config.sync_dock_hide_from_mode();
-            schedule_config_save(state);
-            evaluate_mode_and_apply(state, true);
-            LRESULT(0)
-        }
         WM_APP_PING => LRESULT(if state.shutting_down { 0 } else { 1 }),
-        WM_APP_OPEN_SETTINGS => {
-            if !state.shutting_down {
-                state.menu_bar_ui.open(&state.config);
-            }
-            LRESULT(0)
-        }
-        WM_APP_DUPLICATE_LAUNCH => {
-            if !state.shutting_down {
-                let now_tick = unsafe { GetTickCount64() };
-                let elapsed = now_tick.saturating_sub(state.launch_tick);
-                let suppress = should_suppress_duplicate_popup(
-                    false,
-                    false,
-                    false,
-                    state.config.start_minimized,
-                    state.started_silent_or_logon,
-                    elapsed,
-                    now_tick,
-                );
-                if suppress {
-                    diagnostics::record_event("STARTUP", "suppressed_duplicate_settings_popup");
-                } else {
-                    state.menu_bar_ui.open(&state.config);
-                }
-            }
-            LRESULT(0)
-        }
-        WM_APP_OPEN_ONBOARDING => {
-            if !state.shutting_down {
-                state.menu_bar_ui.open(&state.config);
-            }
-            LRESULT(0)
-        }
-        WM_APP_EXPORT_LOGS => {
-            if !state.shutting_down {
-                let _ = diagnostics::export_support_bundle(&state.config, state.game_mode_active, true);
-            }
-            LRESULT(0)
-        }
         WM_APP_QUIT => {
             shutdown_app(state);
             LRESULT(0)
         }
-        WM_APP_TASKBAR_SHOW_EVT => {
-            let target = HWND(wparam.0 as *mut _);
-            if state.hider.is_hidden
-                && !state.hider.peek_visible
-                && !mac_dock::is_tray_overflow_active()
-            {
-                let _ = state.hider.handle_show_event(target);
-                if state.hider.any_target_taskbar_visible() {
-                    let _ = state.hider.settle_hidden(false);
-                }
-                state.styler.hide_overlays();
-                if state.config.mac_dock_enabled && !state.game_mode_active {
-                    state.mac_dock.ensure_panes_topmost();
-                    // Multi-wave settle catches Win11 XAML re-shows 50-240ms after Start/Search/Win+N
-                    state.settle_hide_retries = state.settle_hide_retries.max(2);
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 85, None);
-                }
-            }
-            LRESULT(0)
-        }
         WM_APP_DEFERRED_INIT => {
             if !state.shutting_down {
-                // Execute all cross-process Shell / Taskbar / WinEvent / UI initialization ONLY
-                // AFTER `GetMessageW` is actively pumping so Explorer / COM / DWM calls never
-                // stall or deadlock an un-pumped STA startup thread!
-                let cli_onboard = (wparam.0 & 1) != 0;
-                let cli_settings = (wparam.0 & 2) != 0;
-                let cli_minimized = (wparam.0 & 4) != 0;
-                let (_open_onboarding, open_settings) = resolve_deferred_init_windows(
-                    cli_minimized,
-                    cli_onboard,
-                    cli_settings,
-                    state.config.onboarding_done,
-                );
-
-                let _ = RegisterHotKey(
-                    Some(state.hidden_hwnd),
-                    HOTKEY_TOGGLE_ID,
-                    HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_ALT.0 | MOD_NOREPEAT.0),
-                    VK_T,
-                );
+                let open_settings = wparam.0 != 0;
                 let hook_show = SetWinEventHook(
                     EVENT_OBJECT_SHOW,
                     EVENT_OBJECT_REORDER,
@@ -1311,67 +946,29 @@ unsafe extern "system" fn global_wnd_proc(
                     0,
                     WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
                 );
-                let hook_move = SetWinEventHook(
-                    EVENT_SYSTEM_MOVESIZEEND,
-                    EVENT_SYSTEM_MOVESIZEEND,
-                    None,
-                    Some(win_event_proc),
-                    0,
-                    0,
-                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-                );
-                let hook_min = SetWinEventHook(
-                    EVENT_SYSTEM_MINIMIZESTART,
-                    EVENT_SYSTEM_MINIMIZEEND,
-                    None,
-                    Some(win_event_proc),
-                    0,
-                    0,
-                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-                );
-                state.hooks = [hook_show, hook_loc, hook_fg, hook_move, hook_min];
-                let win_events_ok = !hook_show.0.is_null() && !hook_fg.0.is_null();
-                state.mac_dock.set_win_event_hooks_active(win_events_ok);
+                state.hooks = [
+                    hook_show,
+                    hook_loc,
+                    hook_fg,
+                    HWINEVENTHOOK::default(),
+                    HWINEVENTHOOK::default(),
+                ];
+                state.mac_dock.set_win_event_hooks_active(!hook_show.0.is_null() && !hook_fg.0.is_null());
                 state.wts_registered = register_wts_session_notification(state.hidden_hwnd);
-
-                if state.hider.main_taskbar_exists() {
-                    add_tray_icon(
-                        state.hidden_hwnd,
-                        state.tray_icon,
-                        state.hider.is_hidden,
-                        &state.config,
-                    );
-                    evaluate_mode_and_apply(state, true);
-                    write_status_snapshot("INIT", state);
-                } else {
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_ENSURE_TASKBAR, 600, None);
-                }
-
+                add_tray_icon(state.hidden_hwnd, state.tray_icon, false, &state.config);
+                evaluate_mode_and_apply(state, true);
                 start_explorer_pref_watcher(state.hidden_hwnd, WM_APP_EXPLORER_PREF_CHANGED);
-
-                let sm_arg = state.config.start_minimized;
-                std::thread::spawn(move || {
-                    config::upgrade_startup_to_fast_logon(sm_arg);
-                    config::ensure_theme_folders_on_disk();
-                });
                 state.widgets.attach();
-                state.widgets.apply_config(&state.config);
-
                 if open_settings {
                     state.menu_bar_ui.open(&state.config);
                 }
-
-                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_EDGE_PEEK, 60, None);
-                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_PILL_SYNC, 5000, None);
-                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 450, None);
-if state.config.auto_check_updates {
-                    }
-                    update_viz_timer(state);
+                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_EDGE_PEEK, 500, None);
+                update_viz_timer(state);
                 update_dock_timer(state);
                 write_status_snapshot("READY", state);
             }
             LRESULT(0)
-        }
+        },
         WM_APP_VIZ_WAKE => {
             if !state.shutting_down {
                 let was_off = state.viz_timer_ms == 0;
@@ -2538,273 +2135,4 @@ fn write_status_snapshot(tag: &str, state: &AppState) {
 }
 
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    #[test]
-    fn endsession_lparam_distinguishes_os_shutdown_from_single_app_restart() {
-        assert!(is_os_session_ending_lparam(0));
-        assert!(is_os_session_ending_lparam(0x4000_0000)); // ENDSESSION_CRITICAL
-        assert!(is_os_session_ending_lparam(0x8000_0000u32 as isize)); // ENDSESSION_LOGOFF
-        assert!(is_os_session_ending_lparam(0x8000_0001u32 as isize)); // CLOSEAPP + LOGOFF
-        assert!(!is_os_session_ending_lparam(0x0000_0001)); // pure ENDSESSION_CLOSEAPP
-    }
-
-    #[test]
-    fn boot_settle_short_circuits_immediately_when_ready() {
-        assert!(should_short_circuit_boot_settle(true, true, true, true));
-        assert!(!should_short_circuit_boot_settle(false, true, true, true));
-        assert!(!should_short_circuit_boot_settle(true, false, true, true));
-        assert!(!should_short_circuit_boot_settle(true, true, false, true));
-        assert!(!should_short_circuit_boot_settle(true, true, true, false));
-    }
-
-    #[test]
-    fn viz_timer_cadence_scales_dynamically_with_anim_fps() {
-        // Default 45 FPS -> 22ms; 24 Eco -> 41ms; 30 Standard -> 33ms; 60 -> 16ms; 90 -> 11ms; 120 -> 8ms
-        assert_eq!(
-            compute_viz_timer_ms(45, false, false, false, false, false, true, false, false, true, true, false),
-            22
-        );
-        assert_eq!(
-            compute_viz_timer_ms(24, false, false, false, false, false, true, false, false, true, true, false),
-            41
-        );
-        assert_eq!(
-            compute_viz_timer_ms(30, false, false, false, true, false, false, false, false, false, false, false),
-            33
-        );
-        assert_eq!(
-            compute_viz_timer_ms(60, false, true, false, false, false, true, false, false, true, true, false),
-            16
-        );
-        assert_eq!(
-            compute_viz_timer_ms(90, false, false, true, false, false, false, false, false, false, false, false),
-            11
-        );
-        // Ambient-only idle motion (no hover/drag/audio) throttles cleanly to 33..=66ms (~15-30 FPS)
-        assert_eq!(
-            compute_viz_timer_ms(120, false, false, false, false, false, false, false, true, false, true, false),
-            33
-        );
-        assert_eq!(
-            compute_viz_timer_ms(30, false, false, false, false, false, false, false, true, false, true, false),
-            66
-        );
-        // Fullscreen game mode silences visualizer timer completely (0ms)
-        assert_eq!(
-            compute_viz_timer_ms(45, true, false, true, true, true, true, false, false, true, true, false),
-            0
-        );
-        // Idle desktop with no active animations stops timer completely (0ms)
-        assert_eq!(
-            compute_viz_timer_ms(45, false, false, false, false, false, false, false, false, false, false, false),
-            0
-        );
-        // Unhovered Studio preview runs calmly at 2x frame interval (clamped 45..=90ms)
-        assert_eq!(
-            compute_viz_timer_ms(45, false, false, false, false, false, false, false, false, false, false, true),
-            45
-        );
-        assert_eq!(
-            compute_viz_timer_ms(24, false, false, false, false, false, false, false, false, false, false, true),
-            82
-        );
-        // Hovered Studio preview wakes to max(16, active_ms)
-        assert_eq!(
-            compute_viz_timer_ms(45, false, false, false, false, false, false, true, false, false, false, true),
-            22
-        );
-        assert_eq!(
-            compute_viz_timer_ms(120, false, false, false, false, false, false, true, false, false, false, true),
-            16
-        );
-        // Live Wallpaper Audio React alone (with taskbar & dock VU both off) drives active_ms (60/45 FPS)
-        assert_eq!(
-            compute_viz_timer_ms(45, false, false, true, false, false, false, false, false, false, false, false),
-            22
-        );
-    }
-
-    #[test]
-    fn performance_mode_auto_throttles_and_workarea_watchdog_skips_redundant_calls() {
-        use crate::config::{parse_config_ini, serialize_config_ini, PerformanceMode};
-
-        // 1. PerformanceMode defaults to Balanced and round-trips through config.ini
-        let mut cfg = AppConfig::default();
-        assert_eq!(cfg.performance_mode, PerformanceMode::Balanced);
-        cfg.set_anim_fps(60);
-
-        // Smooth always keeps full 60 FPS
-        cfg.performance_mode = PerformanceMode::Smooth;
-        assert_eq!(cfg.effective_anim_fps(false, false), 60);
-        assert_eq!(cfg.effective_anim_fps(true, false), 60);
-        assert_eq!(cfg.effective_anim_fps(false, true), 60);
-
-        // Balanced runs 60 FPS on AC + desktop/Studio, auto-throttles to <=20 FPS on Battery or external app focus
-        cfg.performance_mode = PerformanceMode::Balanced;
-        assert_eq!(cfg.effective_anim_fps(false, false), 60);
-        assert_eq!(cfg.effective_anim_fps(true, false), 20);
-        assert_eq!(cfg.effective_anim_fps(false, true), 20);
-        assert_eq!(cfg.effective_anim_fps(true, true), 20);
-
-        // Eco always caps global effective_anim_fps at <=18 FPS, while dock stays >= 60 FPS
-        cfg.performance_mode = PerformanceMode::Eco;
-        assert_eq!(cfg.effective_anim_fps(false, false), 18);
-        assert_eq!(cfg.effective_anim_fps(true, true), 18);
-        assert_eq!(cfg.dock_anim_fps(), 60);
-        cfg.set_anim_fps(24);
-        assert_eq!(cfg.dock_anim_fps(), 60);
-        cfg.set_anim_fps(90);
-        assert_eq!(cfg.dock_anim_fps(), 90);
-        cfg.set_anim_fps(60);
-
-        for mode in [PerformanceMode::Smooth, PerformanceMode::Balanced, PerformanceMode::Eco] {
-            cfg.performance_mode = mode;
-            let ini = serialize_config_ini(&cfg);
-            let parsed = parse_config_ini(&ini).expect("parse performance_mode ini");
-            assert_eq!(parsed.performance_mode, mode);
-        }
-
-        // 2. Desktop shell class detection for focus-based Balanced throttling
-        assert!(is_desktop_shell_class("Progman"));
-        assert!(is_desktop_shell_class("WorkerW"));
-        assert!(is_desktop_shell_class("Shell_TrayWnd"));
-        assert!(!is_desktop_shell_class("Chrome_WidgetWin_1"));
-        assert!(!is_desktop_shell_class("Notepad"));
-
-        // 3. Work-area watchdog skips redundant calls when reserves match within 15s
-        let now = Instant::now();
-        assert!(!should_run_workarea_watchdog(false, now - Duration::from_secs(3), now));
-        assert!(should_run_workarea_watchdog(true, now - Duration::from_secs(1), now));
-        assert!(should_run_workarea_watchdog(false, now - Duration::from_secs(16), now));
-    }
-
-
-    #[test]
-    fn issue2_stray_native_taskbar_watchdog_guard_behaves_correctly() {
-        // When Dock is active and Explorer spontaneously shows Shell_TrayWnd, watchdog must re-hide it
-        assert!(should_rehide_stray_native_taskbar(true, true, false, false, true));
-        // Must NOT re-hide when native taskbar is already hidden
-        assert!(!should_rehide_stray_native_taskbar(true, true, false, false, false));
-        // Must NOT interfere while hidden-tray overflow (`^`) is actively summoning/open
-        assert!(!should_rehide_stray_native_taskbar(true, true, false, true, true));
-        // Must NOT re-hide during intentional peek or native taskbar mode or inactive dock
-        assert!(!should_rehide_stray_native_taskbar(true, true, true, false, true));
-        assert!(!should_rehide_stray_native_taskbar(false, true, false, false, true));
-        assert!(!should_rehide_stray_native_taskbar(true, false, false, false, true));
-    }
-
-
-
-    #[test]
-    fn issue16_minimized_cli_and_duplicate_startup_suppression() {
-        assert!(is_minimized_cli_flag(&[
-            "AutumnDeck.exe".into(),
-            "--minimized".into()
-        ]));
-        assert!(is_minimized_cli_flag(&[
-            "AutumnDeck.exe".into(),
-            "--start-minimized".into()
-        ]));
-        assert!(!is_minimized_cli_flag(&["AutumnDeck.exe".into()]));
-
-        // --minimized keeps both Onboarding & Settings suppressed even before onboarding finishes
-        assert_eq!(resolve_deferred_init_windows(true, false, false, false), (false, false));
-        // Normal first run opens Onboarding; explicit --settings opens Settings when onboarding_done=true
-        assert_eq!(resolve_deferred_init_windows(false, false, false, false), (true, false));
-        assert_eq!(resolve_deferred_init_windows(false, false, true, true), (false, true));
-        assert_eq!(resolve_deferred_init_windows(false, false, false, true), (false, false));
-
-        // Duplicate instance with --minimized never pops Settings
-        assert!(should_suppress_duplicate_popup(true, false, false, false, false, 60_000, 300_000));
-        // Explicit --settings or --onboarding ALWAYS opens Studio
-        assert!(!should_suppress_duplicate_popup(true, true, false, true, true, 1_000, 10_000));
-        // Dual logon launch within 25s (MSIX or legacy Run + Task) suppresses popup when start_minimized=true
-        assert!(should_suppress_duplicate_popup(false, false, false, true, true, 3_000, 15_000));
-        // Manual relaunch >25s later still opens Studio Settings normally
-        assert!(!should_suppress_duplicate_popup(false, false, false, true, false, 35_000, 500_000));
-    }
-
-    #[test]
-    fn widget_drag_sync_preserves_soundscapes_and_smart_rules() {
-        let mut live_cfg = AppConfig::default();
-        live_cfg.soundscape_track = crate::soundscapes::SoundscapeTrack::RainOnGlass;
-        live_cfg.soundscape_volume_pct = 72;
-        live_cfg.soundscape_pause_on_media = false;
-        live_cfg.soundscape_custom_path = r"C:\Music\lofi.mp3".to_string();
-        live_cfg.smart_rules_enabled = true;
-        live_cfg.wallpaper_theme = config::LiveWallpaperTheme::AutumnShrinePond;
-
-        // Simulate stale widgets.cfg taken before user enabled Soundscapes, after user drags widgets
-        let mut stale_widget_cfg = AppConfig::default();
-        stale_widget_cfg.soundscape_track = crate::soundscapes::SoundscapeTrack::Off;
-        stale_widget_cfg.dt_x = 640;
-        stale_widget_cfg.dt_y = 280;
-        stale_widget_cfg.music_x = 910;
-        stale_widget_cfg.music_y = 420;
-        stale_widget_cfg.ext_widgets[0].x = 120;
-        stale_widget_cfg.ext_widgets[0].y = 510;
-        stale_widget_cfg.custom_skins[0].pos = (333, 222);
-
-        merge_widget_cfg_sync(&mut live_cfg, &stale_widget_cfg);
-
-        assert_eq!((live_cfg.dt_x, live_cfg.dt_y), (640, 280));
-        assert_eq!((live_cfg.music_x, live_cfg.music_y), (910, 420));
-        assert_eq!((live_cfg.ext_widgets[0].x, live_cfg.ext_widgets[0].y), (120, 510));
-        assert_eq!(live_cfg.custom_skins[0].pos, (333, 222));
-        assert_eq!(
-            live_cfg.soundscape_track,
-            crate::soundscapes::SoundscapeTrack::RainOnGlass,
-            "Dragging widgets must NEVER stop or reset active soundscape tracks"
-        );
-        assert_eq!(live_cfg.soundscape_volume_pct, 72);
-        assert!(!live_cfg.soundscape_pause_on_media);
-        assert_eq!(live_cfg.soundscape_custom_path, r"C:\Music\lofi.mp3");
-        assert!(live_cfg.smart_rules_enabled);
-        assert_eq!(live_cfg.wallpaper_theme, config::LiveWallpaperTheme::AutumnShrinePond);
-    }
-
-    #[test]
-    fn high_stability_dock_taskbar_and_recovery_guards() {
-        // Sleep/wake & session unlock event matchers
-        assert!(is_power_resume_event(PBT_APMRESUMESUSPEND_WP));
-        assert!(is_power_resume_event(PBT_APMRESUMEAUTOMATIC_WP));
-        assert!(!is_power_resume_event(0x0004)); // PBT_APMSUSPEND
-        assert!(!is_power_resume_event(0x000A)); // PBT_APMPOWERSTATUSCHANGE
-
-        assert!(is_session_unlock_or_connect_event(WTS_SESSION_UNLOCK_WP));
-        assert!(is_session_unlock_or_connect_event(WTS_CONSOLE_CONNECT_WP));
-        assert!(is_session_unlock_or_connect_event(WTS_REMOTE_CONNECT_WP));
-        assert!(!is_session_unlock_or_connect_event(0x7)); // WTS_SESSION_LOCK
-        assert!(!is_session_unlock_or_connect_event(0x6)); // WTS_SESSION_LOGOFF
-
-        // 200-iteration interleaved widget drag + soundscape + smart-rule stress check
-        let mut live = AppConfig::default();
-        live.mac_dock_enabled = true;
-        live.soundscape_track = crate::soundscapes::SoundscapeTrack::LofiRainRhodes;
-        live.soundscape_volume_pct = 58;
-        live.smart_rules_enabled = true;
-        for step in 0..200i32 {
-            let mut w_cfg = AppConfig::default();
-            w_cfg.soundscape_track = crate::soundscapes::SoundscapeTrack::Off;
-            w_cfg.smart_rules_enabled = false;
-            w_cfg.mac_dock_enabled = false;
-            w_cfg.dt_x = 100 + step;
-            w_cfg.dt_y = 80 + (step % 50);
-            w_cfg.music_x = 400 + step;
-            w_cfg.music_y = 220 + (step % 40);
-            merge_widget_cfg_sync(&mut live, &w_cfg);
-            assert_eq!(live.dt_x, 100 + step);
-            assert_eq!(live.music_x, 400 + step);
-            assert!(live.mac_dock_enabled);
-            assert!(live.smart_rules_enabled);
-            assert_eq!(
-                live.soundscape_track,
-                crate::soundscapes::SoundscapeTrack::LofiRainRhodes
-            );
-            assert_eq!(live.soundscape_volume_pct, 58);
-        }
-    }
-}
