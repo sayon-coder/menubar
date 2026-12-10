@@ -44,6 +44,14 @@ jobs:
             }
           }
 
+      - name: Build release artifacts
+        shell: powershell
+        run: .\build.ps1
+
+      - name: Create portable package
+        shell: powershell
+        run: .\package.ps1 -SkipBuild
+
       - name: Check all targets
         run: cargo check --all-targets
 
