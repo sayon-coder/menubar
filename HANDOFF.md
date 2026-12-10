@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; the dormant Suite Gallery subsystem is now removed from the build graph.** Suite rendering/data no longer feeds the menu-bar runtime; `active_suite` remains as an inert legacy config key so older INI files can still be parsed. Windows MSVC CI run `48608568230` passed the preceding helper cleanup; CI for this suite removal is pending. Full test execution and manual Windows runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced; the desktop-widget and Rainmeter renderer graph is removed from the build.** The desktop overlay, extended-widget drawing, widget phase-2, Horology widget renderer and Rainmeter skins are deleted. Data-only `widget_config.rs` remains to preserve legacy INI parsing; `horology_pbr.rs` remains temporarily because the old persisted clock/music style schema still references its Horology theme/config types. Windows CI for this renderer cleanup is pending. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape and desktop overlay removed; Suite Gallery removed; horology/Rainmeter/extended-widget data/render graph still remains |
+| 4 | Delete products + wire-out | 🟡 Suite Gallery, desktop overlay, extended-widget drawing, widget phase-2, Horology widget renderer and Rainmeter renderers removed; legacy data schemas and Horology PBR types remain |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Latest Windows MSVC all-target check + test-binary compilation passed; full suite execution and runtime smoke test pending |
 
@@ -116,6 +116,9 @@ Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, wid
 The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. The new Menu Bar settings panel no longer exposes desktop-wallpaper tint, and `apply_menu_bar_edition()` explicitly disables that wallpaper-dependent option. Later Windows MSVC CI runs `48603476469`, `48605402298`, `48607286883`, `48608033316` and `48608568230` passed all-target checking and test-binary compilation for successive cleanup stages; full tests and a manual Windows runtime check have not yet been executed.
 
 ### Step 4 — Legacy product runtime removal (partial) ✅
+
+**Dormant renderer removal (current commit; Windows CI pending).** Deleted `widget_primitives.rs`, `widgets_extra.rs`, `widgets_phase2.rs`, `horology_widgets.rs` and all four Rainmeter renderer files (`rainmeter_skins.rs` plus its three nested renderer files). The matching top-level module declarations and `widget_primitives::evict_tf_cache()` calls are removed from `main.rs`. `theme.rs` now uses `widget_config::ExtWidgetTheme` directly. `horology_pbr.rs` no longer calls the deleted Rainmeter cache hooks. The active top-bar engine (`mac_dock.rs`, `dock_themes.rs`, `taskbar_styler.rs`, `system_media.rs`) had no direct imports from these removed drawing/rendering modules.
+
 
 **Suite Gallery removal (current commit; Windows CI pending).** The `suites` module and its 279 KB renderer/preset catalogue are removed from `main.rs` and the repository. Suite preview-file generation is no longer called during config initialization. The suite palette fallback is removed from `theme.rs`, and suite-only config tests were deleted; the general taskbar/edge-hover defaults test remains. The legacy `AppConfig.active_suite` string and its INI read/write path remain intentionally inert for backwards-compatible parsing; no active menu-bar path reads it.
 
@@ -207,11 +210,11 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Run Windows MSVC CI for the Suite Gallery removal commit and repair any module/test fallout.
-2. Isolate data-only widget configuration from presentation helpers. Remove inactive `widget_config.rs`, `widgets_extra.rs`, `widgets_phase2.rs`, `horology_widgets.rs`, `horology_pbr.rs` and Rainmeter modules only after all live menu-bar imports are gone; retain any clock/media code that the top bar demonstrably uses.
-3. Remove legacy widget and Rainmeter config serialization while preserving only the taskbar/top-bar fields required by `menu_bar_ui`, `mac_dock`, `dock_themes` and `taskbar_styler`. Unknown legacy keys should be safely ignored.
-4. Inspect `mac_dock.rs` and `dock_themes.rs` to split the invisible bottom dock and unrelated dock theme/render code from active top-bar menus/popovers/Quick Settings.
-5. Run `cargo test --locked`, reconcile historical dock-layout failures, and complete a manual Windows smoke test for menu bar, native taskbar, clock, popovers, media controls, settings and tray quit.
+1. Run Windows MSVC CI for the dormant renderer removal; repair any references missed by source audit.
+2. Extract the data-only Horology theme/part config schema from `horology_pbr.rs` into a small config module. Remove unused Direct2D PBR dial rendering after only the serialized types remain.
+3. Trim `widget_config.rs` and matching `AppConfig` fields/parser/serializer while preserving legacy INI compatibility by ignoring obsolete keys or retaining a small migration shim.
+4. Inspect `mac_dock.rs` and `dock_themes.rs` to split invisible bottom-dock layout/theme/animation logic from active top-bar menus, popovers and Quick Settings.
+5. Run `cargo test --locked`, reconcile historical dock-layout failures and complete a manual Windows smoke test.
 
 Keep the app compiling after every slice.
 

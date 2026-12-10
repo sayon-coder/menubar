@@ -3,24 +3,19 @@
 mod config;
 mod bar_render_support;
 mod dcomp_surface;
-mod widget_primitives;
 mod diagnostics;
 mod dock_themes;
 mod glass_menu;
 mod horology_pbr;
-mod horology_widgets;
 mod liquid_backdrop;
 mod mac_dock;
 mod menu_bar_ui;
-mod rainmeter_skins;
 mod realistic_pbr;
 mod system_media;
 mod taskbar_hide;
 mod taskbar_styler;
 mod theme;
 mod widget_config;
-mod widgets_extra;
-mod widgets_phase2;
 
 use std::fs;
 use std::path::PathBuf;
@@ -913,8 +908,7 @@ fn main() {
         }
         crate::taskbar_styler::evict_all();
         crate::dock_themes::clear_luxury_hud_caches();
-        crate::widget_primitives::evict_tf_cache();
-        crate::realistic_pbr::evict_all();
+                crate::realistic_pbr::evict_all();
         crate::horology_pbr::evict_all();
         CoUninitialize();
         EXIT_CLEANUP_FINISHED.store(true, Ordering::SeqCst);
@@ -2997,8 +2991,7 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     state.mac_dock.cleanup();
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
-    crate::widget_primitives::evict_tf_cache();
-    crate::realistic_pbr::evict_all();
+        crate::realistic_pbr::evict_all();
     crate::horology_pbr::evict_all();
 }
 
@@ -3058,8 +3051,7 @@ fn restore_on_exit(state: &mut AppState) {
     state.media_engine.shutdown();
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
-    crate::widget_primitives::evict_tf_cache();
-    crate::realistic_pbr::evict_all();
+        crate::realistic_pbr::evict_all();
     crate::horology_pbr::evict_all();
     if !state.clean_exit_event.0.is_null() {
         unsafe {

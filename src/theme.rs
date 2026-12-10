@@ -1412,8 +1412,8 @@ impl ThemePalette {
     }
 
     /// Artistic preview backdrop palette for an Extended Widget theme.
-    pub fn for_ext_widget_theme(theme: crate::widgets_extra::ExtWidgetTheme) -> Self {
-        use crate::widgets_extra::ExtWidgetTheme;
+    pub fn for_ext_widget_theme(theme: crate::widget_config::ExtWidgetTheme) -> Self {
+        use crate::widget_config::ExtWidgetTheme;
         if let Some(ht) = theme.horology_theme() {
             return Self::for_horology(ht);
         }
