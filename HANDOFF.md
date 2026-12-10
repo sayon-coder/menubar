@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 partially complete, Step 4–6 not started. `cargo check` is green.**
+Status: **Steps 1–3 complete; Steps 4–6 remain. Menu-pruning changes are committed on `extract/autumnbar-menu-only`; branch build verification is pending.**
 
 ---
 
@@ -27,12 +27,12 @@ the normal Windows taskbar untouched.
 |---|---|---|
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
-| 3 | Bar menu cleanup | 🟡 Label done, menu pruning **not** done |
+| 3 | Bar menu cleanup | ✅ Done — empty-space menu is limited to menu-bar actions and basic Windows shortcuts |
 | 4 | Delete products + wire-out | ❌ Not started |
 | 5 | Repo / asset cleanup | ❌ Not started |
 | 6 | Verify | 🟡 `cargo check` green; `cargo test` = 214 pass / 8 fail (see §7) |
 
-All files are uncommitted at handoff time; this snapshot is the baseline.
+Branch baseline: `main` at `97659ba`. This working branch contains the menu-pruning commits and README removal listed below.
 
 ---
 
@@ -93,33 +93,18 @@ Wiring in `src/main.rs`:
 - `MacDockAction::OpenSettingsDock` → `menu_bar_ui.open()` (3550)
 - `IDM_DOCK_SETTINGS` in all dock menus already routes to `OpenSettingsDock`
 
-### Step 3 — partial ✅
+### Step 3 — Bar menu cleanup ✅
 
-- Bar menu label already renamed: `dock_themes.rs:12101` `(CleanTopBarItem::MenuStudio, "Bar", 44.0)`.
-- `CleanTopBarItem::MenuStudio` click → `MacDockAction::OpenSettingsDock` (`mac_dock.rs:7190`).
+- Bar menu label is `Bar`: `dock_themes.rs` (`CleanTopBarItem::MenuStudio`, `"Bar"`).
+- Clicking `Bar` opens the native Menu Bar settings window.
+- `show_empty_dock_menu` retains Task Manager, Show Desktop, File Explorer, the menu-bar position/style submenu, the desktop-only toggle, and Menu Bar Settings.
+- Removed empty-menu entries and their dispatch arms for dock icon size, dock edge, dock auto-hide, widget customisation/reset, dock spacers, Windows taskbar pin sync, Windows Taskbar Settings, and the legacy switch-to-standard-taskbar action.
+- Removed the duplicate separator left by the first pruning pass.
+- Changes are on `extract/autumnbar-menu-only` in commits `c19699d`, `6dbe1de`, and `db2f148` (README removal).
 
 ---
 
 ## 4. Remaining work
-
-### Step 3 (finish) — prune `show_empty_dock_menu`
-
-`src/mac_dock.rs:8500` onward. Keep only:
-
-- Task Manager, Show Desktop, File Explorer
-- `Menu Bar Position & Style` submenu (already present, keep)
-- `Top Bar: Desktop Only (Hide in Apps)`
-- `Menu Bar Settings...`
-
-Remove: `append_dock_icon_size_submenu` (8564), `Dock Position` edge submenu (8566–8573),
-`Auto-Hide Behavior` submenu (8574–8580), the three `append_widget_customize_submenu` calls
-(8583–8585), `Reset All Widgets` (8586), `Add Dock Spacer` (8588–8590),
-`Sync Pins from Windows Taskbar` (8591), `Windows Taskbar Settings...` (8593).
-
-Also delete the now-unreachable `match cmd` arms for those IDs.
-
-Optional: `mac_dock.rs:5770` `DockSlotKind::StudioLauncher => "Studio"` and
-`mac_dock.rs:13112` `("Autumn Studio", ...)` — the dock never renders, so cosmetic only.
 
 ### Step 4 — Delete products and wire them out
 
@@ -165,7 +150,7 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 - Delete `assets/live_scenes/`, `assets/screenshots/` (8.8 MB), `Autumn_Sanctuary_Starter.mp4`,
   `build_starter_video.cpp` if present.
 - Trim packaging references (`package.ps1`, `package_msix.py`, `build.ps1`, `installer/`).
-- Rewrite `README.md` for AutumnBar.
+- `README.md` was removed on the working branch as explicitly requested.
 - `.gitignore`: drop wallpaper/live-scene leftovers, keep `/target/`, `*.exe`, etc.
 
 ### Step 6 — Verify
@@ -217,10 +202,9 @@ cover. Do not "fix" them by restoring dock defaults.
 
 ## 6. Suggested working order
 
-1. Finish Step 3 (small, isolated in `mac_dock.rs`) → `cargo +stable-msvc check`
-2. Step 4 in slices: wallpaper first, then updater, then smart rules, then `settings_ui`
-   → check after each slice
-3. Step 5 assets / README
+1. Step 3 is complete; run `cargo +stable-msvc check` on this branch.
+2. Step 4 in slices: wallpaper first, then updater, then smart rules, then `settings_ui` → check after each slice.
+3. Step 5 assets / repository cleanup (README already removed).
 4. Step 6 `cargo check` + `cargo test` + manual smoke run
 
 Keep the app compiling after every slice.
