@@ -11720,7 +11720,6 @@ pub fn ensure_theme_folders_on_disk() {
             let _ = fs::write(clock_dir.join(format!("{}.ini", c.as_str())), content);
         }
     }
-    crate::suites::ensure_suite_themes_on_disk();
 }
 
 pub fn to_wide(s: &str) -> Vec<u16> {
@@ -12393,77 +12392,7 @@ ext_elem_0_4=0,0,100,0,0x778899,100,1
         assert_eq!(migrated.ext_widgets[0].elem_transforms[4].color_rgb, None);
     }
 
-    #[test]
-    fn realistic_suites_survive_atomic_save_and_reload() {
-        let dir = std::env::temp_dir().join(format!(
-            "autumn_cfg_roundtrip_{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let ini_path = dir.join("config.ini");
-        let bak_path = config_sibling_path(&ini_path, ".bak");
 
-        let real_suites: Vec<_> = crate::suites::SUITES
-            .iter()
-            .filter(|s| s.category == crate::suites::SuiteCategory::Realistic)
-            .collect();
-        assert_eq!(real_suites.len(), 18, "expected all 18 Realistic suites");
-
-        for suite in real_suites {
-            let mut cfg = AppConfig::default();
-            crate::suites::apply_suite_to_config(suite, &mut cfg);
-            save_config_to_path(&cfg, &ini_path);
-            assert!(ini_path.exists(), "primary config missing for {}", suite.id);
-            assert!(bak_path.exists(), "backup config missing for {}", suite.id);
-
-            let loaded = load_config_from_path(&ini_path);
-            assert_eq!(loaded.active_suite, suite.id, "active_suite lost on {}", suite.id);
-            assert_eq!(loaded.tb_theme, suite.tb_theme, "tb_theme lost on {}", suite.id);
-            assert!(loaded.mac_dock_enabled, "mac_dock_enabled lost on {}", suite.id);
-            assert_eq!(loaded.mode, cfg.mode, "mode lost on {}", suite.id);
-            assert_eq!(loaded.mac_dock_edge, cfg.mac_dock_edge, "dock_edge lost on {}", suite.id);
-            assert_eq!(loaded.dt_style, cfg.dt_style, "dt_style lost on {}", suite.id);
-            assert_eq!(loaded.music_style, cfg.music_style, "music_style lost on {}", suite.id);
-            assert_eq!(loaded.ext_widgets[0].enabled, cfg.ext_widgets[0].enabled);
-        }
-
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn corrupt_or_truncated_config_recovers_realistic_suite_from_backup() {
-        let dir = std::env::temp_dir().join(format!(
-            "autumn_cfg_bak_recover_{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let ini_path = dir.join("config.ini");
-
-        let suite = crate::suites::find_suite_by_id("real_crystal_water")
-            .expect("real_crystal_water suite");
-        let mut cfg = AppConfig::default();
-        crate::suites::apply_suite_to_config(suite, &mut cfg);
-        save_config_to_path(&cfg, &ini_path);
-
-        // Simulate 0-byte truncation during mid-shutdown crash
-        fs::write(&ini_path, "").unwrap();
-        let recovered_empty = load_config_from_path(&ini_path);
-        assert_eq!(recovered_empty.active_suite, "real_crystal_water");
-        assert_eq!(recovered_empty.tb_theme, suite.tb_theme);
-        assert!(recovered_empty.mac_dock_enabled);
-        assert!(has_valid_config_header(&fs::read_to_string(&ini_path).unwrap()));
-
-        // Simulate partial garbage truncation without [AutumnStudioV5] header
-        fs::write(&ini_path, "mode=always\ntb_theme=broken_partial\n").unwrap();
-        let recovered_corrupt = load_config_from_path(&ini_path);
-        assert_eq!(recovered_corrupt.active_suite, "real_crystal_water");
-        assert_eq!(recovered_corrupt.tb_theme, suite.tb_theme);
-        assert!(recovered_corrupt.mac_dock_enabled);
-
-        let _ = fs::remove_dir_all(&dir);
-    }
 
     #[test]
     fn always_visible_defaults_and_cross_folder_edge_hover_sync() {
@@ -12474,13 +12403,7 @@ ext_elem_0_4=0,0,100,0,0x778899,100,1
         assert_eq!(def.mac_dock_hide, MacDockHideMode::AlwaysVisible);
         assert!(!def.wallpaper_trim_memory, "Reclaim RAM When Covered must default OFF");
 
-        // 2. All 54 Suite Gallery presets default to AlwaysVisible
-        for s in &crate::suites::SUITES {
-            assert_eq!(s.tb_mode, TaskbarMode::AlwaysVisible, "Suite '{}' tb_mode must be AlwaysVisible", s.id);
-            assert_eq!(s.dock_hide, MacDockHideMode::AlwaysVisible, "Suite '{}' dock_hide must be AlwaysVisible", s.id);
-        }
-
-        // 3. Edge Hover Reveal carries seamlessly from Realistic/Interactive dock to ALL 5 native folders and back
+        // 2. Edge Hover Reveal carries seamlessly between virtual dock and native theme modes
         let mut cfg = AppConfig::default();
         cfg.apply_taskbar_theme_preset(TaskbarTheme::RealisticWaterDock);
         assert!(cfg.mac_dock_enabled);

@@ -14,7 +14,6 @@ mod mac_dock;
 mod menu_bar_ui;
 mod rainmeter_skins;
 mod realistic_pbr;
-mod suites;
 mod system_media;
 mod taskbar_hide;
 mod taskbar_styler;
