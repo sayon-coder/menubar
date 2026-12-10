@@ -13057,17 +13057,36 @@ impl DesktopWidgets {
         cmd_msg_viz_wake: u32,
         initial_cfg: &AppConfig,
     ) -> Self {
-        let d2d_factory: Option<ID2D1Factory> =
-            unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).ok() };
-        let dwrite_factory: Option<IDWriteFactory> =
-            unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok() };
-        let wic_factory: Option<IWICImagingFactory> =
-            unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok() };
+        // The menu-bar edition uses this object only for shared media and system snapshots.
+        // Do not allocate desktop-widget rendering factories or register its embedded fonts unless
+        // a desktop widget/custom skin is actually enabled.
+        let render_enabled = initial_cfg.widgets_enabled || initial_cfg.any_custom_skin_enabled();
+        let d2d_factory: Option<ID2D1Factory> = if render_enabled {
+            unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).ok() }
+        } else {
+            None
+        };
+        let dwrite_factory: Option<IDWriteFactory> = if render_enabled {
+            unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok() }
+        } else {
+            None
+        };
+        let wic_factory: Option<IWICImagingFactory> = if render_enabled {
+            unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok() }
+        } else {
+            None
+        };
 
-        Self::load_gdi_fonts();
-        let custom_fonts = dwrite_factory
-            .as_ref()
-            .and_then(|dw| unsafe { build_custom_font_collection(dw) });
+        if render_enabled {
+            Self::load_gdi_fonts();
+        }
+        let custom_fonts = if render_enabled {
+            dwrite_factory
+                .as_ref()
+                .and_then(|dw| unsafe { build_custom_font_collection(dw) })
+        } else {
+            None
+        };
 
         Self::register_class(hinst);
 
@@ -13091,8 +13110,7 @@ impl DesktopWidgets {
             .unwrap_or_default()
         };
 
-        let (dcomp, dcomp_status) =
-            if initial_cfg.widgets_enabled || initial_cfg.any_custom_skin_enabled() {
+        let (dcomp, dcomp_status) = if render_enabled {
             match DCompSwapSurface::new(hwnd) {
                 Ok(dc) => {
                     crate::diagnostics::record_event("DCOMP", "hardware_swapchain_active");
