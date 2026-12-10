@@ -3,7 +3,7 @@
 mod config;
 mod bar_render_support;
 mod dcomp_surface;
-mod desktop_widgets;
+mod widget_primitives;
 mod diagnostics;
 mod dock_themes;
 mod glass_menu;
@@ -914,7 +914,7 @@ fn main() {
         }
         crate::taskbar_styler::evict_all();
         crate::dock_themes::clear_luxury_hud_caches();
-        crate::desktop_widgets::evict_tf_cache();
+        crate::widget_primitives::evict_tf_cache();
         crate::realistic_pbr::evict_all();
         crate::horology_pbr::evict_all();
         CoUninitialize();
@@ -2998,7 +2998,7 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     state.mac_dock.cleanup();
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
-    crate::desktop_widgets::evict_tf_cache();
+    crate::widget_primitives::evict_tf_cache();
     crate::realistic_pbr::evict_all();
     crate::horology_pbr::evict_all();
 }
@@ -3059,7 +3059,7 @@ fn restore_on_exit(state: &mut AppState) {
     state.media_engine.shutdown();
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
-    crate::desktop_widgets::evict_tf_cache();
+    crate::widget_primitives::evict_tf_cache();
     crate::realistic_pbr::evict_all();
     crate::horology_pbr::evict_all();
     if !state.clean_exit_event.0.is_null() {

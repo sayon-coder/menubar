@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; latest integration checks passed.** `widget_config.rs` now owns persisted extended-widget schemas; `widgets_extra.rs` re-exports compatibility types and imports the query encoder. The initial schema-split run `48606546107` exposed import/visibility errors, corrected by `ed1d135`. Latest Windows MSVC CI run `48607286883` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for commit `cc29a93`. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced.** Wallpaper, Studio, updater and soundscape runtimes are removed. Persisted extended-widget models live in `widget_config.rs`. The uninstantiated desktop overlay module has now been deleted; its remaining shared Direct2D/DirectWrite, transform/cache/layout, Dynamic Island media and time helpers are extracted into `widget_primitives.rs`. Windows CI run `48607286883` passed the config extraction; CI for this helper-module extraction is pending. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Studio/updater/wallpaper engines and desktop-widget runtime detached; shared drawing helpers and legacy config/theme graphs remain |
+| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape runtimes and desktop overlay removed; shared drawing helpers extracted; residual theme/config cleanup remains |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Pre-edit `cargo check` green; test baseline 214 pass / 8 fail; post-edit verification pending |
 
@@ -133,7 +133,10 @@ The runtime no longer constructs or owns wallpaper, smart-rule or soundscape eng
 
 Remaining dependency work:
 
-- The `DesktopWidgets` overlay is no longer constructed by `main.rs`: no transparent desktop window, render loop, telemetry polling, widget maintenance loop, host rebinding or widget animation timer is started. The five Win32/WIC/D2D app-launch and icon functions required by `mac_dock.rs` live in `src/bar_render_support.rs`; `mac_dock.rs` imports this focused module directly. The serializable data-only extended-widget models and defaults (`ExtWidgetId`, `ExtWidgetTheme`, `ExtWidgetConfig`, `ExtFontStyle`, notes and world-clock cities) now live in `src/widget_config.rs`. `config.rs`, `suites.rs`, `horology_widgets.rs` and the remaining desktop/extra-widget code reference the new data module. `desktop_widgets.rs` and `widgets_extra.rs` still contain legacy drawing/runtime code; the next step is to move the remaining shared presentation helpers out and delete the uninstantiated desktop overlay.
+- `src/desktop_widgets.rs` has been deleted. The overlay had already been detached from `main.rs`; the shared helpers still needed by the menu bar, Quick Settings, clock/media rendering, suite previews and Rainmeter renderers now live in `src/widget_primitives.rs`.
+- `widget_primitives.rs` retains DirectWrite font/text-format support, foreground-cache primitives, transform/layout helpers, Dynamic Island media rendering, `WidgetHitZone`, `LocalTimeInfo` and `chrono_local`. App launching/icon decoding remains separately owned by `src/bar_render_support.rs`.
+- All remaining consumers (`widgets_extra.rs`, `widgets_phase2.rs`, `suites.rs`, `horology_widgets.rs`, the three Rainmeter renderer modules and `main.rs`) import from `widget_primitives.rs`; no active source module should reference `desktop_widgets`.
+- The old desktop overlay renderer and its module-local tests are removed. The new helper module is a temporary compatibility layer; prune unused helpers only after CI confirms the extraction.
 - `src/mac_dock.rs` remains the host for top-bar rendering, menu popovers and dock internals; keep it until unused bottom-dock code can be isolated safely.
 - Trim inert wallpaper/soundscape/smart-rule config fields and legacy INI handling only after checking migration and palette-matching behavior.
 - Review `src/theme.rs`, `src/dock_themes.rs`, `src/suites.rs`, `src/rainmeter_*`, `src/widgets_*` and `src/horology_*` after widget extraction.
@@ -197,11 +200,10 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Windows MSVC CI passed for the `widget_config.rs` data-model extraction and compatibility imports: run `48607286883` on commit `cc29a93`.
-2. Move shared rendering/layout helpers (`dt_logical_size`, clock transforms, music layout and any remaining D2D caches) into a narrow presentation-support module; update all consumers.
-3. Remove `desktop_widgets.rs` and the unused `widgets_extra.rs` rendering/runtime code after importer references reach zero. Keep only data/config primitives still needed by `config.ini` migration.
-4. Prune legacy widget/Rainmeter/suite/horology theme graphs, fonts and icons in isolated compiling slices. Preserve backwards-compatible INI parsing where required.
-5. Rerun `cargo test --locked` after reconciling historical dock-layout failures, then perform a manual Windows runtime smoke test.
+1. Confirm Windows MSVC CI passes for `widget_primitives.rs` extraction and deletion of `desktop_widgets.rs`.
+2. Prune unused font/cache/drawing helpers from `widget_primitives.rs` and legacy render/runtime sections from `widgets_extra.rs` using actual call-site references. Preserve clock, music/Control Center, Rainmeter and suite rendering paths still used by the menu bar.
+3. Remove inactive suite, Rainmeter and horology theme graphs, embedded assets and stale config fields in small compiling slices. Preserve legacy `config.ini` compatibility unless a migration is deliberately added.
+4. Run `cargo test --locked`, reconcile historical dock-layout failures, and complete a manual Windows smoke test for menu bar, native taskbar, clock, popovers, media controls, settings and tray quit.
 
 Keep the app compiling after every slice.
 

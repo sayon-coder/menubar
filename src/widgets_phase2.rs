@@ -23,7 +23,7 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows_numerics::Vector2;
 
 use crate::config::{AppConfig, ClockElemTransform, MusicStyle, TaskbarVizStyle};
-use crate::desktop_widgets::{
+use crate::widget_primitives::{
     begin_elem_xf_slot, create_linear_grad, current_active_elem_tr, draw_shadowed_text,
     elem_col_rgba, end_elem_xf_slot, grad_endpoints_for_rect, make_elem_brush, make_resolved_tf,
     make_resolved_tf_named, record_elem_box_slot, resolve_card_plate_colors,
@@ -3667,7 +3667,7 @@ unsafe fn draw_music_widget_with_boxes_inner(
     let tr_card = cfg.music_elem_transforms[5];
     let pal = music_effective_palette(cfg);
     if cfg.music_style == MusicStyle::DynamicIslandCapsule {
-        crate::desktop_widgets::draw_dynamic_island_capsule_player(
+        crate::widget_primitives::draw_dynamic_island_capsule_player(
             rt,
             dw,
             d2d,
@@ -4388,7 +4388,7 @@ pub unsafe fn draw_control_center_widget_live_with_viz_cached(
                         .unwrap_or(false))
         })
         .unwrap_or(false);
-    let max_elem_pad = crate::desktop_widgets::elem_transforms_pad(&cfg.cc_elem_transforms, s);
+    let max_elem_pad = crate::widget_primitives::elem_transforms_pad(&cfg.cc_elem_transforms, s);
     if has_live_fx || max_elem_pad > 64.0 * s {
         draw_control_center_widget_live_with_viz(
             rt,

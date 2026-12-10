@@ -7,7 +7,7 @@ use crate::config::{
     MacDockEdge, MacDockHideMode, MusicStyle, PillMode, SurfaceMode, TaskbarMode, TaskbarTheme,
     TaskbarVizStyle, TrayAudioMeterStyle, TrayBatteryMeterStyle, TrayNetMeterStyle,
 };
-use crate::desktop_widgets::dt_logical_size;
+use crate::widget_primitives::dt_logical_size;
 use crate::widget_config::{ExtFontStyle, ExtWidgetId, ExtWidgetTheme};
 use crate::widgets_phase2::music_logical_size;
 

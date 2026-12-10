@@ -47,7 +47,7 @@ use windows::Win32::Graphics::DirectWrite::{
 use windows_numerics::{Matrix3x2, Vector2};
 
 use crate::config::{RainmeterSkinConfig, RainmeterSkinId};
-use crate::desktop_widgets::{
+use crate::widget_primitives::{
     chrono_local, create_linear_grad, make_resolved_tf, rgba_u8, LocalTimeInfo,
 };
 use crate::system_media::MediaSnapshot;

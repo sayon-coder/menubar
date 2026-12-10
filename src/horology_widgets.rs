@@ -26,7 +26,7 @@ use windows::Win32::Graphics::DirectWrite::{
 use windows_numerics::Vector2;
 
 use crate::config::AppConfig;
-use crate::desktop_widgets::{
+use crate::widget_primitives::{
     begin_elem_xf_slot, chrono_local, end_elem_xf_slot, make_resolved_tf_named,
     record_elem_box_slot, ClockElemBox, WidgetHitZone,
 };

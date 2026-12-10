@@ -30,7 +30,7 @@ use windows::Win32::Graphics::DirectWrite::{
 use windows_numerics::{Matrix3x2, Vector2};
 
 use crate::config::{RainmeterSkinConfig, RainmeterSkinId};
-use crate::desktop_widgets::{create_linear_grad, make_resolved_tf, rgba_u8, LocalTimeInfo};
+use crate::widget_primitives::{create_linear_grad, make_resolved_tf, rgba_u8, LocalTimeInfo};
 
 use super::{
     col_rgb, draw_arc_segments, draw_shadowed_text, draw_transport_icons, fill_polygon,

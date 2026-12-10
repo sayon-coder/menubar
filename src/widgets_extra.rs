@@ -54,7 +54,7 @@ use crate::widget_config::{
     resolve_world_clock_city, resolve_world_clock_slots, format_utc_offset,
     SEARCH_ENGINES, search_engine_name, widget_feature_spec, encode_search_query,
 };
-use crate::desktop_widgets::{
+use crate::widget_primitives::{
     begin_elem_xf_slot, chrono_local, create_linear_grad, draw_shadowed_text, end_elem_xf_slot,
     grad_endpoints_for_rect, make_elem_brush, make_resolved_tf_named, record_elem_box_slot,
     resolve_elem_grad_colors, rgba_u8, ClockElemBox, FgKeyHasher, WidgetFgCacheSlot,
