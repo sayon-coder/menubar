@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-11
-Status: **Legacy wallpaper playback, desktop-widget products, Studio, app updater, smart rules, Horology renderer, old app-list persistence and dormant portable-update staging in the watchdog have been removed. Current Windows desktop-wallpaper sampling remains only for translucent bar surfaces. Latest Windows MSVC CI run `48637239293` passed on `c408242` after the bottom-dock visualizer removal; the workflow now executes the full suite. Interactive Windows smoke testing and the remaining taskbar-styler source extraction are still outstanding.**
+Status: **Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer, old app-list persistence, dormant watchdog update staging and the old Taskbar Styler renderer/TAP build have been removed. `taskbar_styler.rs` is now only an inert compatibility shell; `legacy_restore.rs` preserves recovery for old TAP/taskbar states. Current Windows desktop-wallpaper sampling remains only for translucent bar surfaces. Windows CI run `48640993237` passed on parent `9b4ee9a`; this renderer-removal commit needs a fresh run. Interactive Windows smoke testing remains outstanding.**
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Legacy wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay renderers and widget preference schemas removed; taskbar styler/TAP source deletion remains (runtime isolation added) |
+| 4 | Delete products + wire-out | 🟡 Legacy products and heavyweight taskbar styler/TAP renderer removed; inert compatibility façade and old-install recovery retained |
 | 5 | Repo / asset cleanup | 🟡 Partial — README/showcase assets, duplicate utilities, installer scripts and unused bundled fonts removed; privacy disclosure updated |
 | 6 | Verify | 🟡 Windows MSVC compile passed on `728fc25`; 110 tests passed / 2 failed due dock slots still being built in menu-bar-only mode; fresh run pending |
 
@@ -386,3 +386,12 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Removed the obsolete `--apply-portable-update` CLI branch and its only unit test. The main `--watchdog` path, parent-process wait, clean-exit event handling, legacy taskbar/TAP recovery and work-area recovery are retained.
 - The removed update code had copied `AutumnDeck.exe`, `AutumnWatchdog.exe`, `AutumnXamlTap.dll`, `AutumnDeck.ico`, README and starter wallpaper assets into a portable install. The corresponding updater runtime and UI were already deleted, so no supported caller remained.
 - Current commit needs fresh Windows MSVC CI. Previous successful run `48637239293` was on parent `c408242`.
+### Remove old Taskbar Styler renderer and isolate legacy recovery — current commit
+
+- Replaced the 453 KB `src/taskbar_styler.rs` renderer with a small inert compatibility façade. It creates no taskbar glass/blur windows, UI Automation worker, Direct2D render target, TAP bridge/shared-memory mapping or visualizer state. Its methods return inert values and do not modify Explorer or the native taskbar.
+- Removed the old Direct2D taskbar pill/overlay renderer, UIA pill measurement, TAP injection bridge, taskbar glass/blur drawing, overlay visualizer physics/rendering, TAP DLL staging/ACL helpers and the old renderer's test suite. The active menu-bar renderer and `menu_bar_palette.rs` remain separate and unchanged.
+- Extracted old-version recovery functions from `watchdog.rs` into `src/legacy_restore.rs`, shared by the main app and watchdog. This retains cleanup of old shared TAP state, detach messages for previously injected TAP windows, taskbar surface/DWM restoration, native taskbar visibility and work-area restoration, plus a last-resort Explorer restart.
+- Main app and watchdog now call the shared recovery module. The watchdog still waits for the main process and repairs taskbar/work-area state after an unclean exit. Do not remove `AutumnWatchdog.exe`.
+- Removed obsolete lifecycle TAP status fields and support-bundle TAP DLL/ACL/staging diagnostics. Support-bundle file reveal now uses `std::fs::canonicalize`.
+- The TAP C++ source/build stage is a separate follow-up cleanup; no Rust code now creates or injects TAP.
+- Current Windows MSVC CI is pending. Parent `9b4ee9a` passed full `cargo check --locked --all-targets` and `cargo test --locked` in run `48640993237`. After CI succeeds, remove dead controller branches that still call the no-op façade, then audit `taskbar_hide.rs` for the minimal work-area/recovery API needed by the top bar.

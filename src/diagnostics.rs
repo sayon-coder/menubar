@@ -22,9 +22,6 @@ use crate::config::{
     serialize_config_ini, status_snapshot_path, AppConfig,
 };
 use crate::taskbar_hide::{is_fullscreen_game_or_app_active, TaskbarHider};
-use crate::taskbar_styler::{
-    has_app_package_rx_acl, tap_cache_dll_diagnostics, tap_portable_fallback_reason,
-};
 
 const MAX_EVENT_LOG_ENTRIES: usize = 80;
 static EVENT_LOG: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
@@ -346,34 +343,12 @@ fn build_support_report(cfg: &AppConfig, game_mode_active: bool) -> String {
         "builtin_self_watchdog"
     };
     out.push_str(&format!("watchdog_mode={}\n", watchdog_mode));
-    let tap_path = exe_dir.join("AutumnXamlTap.dll");
-    let tap_bytes = fs::metadata(&tap_path).map(|m| m.len()).unwrap_or(0);
-    let tap_acl = match has_app_package_rx_acl(&tap_path) {
-        Ok(true) => "OK (ALL APPLICATION PACKAGES RX)".to_string(),
-        Ok(false) => "MISSING (S-1-15-2-1 RX not granted)".to_string(),
-        Err(code) => format!("ERROR (win32={})", code),
-    };
-    out.push_str(&format!(
-        "autumn_xaml_tap_present={} bytes={} acl={}\n",
-        tap_path.exists(),
-        tap_bytes,
-        tap_acl
-    ));
-    if let Some((staged_path, staged_acl)) = tap_cache_dll_diagnostics(&tap_path) {
-        out.push_str(&format!(
-            "staged_tap_dll={} acl={}\n",
-            sanitize_user_paths(&staged_path),
-            staged_acl
-        ));
-    }
     out.push_str(&format!(
         "portable_mode={} app_data_dir={}\n",
         is_portable_mode(),
         sanitize_user_paths(&app_data_dir().to_string_lossy())
     ));
-    if let Some(note) = tap_portable_fallback_reason() {
-        out.push_str(&format!("portable_tap_fallback={}\n", note));
-    }
+
     out.push_str(&format!("startup_run_key={}\n", is_startup_enabled()));
     out.push_str(&format!("startup_logon_task={}\n", is_logon_task_enabled()));
     out.push_str(&format!(
@@ -462,7 +437,7 @@ pub fn export_support_bundle_to(
     let out_path = dest_dir.join(file_name);
     let report = build_support_report(cfg, game_mode_active);
     fs::write(&out_path, report.as_bytes()).map_err(|e| format!("write failed: {}", e))?;
-    let reveal_path = crate::taskbar_styler::resolve_physical_path(&out_path);
+    let reveal_path = fs::canonicalize(&out_path).unwrap_or_else(|_| out_path.clone());
     record_event("EXPORT_LOGS", &reveal_path.to_string_lossy());
 
     if reveal_in_explorer {

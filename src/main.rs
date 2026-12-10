@@ -7,6 +7,7 @@ mod diagnostics;
 mod dock_themes;
 mod glass_menu;
 mod liquid_backdrop;
+mod legacy_restore;
 mod mac_dock;
 mod menu_bar_palette;
 mod menu_bar_ui;
@@ -302,7 +303,7 @@ extern "system" {
 }
 
 fn run_emergency_restore(allow_explorer_restart: bool) -> bool {
-    let mut need_explorer = TaskbarStyler::emergency_restore_taskbar_surface();
+    let mut need_explorer = unsafe { legacy_restore::emergency_restore_surface() };
     TaskbarHider::emergency_restore_windows_taskbar();
     if unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }
         .map(|hw| !hw.0.is_null() && !TaskbarHider::is_main_taskbar_visible())
@@ -311,7 +312,7 @@ fn run_emergency_restore(allow_explorer_restart: bool) -> bool {
         need_explorer = true;
     }
     if allow_explorer_restart && need_explorer {
-        TaskbarStyler::restart_shell_explorer_for_restore();
+        unsafe { legacy_restore::restart_explorer_cleanly() };
         return true;
     }
     false
@@ -536,7 +537,7 @@ fn launch_via_explorer_desktop_gated(
 }
 
 fn should_use_explorer_com_for_watchdog(target: &std::path::Path, is_msix: bool) -> bool {
-    !is_msix && !taskbar_styler::is_packaged_windowsapps_path(target)
+    !is_msix && !legacy_restore::is_packaged_windowsapps_path(target)
 }
 
 fn spawn_detached_exe(
@@ -652,9 +653,9 @@ fn spawn_watchdog() -> HANDLE {
     }
     let ppid_s = pid.to_string();
     if config::portable_cli_flag() {
-        TaskbarStyler::spawn_detached_self(&["--portable", "--watchdog", &ppid_s]);
+        legacy_restore::spawn_detached_self(&["--portable", "--watchdog", &ppid_s]);
     } else {
-        TaskbarStyler::spawn_detached_self(&["--watchdog", &ppid_s]);
+        legacy_restore::spawn_detached_self(&["--watchdog", &ppid_s]);
     }
     h_ev
 }
@@ -799,9 +800,9 @@ fn main() {
     hider.include_secondary = config.secondary_display_enabled;
     // The native Windows taskbar is intentionally untouched in AutumnBar. Keep only an inert
     // compatibility shell for existing controller calls; do not start the old overlay/TAP workers.
-    let _legacy_restore_required = TaskbarStyler::emergency_restore_taskbar_surface();
+    let _legacy_restore_required = unsafe { legacy_restore::emergency_restore_surface() };
     if _legacy_restore_required {
-        TaskbarStyler::spawn_background_restore_explorer();
+        legacy_restore::spawn_background_restore_explorer();
     }
     let styler = TaskbarStyler::new_menu_bar_mode(hinst);
     let mut mac_dock = MacDockEngine::new(hinst);
@@ -901,7 +902,6 @@ fn main() {
             }
             let _ = CloseHandle(mutex_handle);
         }
-        crate::taskbar_styler::evict_all();
         crate::dock_themes::clear_luxury_hud_caches();
                             CoUninitialize();
         EXIT_CLEANUP_FINISHED.store(true, Ordering::SeqCst);
@@ -996,7 +996,7 @@ fn handle_cli_ipc() -> Option<bool> {
                     std::thread::sleep(std::time::Duration::from_millis(600));
                 }
             }
-            TaskbarStyler::restart_shell_explorer_for_restore();
+            unsafe { legacy_restore::restart_explorer_cleanly() };
             return Some(true);
         }
         let cmd_msg = match low.as_str() {
@@ -2979,7 +2979,6 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     state.mac_dock.disable();
     state.styler.hide_overlays();
     state.mac_dock.cleanup();
-    crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
         }
 
@@ -3015,7 +3014,7 @@ fn restore_on_exit(state: &mut AppState) {
         || (state.hider.main_taskbar_exists()
             && (!TaskbarHider::is_main_taskbar_visible() || TaskbarHider::is_main_taskbar_cloaked()))
     {
-        TaskbarStyler::spawn_background_restore_explorer();
+        legacy_restore::spawn_background_restore_explorer();
     }
     remove_tray_icon(state.hidden_hwnd);
     write_status_snapshot("EXIT", state);
@@ -3037,7 +3036,6 @@ fn restore_on_exit(state: &mut AppState) {
         });
     state.mac_dock.cleanup();
     state.media_engine.shutdown();
-    crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
             if !state.clean_exit_event.0.is_null() {
         unsafe {
@@ -3195,18 +3193,8 @@ fn write_status_snapshot(tag: &str, state: &AppState) {
         })
         .unwrap_or_else(|| "(0,0,0,0)".to_string());
 
-    let tap_diag = state.styler.tap_diag_snapshot();
-    let tap_hr_str = tap_diag
-        .last_hr
-        .map(|h| format!("0x{:08X}", h as u32))
-        .unwrap_or_else(|| "none".to_string());
-    let tap_mode_str = if tap_diag.last_stage_mode.is_empty() {
-        "none"
-    } else {
-        tap_diag.last_stage_mode.as_str()
-    };
     let content = format!(
-        "tag={} hidden={} peek={} mode={} pill={} surface={} alpha={} amber={} tap={} tap_tried={} tap_hr={} tap_mode={} pills={} bar={} work={} tray_vis={} pid={}\r\n",
+        "tag={} hidden={} peek={} mode={} pill={} surface={} alpha={} amber={} work={} tray_vis={} pid={}\r\n",
         tag,
         state.hider.is_hidden,
         state.hider.peek_visible,
@@ -3215,12 +3203,6 @@ fn write_status_snapshot(tag: &str, state: &AppState) {
         state.config.surface_mode.as_str(),
         state.config.tint_alpha,
         state.config.amber_border,
-        state.styler.tap_connected,
-        tap_diag.attempted,
-        tap_hr_str,
-        tap_mode_str,
-        state.styler.last_pill_count,
-        state.styler.last_bar_rect_str,
         work_str,
         tray_vis,
         std::process::id(),
