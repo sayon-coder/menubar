@@ -69,6 +69,9 @@ The DWM thumbnail-preview removal in the current commit needs its own fresh CI r
 
 ## Progress in this continuation
 
+- Removed the remaining bottom-dock per-app custom file-icon override UI, INI-independent render path, async decode field/helper and native file picker. The existing Windows shell/PE icon extraction remains, as do the menu bar's native status glyphs and Quick Settings colour customization; this only removes user-selected image-file overrides for bottom-dock app icons.
+- The prior Windows CI failure on commit `17ebd6d5a912c789329a5f907d1f44fc6527fcc4` was caused by these stale custom-icon call sites (`get_dock_custom_icon`, `set_dock_custom_icon`, `clear_dock_custom_icon`). Fresh CI is required before this slice is considered verified.
+
 - Removed the unused DirectWrite system/embedded font discovery and categorization subsystem from `src/theme.rs`. It belonged to the removed Studio font picker and had no remaining callers. The active wallpaper palette sampling and menu-bar palette resolver are preserved.
 - Removed unused per-app bottom-dock custom icon override state, INI parsing and serialization from `AppConfig`. Legacy `dock_custom_icon_*` keys are now ignored rather than retained and re-emitted. This does not affect Windows tray icons or the menu bar's own glyphs.
 - Last verified Windows CI before the thumbnail/config/font cleanup: commit `673a91e70a35640279155f2a80f34f194f679848`, run `48649007341`; `cargo check --locked --all-targets` passed and `cargo test --locked` passed **98 tests, 0 failed**. The thumbnail-removal commit exposed stale timer/hover call sites in its first Windows CI run. This commit removes those references and restores the ambient-animation timer input; fresh CI required.

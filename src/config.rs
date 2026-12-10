@@ -6,7 +6,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use windows::core::{s, w, Interface, PCWSTR, PWSTR};
+use windows::core::{s, w, Interface, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
 use windows::Win32::Storage::FileSystem::{
     MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
@@ -22,8 +22,7 @@ use windows::Win32::System::Registry::{
     REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
 };
 use windows::Win32::UI::Controls::Dialogs::{
-    ChooseColorW, GetOpenFileNameW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW,
-    OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OPENFILENAMEW,
+    ChooseColorW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW,
 };
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::PropertiesSystem::{
@@ -5275,34 +5274,6 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
 
 pub fn load_config() -> AppConfig {
     load_config_from_path(&config_path())
-}
-
-/// Opens a native Windows Open dialog for picking a custom dock icon (`.ico`, `.png`, `.jpg`, `.bmp`, `.webp`, `.exe`).
-pub fn pick_dock_icon_file(owner: HWND) -> Option<PathBuf> {
-    let mut buf = vec![0u16; 520];
-    let filter = to_wide(
-        "Icon & Image Files (*.ico;*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.exe)\0*.ico;*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.exe\0All Files (*.*)\0*.*\0",
-    );
-    let title = to_wide("Choose Custom Dock Icon");
-    let mut ofn = OPENFILENAMEW {
-        lStructSize: size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: owner,
-        lpstrFilter: PCWSTR(filter.as_ptr()),
-        lpstrFile: PWSTR(buf.as_mut_ptr()),
-        nMaxFile: buf.len() as u32,
-        lpstrTitle: PCWSTR(title.as_ptr()),
-        Flags: OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR,
-        ..Default::default()
-    };
-    let ok = unsafe { GetOpenFileNameW(&mut ofn).as_bool() };
-    if ok {
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        let s = String::from_utf16_lossy(&buf[..end]).trim().to_string();
-        if !s.is_empty() {
-            return Some(PathBuf::from(s));
-        }
-    }
-    None
 }
 
 /// Opens the native Windows RGB Color Picker dialog and returns `0xRRGGBB` if confirmed.

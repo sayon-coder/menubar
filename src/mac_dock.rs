@@ -107,7 +107,7 @@ use windows_core::BOOL;
 use windows_numerics::Vector2;
 
 use crate::config::{
-    is_dock_spacer_pin, make_dock_spacer_pin, pick_dock_icon_file, read_windows_taskbar_pins,
+    is_dock_spacer_pin, make_dock_spacer_pin, read_windows_taskbar_pins,
     save_config, to_wide, AppConfig, AppShortcut, CleanTopBarEdge, CleanTopBarStyle,
     DockClockEngine, DockClockWheelAction, DockDividerStyle, DockIndicatorStyle,
     DockRunningLabelMode, DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape,
@@ -115,7 +115,7 @@ use crate::config::{
     TrayBatteryMeterStyle, TrayNetMeterStyle, DOCK_SPACER_PATH, MAX_PINNED_APPS,
 };
 use crate::bar_render_support::{
-    launch_app_path, load_app_bitmap_for_path, load_custom_icon_file_pbgra,
+    launch_app_path, load_app_bitmap_for_path,
     trim_transparent_icon_pbgra, wic_src_to_d2d,
 };
 use crate::dock_themes::{
@@ -192,8 +192,6 @@ const IDM_CLEAN_TOPBAR_STACKED: usize = 4177;
 const IDM_DOCK_ICON_SIZE_BASE: usize = 4180;
 const DOCK_ICON_SIZE_PRESETS: [u8; 8] = [24, 32, 36, 44, 48, 64, 80, 96];
 const IDM_DOCK_SYNC_WIN_PINS: usize = 4133;
-const IDM_DOCK_CHANGE_ICON: usize = 4135;
-const IDM_DOCK_RESET_ICON: usize = 4136;
 const IDM_DOCK_ADD_SPACER: usize = 4137;
 const IDM_DOCK_ADD_SPACER_BEFORE: usize = 4138;
 const IDM_DOCK_ADD_SPACER_AFTER: usize = 4139;
@@ -1002,7 +1000,6 @@ impl DockMonitorPane {
 
 struct DockIconReq {
     cache_key: String,
-    custom_icon_path: String,
     app_name: String,
     app_path: String,
     target_exe: String,
@@ -7782,30 +7779,6 @@ impl MacDockEngine {
                     add_menu_item(hmenu, IDM_DOCK_OPEN_LOC, "Open file location");
                 }
 
-                let custom_icon_mkey = canonical_match_key(name, &effective_target, &resolved);
-                let custom_icon_candidates: [&str; 6] = [
-                    launch_target,
-                    effective_target.as_str(),
-                    resolved.as_str(),
-                    w0_aumid,
-                    w0_exe,
-                    custom_icon_mkey.as_str(),
-                ];
-                let has_custom_icon = custom_icon_candidates
-                    .iter()
-                    .any(|&k| cfg.get_dock_custom_icon(k).is_some());
-                let custom_icon_store_key = if !custom_icon_mkey.is_empty() {
-                    custom_icon_mkey.clone()
-                } else if !effective_target.is_empty() {
-                    effective_target.clone()
-                } else if !w0_aumid.is_empty() {
-                    w0_aumid.to_string()
-                } else if !w0_exe.is_empty() {
-                    w0_exe.to_string()
-                } else {
-                    name.to_string()
-                };
-
                 let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
                 add_menu_item(
                     hmenu,
@@ -7819,10 +7792,6 @@ impl MacDockEngine {
                 if pinned_idx.is_some() && cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
                     add_menu_item(hmenu, IDM_DOCK_ADD_SPACER_BEFORE, "Add Spacer Before");
                     add_menu_item(hmenu, IDM_DOCK_ADD_SPACER_AFTER, "Add Spacer After");
-                }
-                add_menu_item(hmenu, IDM_DOCK_CHANGE_ICON, "Change Icon...");
-                if has_custom_icon {
-                    add_menu_item(hmenu, IDM_DOCK_RESET_ICON, "Reset Custom Icon");
                 }
                 if has_shell_item || !effective_target.is_empty() {
                     add_menu_item(hmenu, IDM_DOCK_START_PIN, start_label);
@@ -7951,30 +7920,6 @@ impl MacDockEngine {
                                     menu_mon,
                                 );
                             }
-                        }
-                        IDM_DOCK_CHANGE_ICON => {
-                            if let Some(picked) = pick_dock_icon_file(menu_hw) {
-                                let picked_str = picked.to_string_lossy().to_string();
-                                for &cand in &custom_icon_candidates {
-                                    if !cand.trim().is_empty() {
-                                        cfg.clear_dock_custom_icon(cand);
-                                    }
-                                }
-                                cfg.set_dock_custom_icon(&custom_icon_store_key, &picked_str);
-                                self.evict_icon_cache_for_app(&custom_icon_candidates);
-                                save_config(cfg);
-                                action = MacDockAction::ConfigUpdated;
-                            }
-                        }
-                        IDM_DOCK_RESET_ICON => {
-                            for &cand in &custom_icon_candidates {
-                                if !cand.trim().is_empty() {
-                                    cfg.clear_dock_custom_icon(cand);
-                                }
-                            }
-                            self.evict_icon_cache_for_app(&custom_icon_candidates);
-                            save_config(cfg);
-                            action = MacDockAction::ConfigUpdated;
                         }
                         IDM_DOCK_ADD_SPACER_BEFORE => {
                             if let Some(idx) = pinned_idx {
@@ -8204,27 +8149,6 @@ impl MacDockEngine {
             }
             _ => String::new(),
         };
-        let custom_icon_path = match &slot {
-            DockSlotKind::PinnedApp { name, path, windows, .. } => {
-                let mkey = canonical_match_key(name, path, &target_exe);
-                let w0_aumid = windows.first().map(|w| w.aumid.as_str()).unwrap_or("");
-                let w0_exe = windows.first().map(|w| w.exe_path.as_str()).unwrap_or("");
-                resolve_custom_icon_for_candidates(
-                    cfg,
-                    &[path.as_str(), target_exe.as_str(), w0_aumid, w0_exe, mkey.as_str()],
-                )
-            }
-            DockSlotKind::RunningApp { name, exe_path, windows, .. } => {
-                let mkey = canonical_match_key(name, exe_path, exe_path);
-                let w0_aumid = windows.first().map(|w| w.aumid.as_str()).unwrap_or("");
-                let w0_exe = windows.first().map(|w| w.exe_path.as_str()).unwrap_or("");
-                resolve_custom_icon_for_candidates(
-                    cfg,
-                    &[w0_aumid, exe_path.as_str(), w0_exe, mkey.as_str()],
-                )
-            }
-            _ => String::new(),
-        };
         let base_cache_key = match &slot {
             DockSlotKind::PinnedApp { path, windows, .. } => {
                 if !path.is_empty() {
@@ -8252,11 +8176,7 @@ impl MacDockEngine {
             }
             _ => return None,
         };
-        let cache_key = if custom_icon_path.is_empty() {
-            base_cache_key
-        } else {
-            format!("{}|ci:{}", base_cache_key, custom_icon_path.to_ascii_lowercase())
-        };
+        let cache_key = base_cache_key;
 
         if let Some(cached) = self.icon_cache.get(&cache_key) {
             return cached.clone();
@@ -8275,7 +8195,6 @@ impl MacDockEngine {
                         let w0 = windows.first();
                         Some(DockIconReq {
                             cache_key: cache_key.clone(),
-                            custom_icon_path: custom_icon_path.clone(),
                             app_name: name.clone(),
                             app_path: path.clone(),
                             target_exe: target_exe.clone(),
@@ -8290,7 +8209,6 @@ impl MacDockEngine {
                         let w0 = windows.first();
                         Some(DockIconReq {
                             cache_key: cache_key.clone(),
-                            custom_icon_path: custom_icon_path.clone(),
                             app_name: name.clone(),
                             app_path: String::new(),
                             target_exe: String::new(),
@@ -8327,7 +8245,7 @@ impl MacDockEngine {
             }
             // Optional 0ms non-blocking instant placeholder from kernel class HICON (cached per key
             // so we never allocate fresh WIC + ID2D1Bitmap objects on every dock paint frame).
-            if custom_icon_path.is_empty() {
+            {
                 if let Some(ph) = self.icon_placeholder_cache.get(&cache_key) {
                     return ph.clone();
                 }
@@ -8363,27 +8281,7 @@ impl MacDockEngine {
         };
 
         let bmp = unsafe {
-            if !custom_icon_path.is_empty() {
-                if let Some((w, h, px)) = load_custom_icon_file_pbgra(wic, &custom_icon_path) {
-                    let props = D2D1_BITMAP_PROPERTIES {
-                        pixelFormat: D2D1_PIXEL_FORMAT {
-                            format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                            alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
-                        },
-                        dpiX: 96.0,
-                        dpiY: 96.0,
-                    };
-                    if let Ok(b) = rt.CreateBitmap(
-                        D2D_SIZE_U { width: w, height: h },
-                        Some(px.as_ptr() as *const c_void),
-                        w * 4,
-                        &props,
-                    ) {
-                        self.icon_cache.insert(cache_key, Some(b.clone()));
-                        return Some(b);
-                    }
-                }
-            }
+
             match &slot {
                 DockSlotKind::PinnedApp { name, path, windows, .. } => {
                     let mkey = canonical_match_key(name, path, &target_exe);
@@ -12287,17 +12185,6 @@ unsafe fn load_window_bitmap(
     None
 }
 
-fn resolve_custom_icon_for_candidates(cfg: &AppConfig, candidates: &[&str]) -> String {
-    for &c in candidates {
-        if let Some(p) = cfg.get_dock_custom_icon(c) {
-            if !p.is_empty() && Path::new(p).exists() {
-                return p.to_string();
-            }
-        }
-    }
-    String::new()
-}
-
 unsafe fn wic_src_to_pbgra(
     wic: &IWICImagingFactory,
     src: &IWICBitmapSource,
@@ -12555,12 +12442,6 @@ unsafe fn decode_dock_icon_pbgra(
     wic: &IWICImagingFactory,
     req: &DockIconReq,
 ) -> Option<(u32, u32, Vec<u8>)> {
-    // 0. User-chosen custom icon override (.ico/.png/.jpg/.bmp/.webp/.exe)
-    if !req.custom_icon_path.is_empty() {
-        if let Some(px) = load_custom_icon_file_pbgra(wic, &req.custom_icon_path) {
-            return Some(px);
-        }
-    }
     // 1. Standard Win32 desktop executable / .lnk PE icon FIRST (prevents Firefox & ColorConsole
     //    from getting shrunk inside a 256x256 Start-tile or SHIL_JUMBO translucent box via AUMID)
     let win32_exe = if !req.exe_path.is_empty() {
