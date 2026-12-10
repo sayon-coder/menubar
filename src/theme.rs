@@ -1412,35 +1412,7 @@ impl ThemePalette {
     }
 
     /// Artistic preview backdrop palette for an Extended Widget theme.
-    pub fn for_ext_widget_theme(theme: crate::widgets_extra::ExtWidgetTheme) -> Self {
-        use crate::widgets_extra::ExtWidgetTheme;
-        if let Some(ht) = theme.horology_theme() {
-            return Self::for_horology(ht);
-        }
-        if let Some(mat) = theme.pbr_material() {
-            if let Some(p) = Self::for_pbr_material(mat) {
-                return p;
-            }
-        }
-        match theme {
-            ExtWidgetTheme::WinterSnow => Self::from_accent_rgb(0x78D4FF),
-            ExtWidgetTheme::HearthFire => Self::from_accent_rgb(0xFF7622),
-            ExtWidgetTheme::LiquidWater => Self::from_accent_rgb(0x2EDEF0),
-            ExtWidgetTheme::SakuraWind => Self::from_accent_rgb(0xFF8AB4),
-            ExtWidgetTheme::CosmicLens => Self::from_accent_rgb(0x987EFF),
-            ExtWidgetTheme::TeslaPlasma => Self::from_accent_rgb(0x40F0FF),
-            ExtWidgetTheme::AutumnCrystal => Self::for_clock_style(crate::config::ClockStyle::Signature),
-            ExtWidgetTheme::NordicMinimal => Self::for_clock_style(crate::config::ClockStyle::Minimal),
-            ExtWidgetTheme::FloatingIsland => Self::for_clock_style(crate::config::ClockStyle::Island),
-            ExtWidgetTheme::CelestialSunDial => Self::for_clock_style(crate::config::ClockStyle::SunDialHorizon),
-            ExtWidgetTheme::EditorialSerif => Self::for_clock_style(crate::config::ClockStyle::Editorial),
-            ExtWidgetTheme::CyberHud => Self::for_clock_style(crate::config::ClockStyle::Cyber),
-            ExtWidgetTheme::NeonMatrix => Self::from_accent_rgb(0xFF6B8B),
-            _ => Self::autumn(),
-        }
-    }
-
-    pub fn from_accent_rgb(rgb_u32: u32) -> Self {
+    pub     pub fn from_accent_rgb(rgb_u32: u32) -> Self {
         let raw = u32_to_rgb(rgb_u32);
         let (h, s, l) = rgb_to_hsl(raw);
         let accent = if s < 0.12 && l > 0.72 {
@@ -2658,36 +2630,7 @@ pub fn resolve_palette_for(cfg: &AppConfig, match_wallpaper: bool) -> ThemePalet
 }
 
 /// Legacy warm amber/cream icon tint used when the active App Launchers theme is classic Autumn.
-pub const AUTUMN_ICON_TINT: ((u8, u8, u8), (u8, u8, u8)) = ((224, 130, 42), (255, 243, 220));
-
-fn palette_from_suite_preset(suite: &crate::suites::SuitePreset) -> ThemePalette {
-    let mut p = ThemePalette::from_accent_rgb(suite.accent_rgb);
-    p.accent = u32_to_rgb(suite.accent_rgb);
-    p.accent_light = u32_to_rgb(suite.secondary_rgb);
-    p.rim = u32_to_rgb(suite.rim_rgb);
-    p.text_primary = u32_to_rgb(suite.text_rgb);
-    p.text_muted = u32_to_rgb(suite.muted_rgb);
-    let bg = u32_to_rgb(suite.bg_rgb);
-    p.glass_top = bg;
-    p.glass_bot = (
-        bg.0.saturating_sub(12),
-        bg.1.saturating_sub(12),
-        bg.2.saturating_sub(12),
-    );
-    p.preview_a = bg;
-    p.preview_b = blend_rgb(bg, p.accent, 0.28);
-    p.preview_c = p.glass_bot;
-    p.swatches = [
-        suite.accent_rgb,
-        suite.secondary_rgb,
-        suite.rim_rgb,
-        suite.bg_rgb,
-        suite.text_rgb,
-    ];
-    p
-}
-
-/// Resolves palette for the App Launchers Dock:
+pub const AUTUMN_ICON_TINT: ((u8, u8, u8), (u8, u8, u8)) = ((224, 130, 42), (255, 243, 220));/// Resolves palette for the App Launchers Dock:
 /// Apps Wallpaper Match -> Apps Custom Colors -> Active Taskbar/Suite/Desktop Theme -> Autumn default,
 /// plus optional Pen Canvas Card overrides (`apps_elem_transforms[4]`).
 pub fn resolve_apps_palette(cfg: &AppConfig) -> ThemePalette {
@@ -2738,8 +2681,6 @@ pub fn resolve_apps_palette(cfg: &AppConfig) -> ThemePalette {
         resolve_palette_for(cfg, true)
     } else if let Some(dp) = crate::dock_themes::dock_palette(cfg.tb_theme) {
         dp
-    } else if let Some(suite) = crate::suites::find_suite_by_id(&cfg.active_suite) {
-        palette_from_suite_preset(suite)
     } else if cfg.dt_match_wallpaper {
         resolve_palette_for(cfg, true)
     } else if cfg.dt_use_custom_color {
@@ -3274,50 +3215,7 @@ mod tests {
         );
     }
 
-    #[test]
-    fn apps_dock_match_theme_resolves_active_suite_dock_custom_and_wallpaper_palettes() {
-        // 1. Default with Match Theme OFF returns None (native full-color icons)
-        let mut cfg = crate::config::AppConfig::default();
-        cfg.apps_match_theme = false;
-        assert_eq!(resolve_apps_icon_tint(&cfg), None);
-
-        // 2. Enabling Match Theme with Nordic Architect suite tints crisp Nordic ice-blue (not Autumn amber!)
-        let nordic = crate::suites::find_suite_by_id("nordic_architect")
-            .expect("nordic_architect suite must exist");
-        crate::suites::apply_suite_to_config(nordic, &mut cfg);
-        cfg.apps_match_theme = true;
-        let pal = resolve_apps_palette(&cfg);
-        assert_eq!(pal.accent, (0x56, 0xB4, 0xFF));
-        let (dark, light) = resolve_apps_icon_tint(&cfg).expect("Match Theme should return tint");
-        assert_ne!((dark, light), AUTUMN_ICON_TINT);
-        assert!(
-            dark.2 > dark.0 && light.2 >= light.0,
-            "Nordic Architect icon tint should be blue-dominant, got dark={:?} light={:?}",
-            dark,
-            light
-        );
-
-        // 3. Turning off apps_use_custom_color still inherits active dock/suite theme instead of Autumn amber
-        cfg.apps_use_custom_color = false;
-        let inherited_pal = resolve_apps_palette(&cfg);
-        assert_ne!(inherited_pal.accent, ThemePalette::autumn().accent);
-        let (inh_dark, _) = resolve_apps_icon_tint(&cfg).expect("Inherited theme should tint");
-        assert_ne!((inh_dark, light), AUTUMN_ICON_TINT);
-
-        // 4. Pen Canvas Card & App Tiles overrides apply directly and alter cache key
-        let key_before = tint_u64_key(resolve_apps_icon_tint(&cfg));
-        cfg.apps_elem_transforms[0].color_rgb = Some(0xEE3355);
-        cfg.apps_elem_transforms[4].color_rgb = Some(0x112233);
-        let custom_pal = resolve_apps_palette(&cfg);
-        assert_eq!(custom_pal.glass_top, (0x11, 0x22, 0x33));
-        let (tile_dark, _) = resolve_apps_icon_tint(&cfg).expect("Canvas tile tint expected");
-        assert!(tile_dark.0 > tile_dark.2, "Crimson override should be red-dominant");
-        let key_after = tint_u64_key(resolve_apps_icon_tint(&cfg));
-        assert_ne!(key_before, key_after);
-        assert_eq!(tint_u64_key(None), 0);
-    }
-
-    #[test]
+        #[test]
     fn perceptual_oklab_wallpaper_intelligence_extracts_zones_dual_harmony_and_wcag_contrast() {
         // 1. OKLab round-trip accuracy on representative colors
         for rgb in [(245, 166, 66), (42, 180, 250), (36, 198, 92), (242, 240, 236), (18, 22, 32)] {
