@@ -28,8 +28,8 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | ❌ Not started |
-| 5 | Repo / asset cleanup | 🟡 Partial — README and documentation-only showcase assets removed |
+| 4 | Delete products + wire-out | 🟡 Dependency audit complete; module removal/refactor not started |
+| 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets and duplicate icon/build utilities removed |
 | 6 | Verify | 🟡 Pre-edit `cargo check` green; test baseline 214 pass / 8 fail; post-edit verification pending |
 
 GitHub changes are committed snapshots. No uncommitted local working-tree state is required to continue in a new session.
@@ -115,6 +115,21 @@ Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, wid
 
 The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. No runtime or test claim is made from this source-only edit: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating the change as verified.
 
+### Step 4 — Dependency audit (removal not yet started)
+
+Source inspection confirms that deleting the old products as files alone will break the application. `src/main.rs` still constructs and drives the legacy controllers and refers to them throughout the message loop, timers, tray, diagnostics and shutdown path. Current source-reference counts from the audit:
+
+- `state.wallpaper`: 61 references across 13 functions; wallpaper config/types are also referenced 141 times in `src/config.rs`.
+- `state.settings`: 71 references across 13 functions; `SettingsCommand`/`SettingsController`/Studio types appear on 57 source lines.
+- `state.widgets`: 111 references across 13 functions.
+- `state.updater`: 7 state-field references plus 10 `updater::` references.
+- `smart_rules::`: 15 references; smart-rule config/types also appear 54 times in `src/config.rs`.
+- `state.soundscape`: 4 references.
+
+`AutumnWatchdog.exe` is not dead weight: `main.rs` launches it as a crash/recovery and taskbar-restore helper. Keep it until that recovery path is deliberately redesigned.
+
+The starter wallpaper MP4 is still packaged by `package.ps1`, `package_msix.py` and `installer/AutumnDeck.iss`. Keep it until those distribution paths and the wallpaper feature are removed together. The large modules must be unwired in dependency-safe slices; do not delete them based only on their size.
+
 ### Step 4 — Delete products and wire them out
 
 Files to delete:
@@ -159,6 +174,8 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 Completed in the current pass:
 - Delete `README.md` as explicitly requested.
 - Delete the documentation/showcase-only `assets/screenshots/` directory (demo video and screenshots). These assets were only used by the removed README and are not runtime menu-bar resources.
+- Delete the duplicate, unused `assets/AutumnTaskbar.ico` and `assets/AutumnTaskbar_256.png`; the `.ico` blob was byte-identical to `assets/AutumnDeck.ico`, and source/build scripts use the latter.
+- Delete `assets/generate_icon.ps1` (it generated only those redundant taskbar icon outputs) and the unreferenced `assets/build_starter_video.cpp` utility.
 
 Still pending:
 - Delete `assets/live_scenes/`, `Autumn_Sanctuary_Starter.mp4` and `build_starter_video.cpp` only after the wallpaper modules and their references are removed.
