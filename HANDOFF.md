@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 complete; Step 4 is partial; Step 5 is partial; Step 6 verification is in progress. All edits are isolated on `extract/autumnbar-menu-only`.**
+Status: **Steps 1–3 complete; Step 4 is partial; Step 5 is partial; Step 6 verification is in progress. The legacy Studio UI/updater have been removed on `extract/autumnbar-menu-only`; wallpaper/widget engine extraction remains.**
 
 ---
 
@@ -111,7 +111,7 @@ Wiring in `src/main.rs`:
 Files to delete:
 
 ```
-src/settings_ui.rs          (1.89 MB)
+src/settings_ui.rs          (deleted on this branch; 1.89 MB)
 src/video_wallpaper.rs      (229 KB)
 src/live_wallpaper_shaders.rs
 src/live_wallpaper_shaders_ext.rs
@@ -120,7 +120,7 @@ src/live_wallpaper_bakers_hd.rs
 src/live_wallpaper_atlases.rs
 src/live_wallpaper_stellarium.rs
 src/live_wallpaper_geo_earth.rs
-src/updater.rs (remove after `settings_ui.rs` no longer imports updater display types)
+src/updater.rs              (deleted on this branch after removing `settings_ui.rs`)
 src/smart_rules.rs
 ```
 
@@ -129,19 +129,17 @@ src/smart_rules.rs
 
 Remove from `src/main.rs` (current reference counts):
 
-- `state.settings` — 66 refs; `SettingsCommand`, `handle_settings_command`, `sync_studio_live`
-- `state.wallpaper` — 61 refs; wallpaper pause/timers/WM_APP_WP_STATE_CHANGED
-- `updater::` — 10 refs; tray + `WM_APP_UPDATE_STATE`, `register_store_app_restart`
-- `smart_rules::` — 15 refs
-- `video_wallpaper::` — 4 refs
-- onboarding — 29 refs (now redirected to `menu_bar_ui`, so mostly deletable)
-- `WM_APP_PALETTE_UPDATED` handlers
+- Legacy `SettingsController` / `SettingsCommand` / Studio tab dispatch — deleted from `main.rs`; `src/settings_ui.rs` removed.
+- Updater manager, update timer/message handler, Store restart hooks, and auto-check logic — removed from `main.rs`; `src/updater.rs` removed.
+- `state.wallpaper` and `video_wallpaper::` — still wired through startup, timers, shutdown, and palette flow; remove as a separate dependency-checked slice.
+- `smart_rules::` and `soundscapes::` — still used by the wallpaper/audio subsystem; remove only after that runtime is retired.
+- Onboarding command is now an alias for opening Menu Bar Settings; old UI content no longer exists.
 
 Tray menu cleanup is complete in `src/main.rs`: it now contains only Menu Bar Settings, Start with Windows, and Quit. Removed the taskbar-mode, taskbar-shape, widgets, video-wallpaper, game-mode, onboarding, diagnostics/export, and taskbar-now controls and their tray dispatch code.
 
-Updater runtime wiring has also been removed from `main.rs`: no `UpdateManager` is instantiated; the periodic update timer, update-message handler, Store restart hooks, and automatic checks on settings/tray open are gone. `mod updater` and `src/updater.rs` must remain temporarily because `settings_ui.rs` still imports its `UpdateChannel`, `UpdateStage`, `UpdateSnapshot`, and `detect_current_channel` display types. Remove both only after the legacy `settings_ui.rs` module and its state are removed.
+Legacy Studio settings and updater removal is complete: the `SettingsController` state, window procedure, tab navigation, preview sync and command dispatcher were removed; `src/settings_ui.rs` and `src/updater.rs` were deleted. The updater manager, periodic timer, update-message handler, Store restart hooks and auto-check logic are gone from `main.rs`. `Cargo.toml` no longer directly declares `windows-collections` or `windows-future`, and the `Services_Store` feature was removed; those support crates remain transitive dependencies of the `windows` crate.
 
-A Windows MSVC `cargo check --locked` GitHub Actions workflow was added at `.github/workflows/windows-check.yml`. The menu/tray-only source state passed the first Windows check; a new check is running for the updater-runtime removal.
+A Windows MSVC `cargo check --locked` GitHub Actions workflow is configured at `.github/workflows/windows-check.yml`. The next check covers the final controller-removal correction and lockfile changes.
 
 Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 `desktop_widgets.rs`, `soundscapes.rs`, `suites.rs`, `rainmeter_*`, `widgets_*`,
