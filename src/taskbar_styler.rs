@@ -1971,6 +1971,27 @@ struct TapBridge {
 }
 
 impl TapBridge {
+    fn disabled() -> Self {
+        Self {
+            h_map: HANDLE::default(),
+            view: MEMORY_MAPPED_VIEW_ADDRESS::default(),
+            msg_wnds: Vec::new(),
+            attached_slots: Arc::new(Mutex::new(Vec::new())),
+            probed_tray_hwnds: Vec::new(),
+            last_explorer_pid: 0,
+            last_active: None,
+            last_connect_try: None,
+            connect_tries: 0,
+            notify_hwnd: 0,
+            notify_tap_msg: 0,
+            connecting: Arc::new(AtomicBool::new(false)),
+            diag: Arc::new(Mutex::new(TapDiagSnapshot::default())),
+            detached_pids: Vec::new(),
+            tap_ok: false,
+            needs_explorer_restart: false,
+        }
+    }
+
     fn new(notify_hwnd: HWND, notify_tap_msg: u32) -> Self {
         let mut h_map = HANDLE::default();
         let mut view = MEMORY_MAPPED_VIEW_ADDRESS::default();
@@ -2599,6 +2620,16 @@ struct UiaWorker {
 }
 
 impl UiaWorker {
+    fn disabled() -> Self {
+        let (tx, rx): (Sender<UiaJob>, Receiver<UiaJob>) = mpsc::channel();
+        drop(rx);
+        Self {
+            tx,
+            results: Arc::new(Mutex::new(Vec::new())),
+            gen_counter: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
     fn new(notify_hwnd: HWND, notify_msg: u32) -> Self {
         let (tx, rx): (Sender<UiaJob>, Receiver<UiaJob>) = mpsc::channel();
         let results = Arc::new(Mutex::new(Vec::<UiaResult>::new()));
@@ -2864,6 +2895,36 @@ fn create_glass_hwnd(hinst: HINSTANCE) -> HWND {
 }
 
 impl TrayOverlayState {
+    fn empty(hinst: HINSTANCE) -> Self {
+        Self {
+            hinst,
+            glass_hwnd: HWND::default(),
+            blur_hwnds: Vec::new(),
+            surface: DibSurface::new(),
+            last_tray_hwnd: HWND::default(),
+            glass_visible: false,
+            blur_visible: false,
+            swca_cleared: false,
+            border_stripped: None,
+            last_bar_rect: RECT::default(),
+            last_pills: Vec::new(),
+            last_icons: Vec::new(),
+            last_blur_rects: Vec::new(),
+            last_blur_rounded: None,
+            last_blur_accent_key: None,
+            last_glass_win_rect: RECT::default(),
+            last_style_sig: None,
+            last_pill_mode: None,
+            last_uia_req_time: None,
+            last_applied_uia_gen: 0,
+            last_pill_count: 0,
+            refreshed_dwm_hwnd: HWND::default(),
+            last_dwm_rect: RECT::default(),
+            pending_dwm_settle: false,
+            tap_connected: false,
+        }
+    }
+
     fn new(hinst: HINSTANCE) -> Self {
         let glass_hwnd = create_glass_hwnd(hinst);
         let mut blur_hwnds = Vec::with_capacity(2);
@@ -2984,6 +3045,7 @@ pub struct TaskbarStyler {
     styled_any_hwnd: bool,
     viz: VizSnapshot,
     last_viz_tick: Instant,
+    menu_bar_mode: bool,
 }
 
 fn create_blur_hwnd(hinst: HINSTANCE) -> HWND {
@@ -3023,6 +3085,28 @@ fn create_blur_hwnd(hinst: HINSTANCE) -> HWND {
 }
 
 impl TaskbarStyler {
+    /// Lightweight compatibility shell for AutumnBar. It deliberately does not create
+    /// taskbar overlay windows, UIA worker threads, D2D render targets, or Explorer TAP state.
+    pub fn new_menu_bar_mode(hinst: HINSTANCE) -> Self {
+        Self {
+            hinst,
+            primary: TrayOverlayState::empty(hinst),
+            secondaries: Vec::new(),
+            tap: TapBridge::disabled(),
+            uia_worker: UiaWorker::disabled(),
+            swca_fn: None,
+            dc_rt: None,
+            d2d_factory: None,
+            last_pill_count: 0,
+            last_bar_rect_str: String::from("(0,0,0,0)"),
+            tap_connected: false,
+            styled_any_hwnd: false,
+            viz: VizSnapshot::default(),
+            last_viz_tick: Instant::now(),
+            menu_bar_mode: true,
+        }
+    }
+
     pub fn new(
         hinst: HINSTANCE,
         notify_hwnd: HWND,
@@ -3060,12 +3144,15 @@ impl TaskbarStyler {
             styled_any_hwnd: false,
             viz: VizSnapshot::default(),
             last_viz_tick: Instant::now(),
+            menu_bar_mode: false,
         };
         me.clear_any_legacy_region();
         me
     }
 
     pub fn is_glass_or_blur_hwnd(&self, hwnd: HWND) -> (bool, bool) {
+        if self.menu_bar_mode { return (false, false); }
+
         let p = self.primary.is_glass_or_blur_hwnd(hwnd);
         if p.0 || p.1 {
             return p;
@@ -3080,10 +3167,14 @@ impl TaskbarStyler {
     }
 
     pub fn tracked_tray_hwnd(&self) -> HWND {
+        if self.menu_bar_mode { return HWND::default(); }
+
         self.primary.last_tray_hwnd
     }
 
     pub fn bar_geometry_changed(&self) -> bool {
+        if self.menu_bar_mode { return false; }
+
         let trays = query_all_tray_geometries();
         let Some((hw, bar_rect, _)) = trays.first().copied() else {
             return false;
@@ -3101,6 +3192,8 @@ impl TaskbarStyler {
     }
 
     pub fn clear_any_legacy_region(&self) {
+        if self.menu_bar_mode { return; }
+
         unsafe {
             for hw in crate::taskbar_hide::TaskbarHider::collect_taskbar_hwnds() {
                 if !hw.0.is_null() {
@@ -3113,6 +3206,8 @@ impl TaskbarStyler {
     /// Clears the shared-memory tap override (`active = 0`) without sending
     /// cross-process `SendMessageTimeoutW` calls to `explorer.exe` (safe on OS shutdown).
     pub fn clear_shared_tap_only(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.tap.write_cfg(false, 0x00000000, false);
         self.tap.last_active = None;
     }
@@ -3120,6 +3215,8 @@ impl TaskbarStyler {
     /// Deactivates Explorer XAML TAP cleanly when Dock / Super Taskbar mode takes over so
     /// the injected TAP stops touching Explorer XAML elements while the native taskbar is hidden.
     pub fn deactivate_tap_for_dock(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.tap_connected = false;
         self.primary.tap_connected = false;
         for sec in &mut self.secondaries {
@@ -3134,6 +3231,8 @@ impl TaskbarStyler {
     }
 
     pub fn hide_overlays(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.viz = VizSnapshot::default();
         self.primary.hide_overlays();
         for sec in &mut self.secondaries {
@@ -3142,6 +3241,8 @@ impl TaskbarStyler {
     }
 
     pub fn invalidate_cache(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.primary.invalidate_cache();
         for sec in &mut self.secondaries {
             sec.invalidate_cache();
@@ -3150,6 +3251,8 @@ impl TaskbarStyler {
     }
 
     pub fn invalidate_for_layout_change(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.primary.invalidate_for_layout_change();
         for sec in &mut self.secondaries {
             sec.invalidate_for_layout_change();
@@ -3158,6 +3261,8 @@ impl TaskbarStyler {
     }
 
     pub fn invalidate_style_only(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.primary.invalidate_style_only();
         for sec in &mut self.secondaries {
             sec.invalidate_style_only();
@@ -3165,6 +3270,8 @@ impl TaskbarStyler {
     }
 
     pub fn has_dwm_refreshed(&self, cfg: &AppConfig) -> bool {
+        if self.menu_bar_mode { return true; }
+
         if !wants_overlay(cfg) {
             return true;
         }
@@ -3173,14 +3280,20 @@ impl TaskbarStyler {
     }
 
     pub fn is_tap_connecting(&self) -> bool {
+        if self.menu_bar_mode { return false; }
+
         self.tap.connecting.load(Ordering::Relaxed)
     }
 
     pub fn tap_diag_snapshot(&self) -> TapDiagSnapshot {
+        if self.menu_bar_mode { return TapDiagSnapshot::default(); }
+
         self.tap.diag_snapshot()
     }
 
     pub fn is_tap_fallback_active(&self, cfg: &AppConfig) -> bool {
+        if self.menu_bar_mode { return false; }
+
         !self.tap_connected
             && !cfg.mac_dock_enabled
             && wants_overlay(cfg)
@@ -3189,6 +3302,8 @@ impl TaskbarStyler {
     }
 
     pub fn is_settled(&self, cfg: &AppConfig) -> bool {
+        if self.menu_bar_mode { return true; }
+
         if !wants_overlay(cfg) {
             return true;
         }
@@ -3196,11 +3311,15 @@ impl TaskbarStyler {
     }
 
     pub fn on_display_change(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.tap.reset_hotplug_retries();
         self.invalidate_for_layout_change();
     }
 
     pub fn note_tap_ready(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.tap.last_active = None;
         self.primary.refreshed_dwm_hwnd = HWND::default();
         self.primary.last_dwm_rect = RECT::default();
@@ -3321,6 +3440,8 @@ impl TaskbarStyler {
     }
 
     pub fn restore_default(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.hide_overlays();
         self.primary.refreshed_dwm_hwnd = HWND::default();
         self.primary.swca_cleared = false;
@@ -3357,6 +3478,8 @@ impl TaskbarStyler {
     }
 
     pub fn cleanup(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.restore_default();
         self.primary.destroy();
         for mut sec in self.secondaries.drain(..) {
@@ -3385,6 +3508,8 @@ impl TaskbarStyler {
     }
 
     pub fn needs_explorer_restart(&self) -> bool {
+        if self.menu_bar_mode { return false; }
+
         Self::try_cleanup_stale_old_tap_dll();
         self.tap.needs_explorer_restart
             || (ENABLE_EXPLORER_TAP_INJECTION && Self::has_stale_locked_old_tap_dll())
@@ -3516,6 +3641,8 @@ impl TaskbarStyler {
     }
 
     pub fn sync_style_fast(&mut self, cfg: &AppConfig) {
+        if self.menu_bar_mode { return; }
+
         self.invalidate_style_only();
         // Pure visual overlay update (opacity/hue/viz): avoid forcing cross-process TAP IPC
         // into explorer.exe on every slider tick when TAP state is already connected & unchanged.
@@ -3523,20 +3650,28 @@ impl TaskbarStyler {
     }
 
     pub fn has_viz_decay(&self) -> bool {
+        if self.menu_bar_mode { return false; }
+
         self.viz.has_energy()
     }
 
     pub fn is_viz_hover_active(&self) -> bool {
+        if self.menu_bar_mode { return false; }
+
         self.viz.hover_active
             || self.viz.hover_mix > 0.01
             || self.viz.ripples.iter().any(|r| r.active)
     }
 
     pub fn clear_viz_energy(&mut self) {
+        if self.menu_bar_mode { return; }
+
         self.viz = VizSnapshot::default();
     }
 
     pub fn tick_visualizer(&mut self, cfg: &AppConfig, raw_bands: &[f32; 12]) {
+        if self.menu_bar_mode { return; }
+
         if !cfg.tb_show_fx || cfg.tb_viz_style == TaskbarVizStyle::Off || !wants_overlay(cfg) {
             self.viz = VizSnapshot::default();
             return;
@@ -3673,11 +3808,15 @@ impl TaskbarStyler {
     }
 
     pub fn sync_taskbar(&mut self, cfg: &AppConfig, force_apply: bool) {
+        if self.menu_bar_mode { return; }
+
         self.sync_taskbar_inner(cfg, force_apply, true, force_apply);
     }
 
     /// Cheap foreground/focus guard: enforces Z-order across primary + enabled secondary taskbars.
     pub fn ensure_zorder_only(&mut self, cfg: &AppConfig) {
+        if self.menu_bar_mode { return; }
+
         if !wants_overlay(cfg) {
             return;
         }
@@ -3728,6 +3867,8 @@ impl TaskbarStyler {
 
     /// Triggers non-blocking background UIA measurement across primary + enabled secondary taskbars.
     pub fn request_pill_remeasure(&mut self, cfg: &AppConfig, flush_dwm_if_settled: bool) {
+        if self.menu_bar_mode { return; }
+
         let mut trays = query_all_tray_geometries();
         if trays.is_empty() {
             self.hide_overlays();
@@ -3808,12 +3949,16 @@ impl TaskbarStyler {
     }
 
     pub fn on_tap_connected(&mut self, cfg: &AppConfig) {
+        if self.menu_bar_mode { return; }
+
         self.invalidate_cache();
         self.sync_taskbar_inner(cfg, true, true, true);
     }
 
     /// Applies finished background UIA pill rects when posted back to main thread.
     pub fn apply_async_pills(&mut self, cfg: &AppConfig) -> bool {
+        if self.menu_bar_mode { return false; }
+
         let results = self.uia_worker.take_all();
         let is_pill_mode = matches!(cfg.pill_mode, PillMode::SplitPills | PillMode::UnifiedPill);
         if results.is_empty() || (!is_pill_mode && !cfg.tb_theme.uses_icon_pads()) {

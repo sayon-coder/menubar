@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Legacy wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay renderers and widget preference schemas removed; dock renderer and taskbar styler/TAP extraction remains |
+| 4 | Delete products + wire-out | 🟡 Legacy wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay renderers and widget preference schemas removed; taskbar styler/TAP source deletion remains (runtime isolation added) |
 | 5 | Repo / asset cleanup | 🟡 Partial — README/showcase assets, duplicate utilities, installer scripts and unused bundled fonts removed; privacy disclosure updated |
 | 6 | Verify | 🟡 Windows MSVC compile passed on `728fc25`; 110 tests passed / 2 failed due dock slots still being built in menu-bar-only mode; fresh run pending |
 
@@ -347,3 +347,10 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 
 - Windows CI run `48634252615` did not reach tests: `cargo check --locked --all-targets` reported two missing semicolons in the newly edited `artisan_dock_parity...` and `clean_minimal_bottom_dock...` test setup lines.
 - The two `apply_taskbar_theme_preset(th);` statements are corrected. This was a syntax-only test-fixture correction; production code and the `menu_bar_only` engine guard are unchanged.
+### Taskbar Styler runtime isolation — implementation in this commit
+
+- AutumnBar now constructs `TaskbarStyler::new_menu_bar_mode()` rather than the legacy constructor. The new constructor creates no taskbar glass/blur HWNDs, no D2D render target/factory, no UIA worker thread and no `Local\\AutumnTaskbarTapCfg` shared-memory mapping.
+- It retains only an inert compatibility object so older controller branches can safely call styler methods while the menu-bar edition is selected. The old taskbar styling APIs are guarded and return without touching Explorer/taskbar state.
+- `main.rs` no longer registers old taskbar overlay window classes. The old `--repair-acl` CLI entry remains as a compatibility no-op.
+- A one-time legacy surface/TAP detach runs at startup to clean up any Explorer state left by an older AutumnDeck installation; Explorer is restarted only when that detach explicitly reports it is required.
+- This is runtime isolation, not the final source deletion. `taskbar_styler.rs`, TAP C++ sources, watchdog TAP compatibility code and build steps still need a later extraction/removal pass. Fresh Windows MSVC CI is required before considering this change validated.

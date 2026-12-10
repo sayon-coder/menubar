@@ -771,7 +771,6 @@ fn main() {
     let hinst: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default().into() };
 
     register_hidden_class(hinst);
-    taskbar_styler::register_styler_classes(hinst, global_wnd_proc);
     mac_dock::register_mac_dock_class(hinst, global_wnd_proc);
     menu_bar_ui::register_menu_bar_ui_class(hinst, global_wnd_proc);
 
@@ -798,7 +797,13 @@ fn main() {
     config.apply_menu_bar_edition();
     let mut hider = TaskbarHider::new();
     hider.include_secondary = config.secondary_display_enabled;
-    let styler = TaskbarStyler::new(hinst, hidden_hwnd, WM_APP_PILLS_READY, WM_APP_TAP_READY);
+    // The native Windows taskbar is intentionally untouched in AutumnBar. Keep only an inert
+    // compatibility shell for existing controller calls; do not start the old overlay/TAP workers.
+    let _legacy_restore_required = TaskbarStyler::emergency_restore_taskbar_surface();
+    if _legacy_restore_required {
+        TaskbarStyler::spawn_background_restore_explorer();
+    }
+    let styler = TaskbarStyler::new_menu_bar_mode(hinst);
     let mut mac_dock = MacDockEngine::new(hinst);
     mac_dock.set_notify_target(hidden_hwnd, WM_APP_DOCK_ICON_READY);
     let menu_bar_ui = MenuBarUi::new(hinst);
@@ -931,7 +936,7 @@ fn handle_cli_ipc() -> Option<bool> {
             return Some(true);
         }
         if low == "--repair-acl" {
-            let _ = taskbar_styler::ensure_sibling_tap_dll_acl();
+            // Kept as a backwards-compatible no-op: AutumnBar no longer installs Explorer TAP.
             return Some(true);
         }
         if low == "--uninstall-cleanup" {
