@@ -58,10 +58,15 @@ The old wallpaper tint control was also removed from the Menu Bar Settings windo
 Some large files remain because they still contain code used by the bar or preserve existing user configuration:
 
 - `src/mac_dock.rs`: the filename is historical; it still contains the top-bar renderer, popovers, tray UI and shared menu handling. The module cannot be deleted as a whole.
-- `src/desktop_widgets.rs`, `src/widgets_extra.rs`, `src/widgets_phase2.rs`, `src/system_media.rs`: shared system snapshots and actions currently support Control Center, media, audio visualization and related popovers. In Menu Bar Edition, all persisted custom desktop skins are forced off. The desktop-widget renderer skips Direct2D, DirectWrite, WIC, DirectComposition and embedded-font initialization when no desktop widget/skin is enabled; the object remains as the shared media/system snapshot provider. Separating that provider into a smaller dedicated module is a later refactor.
+- `src/desktop_widgets.rs`, `src/widgets_extra.rs`, `src/widgets_phase2.rs`, `src/system_media.rs`: shared system snapshots and actions currently support Control Center, media, audio visualization and related popovers. In Menu Bar Edition, all persisted custom desktop skins are forced off. The desktop-widget renderer skips Direct2D, DirectWrite, WIC and DirectComposition initialisation when no desktop widget/skin is enabled; it remains as the shared media/system snapshot provider. Separating that provider into a smaller dedicated module is a later refactor.
+- `src/horology_widgets.rs`: retained because `src/widgets_extra.rs` still has two compiled renderer call sites into it. It is not safe to delete until those legacy drawing branches are removed or feature-gated.
 - `src/taskbar_styler.rs`, `src/taskbar_hide.rs`, `src/watchdog.rs`: retained for safe Explorer/taskbar cleanup and emergency work-area recovery. The watchdog's staged portable-update subsystem was removed.
 - `src/soundscapes.rs`: reduced to the `SoundscapeTrack` enum and serialization helpers only, so older `config.ini` values can still be read. Playback and audio engine code are gone.
 - Legacy wallpaper, Studio, update and widget fields remain in `src/config.rs` where needed for config-file compatibility or shared configuration serialization. They should only be removed after a dedicated migration/compatibility audit.
+
+The desktop-widget-only embedded fonts (nine font files) and three legacy launcher PNGs have been removed from `assets/`; their compile-time payload references are now empty. The existing optional external `@Resources/Fonts` loading path is retained, and the renderer falls back to system fonts. The menu bar itself does not depend on those removed files.
+
+The unused direct `windows-collections` / `windows-future` declarations and `ApplicationModel` / `Services_Store` features were removed from `Cargo.toml`; the Windows crate may still bring some Windows support crates in transitively. The Store updater itself has already been removed.
 
 Other old theme/suite/Rainmeter/horology modules have not yet been proven entirely unused. Do not delete them solely by filename; trace their callers and assets first.
 
