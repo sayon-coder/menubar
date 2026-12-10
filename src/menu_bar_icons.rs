@@ -4,13 +4,13 @@ use std::mem::size_of;
 use std::path::{Path, PathBuf};
 
 use windows::core::{w, PCWSTR};
-use windows::Win32::Foundation::{HGDIOBJ, SIZE};
+use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_BITMAP_PROPERTIES, D2D1_PIXEL_FORMAT, D2D_SIZE_U,
+    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_PIXEL_FORMAT, D2D_SIZE_U,
 };
-use windows::Win32::Graphics::Direct2D::{ID2D1Bitmap, ID2D1RenderTarget};
+use windows::Win32::Graphics::Direct2D::{D2D1_BITMAP_PROPERTIES, ID2D1Bitmap, ID2D1RenderTarget};
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
-use windows::Win32::Graphics::Gdi::{DeleteObject, HPALETTE};
+use windows::Win32::Graphics::Gdi::{DeleteObject, HGDIOBJ, HPALETTE};
 use windows::Win32::Graphics::Imaging::{
     GUID_WICPixelFormat32bppPBGRA, IWICBitmapSource, IWICImagingFactory,
     WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant, WICBitmapPaletteTypeCustom,
@@ -22,7 +22,7 @@ use windows::Win32::UI::Shell::{
     ShellExecuteW, SHFILEINFOW, SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
     SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES,
 };
-use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
+use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, SW_SHOWNORMAL};
 
 use crate::config::{resolve_resources_dir, resolve_portable_app_path, to_wide};
 use crate::theme::AUTUMN_ICON_TINT;
