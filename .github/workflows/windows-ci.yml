@@ -26,6 +26,24 @@ jobs:
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
 
+      - name: Validate packaging PowerShell syntax
+        shell: pwsh
+        run: |
+          $files = @("build.ps1", "package.ps1")
+          foreach ($file in $files) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file),
+              [ref]$tokens,
+              [ref]$parseErrors
+            ) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | Format-List
+              throw "PowerShell syntax validation failed: $file"
+            }
+          }
+
       - name: Check all targets
         run: cargo check --all-targets
 
