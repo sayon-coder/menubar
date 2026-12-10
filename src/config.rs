@@ -10494,6 +10494,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                                 cfg.custom_skins[idx] = RainmeterSkinConfig::from_csv(id, val);
                             }
                         }
+                    }
                 }
             }
         }

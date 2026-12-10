@@ -244,3 +244,7 @@ Added `.github/workflows/autumnbar-ci.yml` to compile on `windows-latest` with t
 - Legacy INI keys are ignored without breaking parse; serialization no longer re-emits these removed keys.
 - `src/theme.rs` extended-widget preview palette helper and `main.rs` module declaration removed.
 - Verification: CI for parent commit `e9eee2e` passed (`48611589987`). CI for this cleanup commit will be triggered by the push; full test execution remains a separate requirement.
+
+### CI repair note
+
+The initial Windows CI run for this commit (`48613923249`) exposed one missing closing brace in `parse_config_body`: deleting the obsolete notes/world-clock parser branch had also removed the close for the final `custom_skin_*` fallback branch. This follow-up restores the missing delimiter; Windows CI is required to confirm the repair.
