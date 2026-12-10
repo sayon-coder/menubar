@@ -8558,7 +8558,6 @@ impl MacDockEngine {
                         let lbl = to_wide("Menu Bar Position & Style");
                         let _ = AppendMenuW(hmenu, MF_POPUP, tb_sub.0 as usize, PCWSTR(lbl.as_ptr()));
                     }
-                    let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
                 }
 
                 let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
