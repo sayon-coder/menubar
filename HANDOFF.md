@@ -93,10 +93,13 @@ Wiring in `src/main.rs`:
 - `MacDockAction::OpenSettingsDock` → `menu_bar_ui.open()` (3550)
 - `IDM_DOCK_SETTINGS` in all dock menus already routes to `OpenSettingsDock`
 
-### Step 3 — partial ✅
+### Step 3 — completed ✅
 
-- Bar menu label already renamed: `dock_themes.rs:12101` `(CleanTopBarItem::MenuStudio, "Bar", 44.0)`.
-- `CleanTopBarItem::MenuStudio` click → `MacDockAction::OpenSettingsDock` (`mac_dock.rs:7190`).
+- Bar menu label is `Bar`: `dock_themes.rs` `(CleanTopBarItem::MenuStudio, "Bar", 44.0)`.
+- Clicking it routes to `MacDockAction::OpenSettingsDock`.
+- The empty-bar context menu is pruned to the remaining menu-bar controls (see §4).
+- `Menu Bar Position & Style` exposes Auto, Full-Width, Floating and Split Glass Islands; the
+  Split Islands item writes `CleanTopBarStyle::SplitIslands` just like the settings window.
 
 ---
 
