@@ -1,29 +1,5 @@
 Push-Location $PSScriptRoot
 try {
-    $tapCpp = Join-Path $PSScriptRoot "tap\AutumnXamlTap.cpp"
-    $tapDll = Join-Path $PSScriptRoot "AutumnXamlTap.dll"
-    $tapOld = Join-Path $PSScriptRoot "AutumnXamlTap.old.dll"
-    $tapTmp = Join-Path $PSScriptRoot "AutumnXamlTap.new.dll"
-    $needTap = -not (Test-Path $tapDll)
-    if (-not $needTap -and (Test-Path $tapCpp)) {
-        $needTap = (Get-Item $tapCpp).LastWriteTime -gt (Get-Item $tapDll).LastWriteTime
-    }
-    if (Test-Path $tapOld) { Remove-Item $tapOld -Force -ErrorAction SilentlyContinue }
-    if ($needTap -and (Test-Path $tapCpp)) {
-        $vcvars = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
-        if (Test-Path $vcvars) {
-            if (Test-Path $tapTmp) { Remove-Item $tapTmp -Force -ErrorAction SilentlyContinue }
-            cmd /c "call `"$vcvars`" >nul && cl /nologo /O2 /MT /EHsc /Fo`"$env:TEMP\tap.obj`" /LD `"$tapCpp`" /Fe:`"$tapTmp`" ole32.lib oleaut32.lib user32.lib /link /IMPLIB:`"$env:TEMP\tap.lib`" /EXPORT:DllGetClassObject,PRIVATE /EXPORT:DllCanUnloadNow,PRIVATE"
-            if ($LASTEXITCODE -eq 0 -and (Test-Path $tapTmp)) {
-                icacls "$tapTmp" /grant "*S-1-15-2-1:(RX)" /Q | Out-Null
-                if (Test-Path $tapDll) { Move-Item -Path $tapDll -Destination $tapOld -Force -ErrorAction SilentlyContinue }
-                Move-Item -Path $tapTmp -Destination $tapDll -Force
-                Remove-Item $tapOld -Force -ErrorAction SilentlyContinue
-                Remove-Item "$env:TEMP\tap.obj","$env:TEMP\tap.lib","$env:TEMP\tap.exp" -Force -ErrorAction SilentlyContinue
-            }
-        }
-    }
-
     $vcvars = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
     foreach ($rcBase in @("AutumnDeck", "AutumnWatchdog")) {
         $rcFile = Join-Path $PSScriptRoot "assets\$rcBase.rc"
