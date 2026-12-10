@@ -27,9 +27,9 @@ use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
 use crate::config::{resolve_resources_dir, resolve_portable_app_path, to_wide};
 use crate::theme::AUTUMN_ICON_TINT;
 
-const EMBED_ICON_SETTINGS: &[u8] = include_bytes!(r"..\assets\\icons\\App_settings_2.png");
-const EMBED_ICON_GEMINI: &[u8] = include_bytes!(r"..\assets\\icons\\App_Gemini.png");
-const EMBED_ICON_WISPR: &[u8] = include_bytes!(r"..\assets\\icons\\App_Wispr_Flow.png");
+const EMBED_ICON_SETTINGS: &[u8] = include_bytes!(r"..\assets\icons\App_settings_2.png");
+const EMBED_ICON_GEMINI: &[u8] = include_bytes!(r"..\assets\icons\App_Gemini.png");
+const EMBED_ICON_WISPR: &[u8] = include_bytes!(r"..\assets\icons\App_Wispr_Flow.png");
 
 fn resolve_executable_path(app_path: &str) -> String {
     let portable = resolve_portable_app_path(app_path);
