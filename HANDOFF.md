@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 complete; Step 4 partially complete.** The legacy Studio settings controller and updater have been removed from `main.rs` and their source modules deleted. CI run `48593426317` caught three missed references (`settings_vis` and two old `sync_status_only` calls); these have been fixed in the current commit. Recheck Windows MSVC CI before continuing. The historical executed baseline was 214 passed / 8 failed before Studio removal.
+Status: **Steps 1–3 complete; Step 4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed from the runtime. `SoundscapeTrack` remains as a config-serialization enum only. Windows MSVC CI passed on commit `b6487835a1937102e84ac67bc06337fa8caa1cca`; rerun it for this media-engine removal commit. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Studio and updater modules removed; wallpaper, smart-rules and widget dependency removal pending |
+| 4 | Delete products + wire-out | 🟡 Studio/updater/media engines removed; desktop-widget and residual config/theme pruning pending |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Pre-edit `cargo check` green; test baseline 214 pass / 8 fail; post-edit verification pending |
 
@@ -115,78 +115,49 @@ Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, wid
 
 The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. The new Menu Bar settings panel no longer exposes desktop-wallpaper tint, and `apply_menu_bar_edition()` explicitly disables that wallpaper-dependent option. No runtime or test claim is made from these source-only edits: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating them as verified.
 
-### Step 4 — Studio and updater removal complete; wallpaper/widgets remain
+### Step 4 — Legacy product runtime removal (partial) ✅
 
-Studio and updater are now unwired from the `main.rs` startup, event loop, timers, tray and shutdown paths. The counts below are the pre-refactor audit baseline; they are included to explain why the remaining wallpaper/widget products need staged removal:
+Removed from `src/main.rs` and the repository:
 
-- `state.wallpaper`: 61 references across 13 functions; wallpaper config/types are also referenced 141 times in `src/config.rs`.
-- `state.settings`: 71 references across 13 functions before this refactor; all 59 field references plus the Studio controller import, constructor, window-proc branch and dispatcher have now been removed from `main.rs`. `src/settings_ui.rs` is deleted.
-- `state.widgets`: 111 references across 13 functions.
-- `state.updater`: 7 state-field references plus 10 `updater::` references before this refactor; all runtime references have now been removed. `src/updater.rs` is deleted.
-- `smart_rules::`: 15 references; smart-rule config/types also appear 54 times in `src/config.rs`.
-- `state.soundscape`: 4 references.
+- The old Studio controller and updater (previous commit): `src/settings_ui.rs`, `src/updater.rs`.
+- Animated wallpaper runtime: `src/video_wallpaper.rs` and all seven `src/live_wallpaper_*.rs` modules.
+- Smart-rule runtime: `src/smart_rules.rs`.
+- Ambient soundscape playback engine: `src/soundscapes.rs`.
+- Bundled wallpaper media: `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4`.
 
-`AutumnWatchdog.exe` is not dead weight: `main.rs` launches it as a crash/recovery and taskbar-restore helper. Keep it until that recovery path is deliberately redesigned.
+The runtime no longer constructs or owns wallpaper, smart-rule or soundscape engines; it no longer registers wallpaper worker messages/timers, updates wallpaper playback during window/game events, syncs wallpaper shader audio, or tears down Media Foundation playback. The menu-bar visualizer now considers only retained taskbar/dock/widget audio paths.
 
-The starter wallpaper MP4 and live-scene assets remain referenced by the wallpaper implementation. The legacy `package.ps1`, `package_msix.py` and `installer/AutumnDeck.iss` files have since been deleted; `build.ps1` + `build.rs` remain as the source-build path. Remove the wallpaper assets only after the wallpaper modules and their references are unwired. The large modules must be refactored in dependency-safe slices; do not delete them based only on their size.
+`SoundscapeTrack` was moved into `src/config.rs` as a legacy serialized preference enum. Old soundscape, wallpaper and smart-rule keys remain in `AppConfig` for now so existing `config.ini` files can still be parsed without data loss. They are inert in this runtime. `theme::ensure_wallpaper_palette_for_config` is retained separately: it samples the Windows desktop background for optional palette matching; it is not an animated wallpaper engine.
 
-### Step 4 — Delete products and wire them out
+Remaining dependency work:
 
-Files still to delete:
+- `src/desktop_widgets.rs` and dependent widget/theme modules are still active and need a narrower menu-bar feature extraction before deletion.
+- `src/mac_dock.rs` remains the host for top-bar rendering, menu popovers and dock internals; keep it until unused bottom-dock code can be isolated safely.
+- Trim inert wallpaper/soundscape/smart-rule config fields and legacy INI handling only after checking migration and palette-matching behavior.
+- Review `src/theme.rs`, `src/dock_themes.rs`, `src/suites.rs`, `src/rainmeter_*`, `src/widgets_*` and `src/horology_*` after widget extraction.
 
-```
-src/video_wallpaper.rs      (229 KB)
-src/live_wallpaper_shaders.rs
-src/live_wallpaper_shaders_ext.rs
-src/live_wallpaper_shaders_ext2.rs
-src/live_wallpaper_bakers_hd.rs
-src/live_wallpaper_atlases.rs
-src/live_wallpaper_stellarium.rs
-src/live_wallpaper_geo_earth.rs
-src/smart_rules.rs
-```
-
-> The repository currently contains seven `live_wallpaper_*` modules plus `video_wallpaper.rs` (eight wallpaper-related modules total). Trace each module's dependants before deleting.
-
-Remove from `src/main.rs` (current reference counts):
-
-- `state.settings` — 66 refs; `SettingsCommand`, `handle_settings_command`, `sync_studio_live`
-- `state.wallpaper` — 61 refs; wallpaper pause/timers/WM_APP_WP_STATE_CHANGED
-- `updater::` — 10 refs; tray + `WM_APP_UPDATE_STATE`, `register_store_app_restart`
-- `smart_rules::` — 15 refs
-- `video_wallpaper::` — 4 refs
-- onboarding — 29 refs (now redirected to `menu_bar_ui`, so mostly deletable)
-- `WM_APP_PALETTE_UPDATED` handlers
-
-Tray menu cleanup (`main.rs` ~4156 `show_tray_menu`, ~4362–4390 handler):
-keep Open settings / Start with Windows / Quit; drop video-wallpaper, game-mode,
-onboarding, export-logs entries or retarget them.
-
-Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
-`desktop_widgets.rs`, `soundscapes.rs`, `suites.rs`, `rainmeter_*`, `widgets_*`,
-`horology_*`. Set all desktop-widget defaults to off. Full removal is a later refactor.
+`AutumnWatchdog.exe` remains required for crash/recovery and taskbar restoration. Do not remove it as part of wallpaper cleanup.
 
 ### Step 5 — Repo cleanup
 
-Completed in the current pass:
-- Delete `README.md` as explicitly requested.
-- Delete `assets/screenshots/` (12 showcase/demo assets).
-- Delete duplicate taskbar icon outputs and their generation utilities.
-- Delete the legacy `package.ps1`, `package_msix.py` and `installer/AutumnDeck.iss` scripts; these describe the old multi-product AutumnDeck setup/MSIX distribution and package the wallpaper media. The source build path remains `build.ps1` + `build.rs`.
-- Remove the obsolete `generate_screenshots.py` ignore entry.
+Completed:
+- `README.md` removed as explicitly requested; do not recreate unless asked.
+- `assets/screenshots/` and its 12 showcase/demo files removed.
+- Duplicate taskbar icon outputs and obsolete icon/video generation utilities removed.
+- Legacy `package.ps1`, `package_msix.py` and `installer/AutumnDeck.iss` removed; source build remains `build.ps1` + `build.rs`.
+- Obsolete `generate_screenshots.py` ignore entry removed.
+- Wallpaper live-scene images/masks and starter MP4 removed with their playback engines.
 
 Still pending:
-- Remove `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4 together with the wallpaper modules after all dependants are unwired.
-- Review icon/font assets after desktop-widget and legacy Studio modules are removed.
-- Keep `PRIVACY.md` for now; it needs a factual AutumnBar rewrite after the remaining weather/network-facing widget features are removed or documented.
-
+- Audit unused fonts/icons after the desktop-widget and legacy visual-suite modules are extracted.
+- Keep `PRIVACY.md` until the remaining weather/network-facing widget features are removed or documented, then rewrite it for AutumnBar.
 
 ### Step 6 — Verify
 
-1. Previous Windows MSVC CI run `48591052582` passed `cargo check --locked --all-targets` and compiled all test binaries with `cargo test --locked --no-run` before Studio removal.
-2. CI must be rerun for this commit. The full `cargo test` suite has not been executed after the refactor; see §7.
-3. Runtime: bar at top, taskbar at bottom, popovers / clock / menus working,
-   settings applying live, tray quit, startup toggle.
+- Windows MSVC CI run `48594026073` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for the Studio/updater cleanup commit. This media-engine removal requires a new CI run.
+- CI currently compiles test binaries without executing the full test suite. Historical pre-refactor result was 214 passed / 8 failed; two failures belonged to the deleted Studio module and six dock-layout failures remain historical until tests are rerun.
+- Manual runtime smoke test remains outstanding: top bar rendering, native Windows taskbar untouched, menus/popovers/clock, settings live apply, tray quit and Start-with-Windows.
+
 
 ---
 
@@ -224,22 +195,20 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Run fresh Windows MSVC CI for this commit and record its actual result; then run the full test suite when ready to reconcile the six known dock-layout failures.
-2. Step 4 remaining work: remove wallpaper and smart-rules functionality in dependency-safe slices, followed by desktop widgets/Rainmeter/theme assets. Refactor `main.rs` state, messages, timers, diagnostics and shutdown references before deleting modules; run `cargo check` after each slice.
-3. Finish Step 5 (wallpaper-only assets, packaging/build tooling and `.gitignore`) after confirming which artifacts are needed for the standalone distribution.
-4. Step 6: full tests and a manual smoke run on Windows — bar at top, native taskbar at bottom, menus/popovers/clock, settings live-apply, tray quit and Start-with-Windows.
+1. Run Windows MSVC CI for the current media-engine removal commit and fix all compile errors before continuing.
+2. Extract only the Quick Settings/status-bar functionality still needed from `desktop_widgets.rs`; then audit the dock, Rainmeter, suites, themes, icon/font assets and unused config keys. Keep the repository compiling after each slice.
+3. Rerun `cargo test --locked` after reconciling the historical six dock-layout failures, then perform a manual Windows runtime smoke test.
 
 Keep the app compiling after every slice.
 
 ## 8. Repository snapshot after cleanup (2026-12-10)
 
-- Tracked files: 76.
-- Tracked content size: approximately 12.23 MiB (GitHub tree blob-size sum; not a checkout size or release binary size).
+- Tracked file count and content size must be refreshed after the current removal commit using GitHub recursive tree blob sizes; this is not checkout size or release binary size.
 - Compared with the original baseline tree, 17 tracked files totalling 9,401,268 bytes (~8.97 MiB) have been removed: README/showcase media, duplicate taskbar icon outputs and obsolete asset-generation utilities.
-- Largest remaining tracked source files: `src/settings_ui.rs` (1.89 MB), `src/mac_dock.rs` (1.10 MB), `src/desktop_widgets.rs` (833 KB), `src/dock_themes.rs` (701 KB), `src/config.rs` (560 KB) and `src/taskbar_styler.rs` (448 KB).
+- Largest remaining tracked source files: `src/mac_dock.rs` (1.10 MB), `src/desktop_widgets.rs` (833 KB), `src/dock_themes.rs` (701 KB), `src/config.rs` (560 KB) and `src/taskbar_styler.rs` (448 KB).
 - `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
-- `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4` remain only because the wallpaper implementation/packaging still references that product path. Remove them with the wallpaper feature and packaging edits, not separately.
-- The context-menu, tray-menu, legacy installer and taskbar-hotkey changes passed Windows MSVC CI run `48591052582` (`cargo check --locked --all-targets` and `cargo test --locked --no-run`). The Studio/updater refactor in this commit requires a fresh CI run; runtime smoke testing remains outstanding.
+- `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4` have been removed together with the wallpaper playback engines.
+- The Studio/updater cleanup commit passed Windows MSVC CI run `48594026073` (`cargo check --locked --all-targets` and `cargo test --locked --no-run`). The wallpaper/smart-rule/soundscape removal commit requires its own CI run; runtime smoke testing remains outstanding.
 
 ## 9. Build verification automation
 
