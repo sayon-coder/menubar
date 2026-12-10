@@ -2142,10 +2142,10 @@ unsafe extern "system" fn global_wnd_proc(
 
                     if state.maintenance_ticks >= 75 {
                         state.maintenance_ticks = 0;
-                        // Only trim working set when animations & Studio are idle/covered so active
+                        // Only trim working set when interactive effects are idle/covered so active
                         // rendering never suffers page-fault stutters every 30s.
                         if state.widgets.is_covered_trimmed()
-                            || (                                && !state.widgets.has_active_interactive_fx()
+                            || (!state.widgets.has_active_interactive_fx()
                                 && !state.widgets.wants_audio_viz_tick()
                                 && !state.menu_bar_ui.is_visible())
                         {
@@ -3086,9 +3086,7 @@ fn evaluate_mode_and_apply(state: &mut AppState, force_style: bool) {
             }
         }
         write_status_snapshot("MAC_DOCK", state);
-        state
-            .settings
-            .sync_status_only(&state.config, state.hider.is_hidden);
+
         update_viz_timer(state);
         update_dock_timer(state);
         update_tray_tooltip(state.hidden_hwnd, state.hider.is_hidden, &state.config);
@@ -3167,9 +3165,7 @@ fn evaluate_mode_and_apply(state: &mut AppState, force_style: bool) {
         write_status_snapshot("SHOW", state);
     }
 
-    state
-        .settings
-        .sync_status_only(&state.config, state.hider.is_hidden);
+
     update_viz_timer(state);
     update_dock_timer(state);
     update_tray_tooltip(state.hidden_hwnd, state.hider.is_hidden, &state.config);
