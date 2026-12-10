@@ -3531,12 +3531,11 @@ mod tests {
     }
 
     #[test]
-    fn boot_settle_short_circuits_immediately_when_ready() {
-        assert!(should_short_circuit_boot_settle(true, true, true, true));
-        assert!(!should_short_circuit_boot_settle(false, true, true, true));
-        assert!(!should_short_circuit_boot_settle(true, false, true, true));
-        assert!(!should_short_circuit_boot_settle(true, true, false, true));
-        assert!(!should_short_circuit_boot_settle(true, true, true, false));
+    fn boot_settle_short_circuits_when_taskbar_styler_and_widgets_are_ready() {
+        assert!(should_short_circuit_boot_settle(true, true, true));
+        assert!(!should_short_circuit_boot_settle(false, true, true));
+        assert!(!should_short_circuit_boot_settle(true, false, true));
+        assert!(!should_short_circuit_boot_settle(true, true, false));
     }
 
     #[test]

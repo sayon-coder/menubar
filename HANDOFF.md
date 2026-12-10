@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 complete; Step 4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed from the runtime. `SoundscapeTrack` remains as a config-serialization enum only. Windows MSVC CI passed on commit `b6487835a1937102e84ac67bc06337fa8caa1cca`; rerun it for this media-engine removal commit. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–3 complete; Step 4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed from the runtime. `SoundscapeTrack` remains as a config-serialization enum only. Windows CI run `48596208399` found five E0061 errors in the boot-settle unit test after the wallpaper argument was removed; the test has been updated to the three-argument contract in the current commit. Re-run Windows MSVC CI before continuing. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -203,12 +203,12 @@ Keep the app compiling after every slice.
 
 ## 8. Repository snapshot after cleanup (2026-12-10)
 
-- Tracked file count and content size must be refreshed after the current removal commit using GitHub recursive tree blob sizes; this is not checkout size or release binary size.
-- Compared with the original baseline tree, 17 tracked files totalling 9,401,268 bytes (~8.97 MiB) have been removed: README/showcase media, duplicate taskbar icon outputs and obsolete asset-generation utilities.
-- Largest remaining tracked source files: `src/mac_dock.rs` (1.10 MB), `src/desktop_widgets.rs` (833 KB), `src/dock_themes.rs` (701 KB), `src/config.rs` (560 KB) and `src/taskbar_styler.rs` (448 KB).
+- Tracked files after the media-engine deletion: 53.
+- Tracked content after the media-engine deletion: approximately 7.64 MiB (GitHub blob-size sum; not checkout size or executable size).
+- Compared with the original baseline tree, 36 tracked files totalling approximately 13 MiB have been removed so far; refresh exact totals if another cleanup commit is made.
 - `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
-- `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4` have been removed together with the wallpaper playback engines.
-- The Studio/updater cleanup commit passed Windows MSVC CI run `48594026073` (`cargo check --locked --all-targets` and `cargo test --locked --no-run`). The wallpaper/smart-rule/soundscape removal commit requires its own CI run; runtime smoke testing remains outstanding.
+- Wallpaper runtime modules and bundled media have been removed; old config keys remain inert for backwards-compatible parsing.
+- `AutumnWatchdog.exe` remains needed for crash/recovery and taskbar restoration.
 
 ## 9. Build verification automation
 
