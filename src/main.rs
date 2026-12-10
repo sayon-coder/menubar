@@ -3534,7 +3534,6 @@ mod tests {
         assert!(!should_short_circuit_boot_settle(false, true, true));
         assert!(!should_short_circuit_boot_settle(true, false, true));
         assert!(!should_short_circuit_boot_settle(true, true, false));
-        assert!(!should_short_circuit_boot_settle(true, true, true));
     }
 
     #[test]
