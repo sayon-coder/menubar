@@ -117,7 +117,7 @@ use crate::config::{
     MacDockEdge, MacDockHideMode, StartBadgeStyle, TaskbarTheme, TrayAudioMeterStyle,
     TrayBatteryMeterStyle, TrayNetMeterStyle, DOCK_SPACER_PATH, MAX_PINNED_APPS,
 };
-use crate::desktop_widgets::{
+use crate::bar_render_support::{
     launch_app_path, load_app_bitmap_for_path, load_custom_icon_file_pbgra,
     trim_transparent_icon_pbgra, wic_src_to_d2d,
 };

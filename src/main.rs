@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod config;
+mod bar_render_support;
 mod dcomp_surface;
 mod desktop_widgets;
 mod diagnostics;
