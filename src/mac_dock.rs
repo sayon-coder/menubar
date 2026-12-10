@@ -23041,7 +23041,8 @@ mod tests {
         let mut eng = MacDockEngine::new(HINSTANCE::default());
         for &th in &TaskbarTheme::CLEAN_MINIMAL_FOLDER {
             let mut cfg = AppConfig::default();
-            cfg.apply_taskbar_theme_preset(th);
+            cfg.menu_bar_only = false; // This test intentionally exercises the legacy bottom dock.
+            cfg.apply_taskbar_theme_preset(th)
             cfg.mac_dock_edge = MacDockEdge::Bottom;
 
             // With Top Bar ON (Pure Mac Dock mode), chevron lives in Top Bar instead of bottom dock
@@ -23525,6 +23526,7 @@ mod tests {
             );
         }
         let mut cfg = AppConfig::default();
+        cfg.menu_bar_only = false; // Super-Dock is a legacy mode, not the AutumnBar edition.
         cfg.apply_taskbar_theme_preset(TaskbarTheme::AutumnCrystal);
         assert!(!cfg.mac_dock_enabled, "AutumnCrystal defaults to Native Taskbar");
         cfg.pill_mode = crate::config::PillMode::UnifiedPill;
@@ -23617,6 +23619,7 @@ mod tests {
     #[test]
     fn dock_tray_chevron_emoji_input_clock_toggles_and_individual_card_split() {
         let mut cfg = AppConfig::default();
+        cfg.menu_bar_only = false; // Explicitly exercise the legacy bottom dock.
         cfg.apply_taskbar_theme_preset(TaskbarTheme::PillsDetached);
         cfg.dock_bar_enabled = false;
         let mut eng = MacDockEngine::new(HINSTANCE::default());
@@ -23783,6 +23786,7 @@ mod tests {
         // 2. Live multi-frame tick_pane simulation matching Issue #3:
         //    DockLikeLight (MultiIslandBar) on a 1280px screen with 19 pinned apps + full tray + clock
         let mut cfg = AppConfig::default();
+        cfg.menu_bar_only = false; // Exercise the separate legacy dock geometry path.
         cfg.apply_taskbar_theme_preset(TaskbarTheme::DockLikeLight);
         cfg.dock_bar_enabled = false;
         cfg.clean_top_bar_enabled = false;
@@ -23917,6 +23921,7 @@ mod tests {
     #[test]
     fn issue3_padua_2560x1440_150dpi_185mag_docklike_light_no_jitter_and_unique_keys() {
         let mut cfg = AppConfig::default();
+        cfg.menu_bar_only = false; // Exercise the separate legacy dock geometry path.
         cfg.apply_taskbar_theme_preset(TaskbarTheme::DockLikeLight);
         cfg.dock_bar_enabled = false;
         cfg.clean_top_bar_enabled = false;
@@ -25053,7 +25058,8 @@ mod tests {
         // 1. All 6 Artisan Collector docks match Clean & Minimal parity constraints
         for &th in &TaskbarTheme::ARTISAN_COLLECTOR_FOLDER {
             let mut cfg = AppConfig::default();
-            cfg.apply_taskbar_theme_preset(th);
+            cfg.menu_bar_only = false; // This test intentionally exercises the legacy bottom dock.
+            cfg.apply_taskbar_theme_preset(th)
             cfg.mac_dock_edge = MacDockEdge::Bottom;
 
             // Top Bar ON -> pure bottom dock (no tray/clock/^ clutter)
