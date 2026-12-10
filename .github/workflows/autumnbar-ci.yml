@@ -29,5 +29,5 @@ jobs:
       - name: Check all targets
         run: cargo check --locked --all-targets
 
-      - name: Compile test binaries without running baseline tests
-        run: cargo test --locked --no-run
+      - name: Run full unit test suite
+        run: cargo test --locked
