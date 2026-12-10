@@ -30,7 +30,7 @@ the normal Windows taskbar untouched.
 | 3 | Bar menu cleanup | 🟡 Label done, menu pruning **not** done |
 | 4 | Delete products + wire-out | ❌ Not started |
 | 5 | Repo / asset cleanup | ❌ Not started |
-| 6 | Verify | 🟡 `cargo check` green, runtime verification pending |
+| 6 | Verify | 🟡 `cargo check` green; `cargo test` = 214 pass / 8 fail (see §7) |
 
 All files are uncommitted at handoff time; this snapshot is the baseline.
 
@@ -171,7 +171,7 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 ### Step 6 — Verify
 
 1. `cargo check` — currently green (2 dead-code warnings).
-2. `cargo test` — blocked in this environment (see §5).
+2. `cargo test` — **builds and runs**; 214 pass / 8 fail. See §7.
 3. Runtime: bar at top, taskbar at bottom, popovers / clock / menus working,
    settings applying live, tray quit, startup toggle.
 
@@ -184,15 +184,34 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
   is also installed. `~/.cargo/bin` is **not on PATH** — prepend it:
   `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"`
 - `cargo check` passes on **both** toolchains.
-- `cargo test` fails on the GNU toolchain (`dlltool.exe: program not found`) and the MSVC
-  VC Tools workload (`Microsoft.VisualStudio.Component.VC.Tools.x86.x64`) is not installed.
-  To unblock:
-  ```powershell
-  winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-  rustup default stable-msvc
-  ```
+- `cargo test` must be run with **`cargo +stable-msvc test`**. The GNU default fails at build
+  time with `dlltool.exe: program not found`. The MSVC toolchain works and does not need the
+  full VC Tools workload for `test` — only `check`/`test`, no installer packaging.
 - `build.rs` links `assets/AutumnDeck.res` / `assets/AutumnWatchdog.res` when present and
   silently skips them when absent (so `*.res` being git-ignored is not fatal).
+
+---
+
+## 7. Known failing tests (baseline, before Steps 3–5)
+
+`cargo +stable-msvc test` → **214 passed, 8 failed**. All eight encode expectations from the
+pre–Menu Bar build. They are **not** runtime regressions, but they must be updated or deleted
+before Step 6 can be signed off.
+
+| Test | Assertion | Cause |
+|---|---|---|
+| `mac_dock::tests::clean_top_bar_config_pure_dock_and_smart_edge_swap` | `left: FullWidth / right: Auto` | default style is now `FullWidth` per plan |
+| `mac_dock::tests::bottom_stacked_top_bar_stacks_below_bottom_dock_and_combines_work_area_reserve` | `left: 1 / right: 2` | dock layout no longer produces the expected reserve |
+| `mac_dock::tests::high_stability_secondary_dock_edge_work_area_and_stress_layout` | `left: 0 / right: 2` | dock slot count is 0 under `menu_bar_only` |
+| `mac_dock::tests::dock_96px_250mag_keeps_tray_clock_crisp_and_scales_hovered_apps_cleanly` | `left: 0 / right: 1` | same — no dock slots built |
+| `mac_dock::tests::max_icon_size_96_keeps_all_tray_slots_centered_scaled_and_non_overlapping` | `96px chevron width must scale up (got 42.49)` | slot widths no longer scale without pinned apps / dock layout |
+| `mac_dock::tests::windows11_full_bar_center_vs_left_and_split_tray_right_pinning` | centering assertion | same |
+| `settings_ui::tests::phase2_wheel_damping_footer_cleanup_and_per_widget_isolation` | `ToggleWallpaperQuick` vs `BtnBackTaskbarThemes` | Studio page order changed |
+| `settings_ui::tests::settings_page_startup_export_import_and_header_gear` | `ToggleTbAmbientAnim` vs `TabSettings` | Studio page order changed |
+
+Recommended order: the two `settings_ui` tests disappear with Step 4; the six `mac_dock`
+tests should be deleted in Step 3/4 along with the dock menu and dock-geometry product they
+cover. Do not "fix" them by restoring dock defaults.
 
 ---
 
