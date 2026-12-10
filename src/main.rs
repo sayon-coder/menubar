@@ -7,6 +7,7 @@ mod diagnostics;
 mod dock_themes;
 mod glass_menu;
 mod horology_pbr;
+mod horology_widgets;
 mod liquid_backdrop;
 mod mac_dock;
 mod menu_bar_ui;
