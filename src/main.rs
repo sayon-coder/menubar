@@ -3764,7 +3764,7 @@ mod tests {
     }
 
     #[test]
-    fn widget_drag_sync_preserves_soundscapes_and_smart_rules() {
+    fn widget_drag_sync_preserves_unrelated_legacy_preferences() {
         let mut live_cfg = AppConfig::default();
         live_cfg.soundscape_track = crate::soundscapes::SoundscapeTrack::RainOnGlass;
         live_cfg.soundscape_volume_pct = 72;
@@ -3773,7 +3773,7 @@ mod tests {
         live_cfg.smart_rules_enabled = true;
         live_cfg.wallpaper_theme = config::LiveWallpaperTheme::AutumnShrinePond;
 
-        // Simulate stale widgets.cfg taken before user enabled Soundscapes, after user drags widgets
+        // Simulate a stale widget snapshot that predates unrelated legacy config changes.
         let mut stale_widget_cfg = AppConfig::default();
         stale_widget_cfg.soundscape_track = crate::soundscapes::SoundscapeTrack::Off;
         stale_widget_cfg.dt_x = 640;
@@ -3793,7 +3793,7 @@ mod tests {
         assert_eq!(
             live_cfg.soundscape_track,
             crate::soundscapes::SoundscapeTrack::RainOnGlass,
-            "Dragging widgets must NEVER stop or reset active soundscape tracks"
+            "Dragging widgets must preserve unrelated legacy configuration values"
         );
         assert_eq!(live_cfg.soundscape_volume_pct, 72);
         assert!(!live_cfg.soundscape_pause_on_media);
@@ -3816,7 +3816,7 @@ mod tests {
         assert!(!is_session_unlock_or_connect_event(0x7)); // WTS_SESSION_LOCK
         assert!(!is_session_unlock_or_connect_event(0x6)); // WTS_SESSION_LOGOFF
 
-        // 200-iteration interleaved widget drag + soundscape + smart-rule stress check
+        // 200-iteration widget-drag stress check with legacy preference preservation.
         let mut live = AppConfig::default();
         live.mac_dock_enabled = true;
         live.soundscape_track = crate::soundscapes::SoundscapeTrack::LofiRainRhodes;
