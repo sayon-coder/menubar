@@ -6,6 +6,12 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
+
+use crate::soundscapes::SoundscapeTrack;
+use crate::widgets_extra::{
+    default_ext_widgets, default_notes_items, default_world_clock_cities, ExtWidgetConfig,
+    ExtWidgetId, EXT_WIDGET_COUNT,
+};
 use windows::core::{s, w, Interface, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
 use windows::Win32::Storage::FileSystem::{
@@ -4611,6 +4617,7 @@ impl StudioTheme {
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct AppConfig {
+    pub active_suite: String,
     pub mode: TaskbarMode,
     pub tb_theme: TaskbarTheme,
     pub pill_mode: PillMode,
@@ -4820,6 +4827,13 @@ pub struct AppConfig {
     pub store_review_dismissed: bool,
     pub auto_check_updates: bool,
     pub last_update_check_epoch: u64,
+
+    // Legacy serialized desktop-widget settings are retained for backward-compatible INI parsing only.
+    // No desktop-widget renderer or background service is present in AutumnBar.
+    pub ext_widgets: [ExtWidgetConfig; EXT_WIDGET_COUNT],
+    pub notes_title: String,
+    pub notes_items: Vec<(bool, String)>,
+    pub world_clock_cities: [String; 4],
 
     // Phase 5: Virtual Mac Dock Engine (Pure Win32 Shell Hook + Direct2D)
     pub mac_dock_enabled: bool,
@@ -7252,6 +7266,7 @@ impl DockUtilityWidgetConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
+            active_suite: String::new(),
                     mode: TaskbarMode::AlwaysVisible,
             tb_theme: TaskbarTheme::LiquidGlassClear,
             pill_mode: PillMode::SplitPills,
@@ -7452,6 +7467,11 @@ impl Default for AppConfig {
             store_review_dismissed: false,
             auto_check_updates: true,
             last_update_check_epoch: 0,
+
+            ext_widgets: default_ext_widgets(),
+            notes_title: "NOTES & TO-DO".to_string(),
+            notes_items: default_notes_items(),
+            world_clock_cities: default_world_clock_cities(),
 
             mac_dock_enabled: true,
             menu_bar_only: true,
