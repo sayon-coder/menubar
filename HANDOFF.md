@@ -343,3 +343,7 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - The CI run for `4f263b9` confirmed the new menu-bar-only guard is active, but six tests that intentionally exercise legacy bottom-dock layouts were still constructing `AppConfig::default()` without opting out of the new AutumnBar default.
 - These six fixtures now explicitly set `menu_bar_only = false` before testing legacy bottom-dock behavior. This preserves both coverage tracks: AutumnBar tests verify no bottom-dock slots are built, while legacy renderer tests continue testing the prior dock geometry independently.
 - No production behavior was changed in this test-fixture correction. Fresh Windows MSVC CI is pending.
+### Fixture syntax correction
+
+- Windows CI run `48634252615` did not reach tests: `cargo check --locked --all-targets` reported two missing semicolons in the newly edited `artisan_dock_parity...` and `clean_minimal_bottom_dock...` test setup lines.
+- The two `apply_taskbar_theme_preset(th);` statements are corrected. This was a syntax-only test-fixture correction; production code and the `menu_bar_only` engine guard are unchanged.

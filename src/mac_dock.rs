@@ -23042,7 +23042,7 @@ mod tests {
         for &th in &TaskbarTheme::CLEAN_MINIMAL_FOLDER {
             let mut cfg = AppConfig::default();
             cfg.menu_bar_only = false; // This test intentionally exercises the legacy bottom dock.
-            cfg.apply_taskbar_theme_preset(th)
+            cfg.apply_taskbar_theme_preset(th);
             cfg.mac_dock_edge = MacDockEdge::Bottom;
 
             // With Top Bar ON (Pure Mac Dock mode), chevron lives in Top Bar instead of bottom dock
@@ -25059,7 +25059,7 @@ mod tests {
         for &th in &TaskbarTheme::ARTISAN_COLLECTOR_FOLDER {
             let mut cfg = AppConfig::default();
             cfg.menu_bar_only = false; // This test intentionally exercises the legacy bottom dock.
-            cfg.apply_taskbar_theme_preset(th)
+            cfg.apply_taskbar_theme_preset(th);
             cfg.mac_dock_edge = MacDockEdge::Bottom;
 
             // Top Bar ON -> pure bottom dock (no tray/clock/^ clutter)
