@@ -1623,14 +1623,8 @@ fn current_windows_desktop_wallpaper_path() -> Option<String> {
     None
 }
 
-fn active_wallpaper_source_key(cfg: &AppConfig) -> String {
-    if cfg.wallpaper_enabled && !cfg.wallpaper_path.is_empty() && Path::new(&cfg.wallpaper_path).is_file() {
-        cfg.wallpaper_path.clone()
-    } else if let Some(wp) = current_windows_desktop_wallpaper_path() {
-        wp
-    } else {
-        "static:fallback".to_string()
-    }
+fn active_wallpaper_source_key() -> String {
+    current_windows_desktop_wallpaper_path().unwrap_or_else(|| "static:fallback".to_string())
 }
 
 fn sample_via_wic(path: &str, target_w: u32, target_h: u32) -> Option<Vec<u8>> {
@@ -1724,37 +1718,10 @@ fn sample_via_shell_thumb(path: &str, size: i32) -> Option<(Vec<u8>, u32, u32)> 
     }
 }
 
-/// Returns `true` when AutumnDeck is actively rendering an animated live wallpaper
-/// (either a built-in D3D11 shader / Living Art theme or a live video file), meaning a
-/// frozen static wallpaper photograph must never be stamped behind translucent dock cards.
-pub fn is_live_animated_wallpaper_active(cfg: &AppConfig) -> bool {
-    if !cfg.wallpaper_enabled {
-        return false;
-    }
-    if cfg.wallpaper_theme.is_shader() {
-        return true;
-    }
-    if !cfg.wallpaper_path.is_empty() {
-        let low = cfg.wallpaper_path.to_ascii_lowercase();
-        if crate::config::is_video_wallpaper_path(&cfg.wallpaper_path) || low.ends_with(".wmv") {
-            return true;
-        }
-    }
-    false
-}
-
-/// Resolves the active desktop wallpaper file path (AutumnDeck custom wallpaper, Windows desktop
-/// wallpaper, or `TranscodedWallpaper` fallback) along with its modification timestamp token.
-pub fn active_wallpaper_image_key_and_mtime(cfg: &AppConfig) -> Option<(String, u64)> {
-    // When a live D3D11 shader, Living Art scene, or video wallpaper is active, never fall
-    // back to a stale saved static image path or Windows `TranscodedWallpaper`.
-    if is_live_animated_wallpaper_active(cfg) {
-        return None;
-    }
-    let mut candidates: Vec<String> = Vec::with_capacity(3);
-    if cfg.wallpaper_enabled && !cfg.wallpaper_path.is_empty() {
-        candidates.push(cfg.wallpaper_path.clone());
-    }
+/// Resolves the current Windows desktop wallpaper (or shell TranscodedWallpaper fallback)
+/// with its modification timestamp for the translucent bar backdrop cache.
+pub fn active_wallpaper_image_key_and_mtime(_cfg: &AppConfig) -> Option<(String, u64)> {
+    let mut candidates: Vec<String> = Vec::with_capacity(2);
     if let Some(wp) = current_windows_desktop_wallpaper_path() {
         candidates.push(wp);
     }
@@ -1987,8 +1954,8 @@ pub fn decode_blurred_wallpaper_bgra(
 
 /// Ensures `extracted_wallpaper_palette()` is populated for the active wallpaper (video or static desktop).
 /// Returns `true` if palette changed.
-pub fn ensure_wallpaper_palette_for_config(cfg: &AppConfig, force_resample: bool) -> bool {
-    let key = active_wallpaper_source_key(cfg);
+pub fn ensure_wallpaper_palette_for_config(_cfg: &AppConfig, force_resample: bool) -> bool {
+    let key = active_wallpaper_source_key();
     if !force_resample {
         if let Some((cached_key, _)) = extracted_wallpaper_palette() {
             if cached_key == key {
@@ -1997,17 +1964,8 @@ pub fn ensure_wallpaper_palette_for_config(cfg: &AppConfig, force_resample: bool
         }
     }
     if Path::new(&key).is_file() {
-        let low = key.to_ascii_lowercase();
-        let is_img = low.ends_with(".png")
-            || low.ends_with(".jpg")
-            || low.ends_with(".jpeg")
-            || low.ends_with(".bmp")
-            || low.ends_with(".webp")
-            || !cfg.wallpaper_enabled;
-        if is_img {
-            if let Some(bgra) = sample_via_wic(&key, 96, 54) {
-                return update_extracted_palette_from_bgra(&key, &bgra, 96, 54);
-            }
+        if let Some(bgra) = sample_via_wic(&key, 96, 54) {
+            return update_extracted_palette_from_bgra(&key, &bgra, 96, 54);
         }
         if let Some((bgra, w, h)) = sample_via_shell_thumb(&key, 96) {
             return update_extracted_palette_from_bgra(&key, &bgra, w, h);
@@ -2431,38 +2389,5 @@ mod tests {
         assert!(!prof.mood_tag().is_empty());
     }
 
-    #[test]
-    fn live_wallpaper_disables_static_backdrop_image_fallback() {
-        let mut cfg = AppConfig::default();
-        cfg.wallpaper_enabled = true;
-        cfg.wallpaper_path = "C:\\Windows\\Web\\Wallpaper\\Windows\\img0.jpg".to_string();
 
-        // Live GPU shader theme active: never fall back to stale static path or TranscodedWallpaper
-        cfg.wallpaper_theme = crate::config::LiveWallpaperTheme::KintsugiSumi;
-        assert!(is_live_animated_wallpaper_active(&cfg));
-        assert!(
-            active_wallpaper_image_key_and_mtime(&cfg).is_none(),
-            "Live shader wallpaper must suppress static backdrop fallback"
-        );
-
-        // Living Art anime scene active: also suppresses static backdrop fallback
-        cfg.wallpaper_theme = crate::config::LiveWallpaperTheme::AnimeMoonlitSilhouette;
-        assert!(is_live_animated_wallpaper_active(&cfg));
-        assert!(active_wallpaper_image_key_and_mtime(&cfg).is_none());
-
-        // Live video wallpaper active: also suppresses static TranscodedWallpaper fallback
-        cfg.wallpaper_theme = crate::config::LiveWallpaperTheme::None;
-        cfg.wallpaper_path = "C:\\Demo\\loop.mp4".to_string();
-        assert!(is_live_animated_wallpaper_active(&cfg));
-        assert!(active_wallpaper_image_key_and_mtime(&cfg).is_none());
-
-        cfg.wallpaper_path = "C:\\Demo\\loop.wmv".to_string();
-        assert!(is_live_animated_wallpaper_active(&cfg));
-        assert!(active_wallpaper_image_key_and_mtime(&cfg).is_none());
-
-        // Wallpaper disabled: not treated as live animated wallpaper
-        cfg.wallpaper_enabled = false;
-        cfg.wallpaper_theme = crate::config::LiveWallpaperTheme::AutumnShrinePond;
-        assert!(!is_live_animated_wallpaper_active(&cfg));
-    }
 }

@@ -41,135 +41,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const ABM_GETSTATE_CMD: u32 = 4;
 const ABS_AUTOHIDE_FLAG: isize = 1;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-#[repr(u8)]
-pub enum SoundscapeTrack {
-    Off = 0,
-    AutoScene = 1,
-    // Organic Ambient Beds & Musical Library
-    RainOnGlass = 2,
-    CozyCampfire = 3,
-    NightForestWind = 4,
-    GhibliFeltPiano = 5,
-    LofiRainRhodes = 6,
-    SakuraKotoGarden = 7,
-    StarlightDrift = 8,
-    CoastalDuskPiano = 9,
-    // Custom Local Audio File (MP3/WAV/M4A/FLAC)
-    CustomFile = 10,
-}
-
-impl Default for SoundscapeTrack {
-    fn default() -> Self {
-        Self::Off
-    }
-}
-
-impl SoundscapeTrack {
-    /// Legacy serialized preference retained for backwards-compatible config.ini parsing.
-    pub const ALL: [SoundscapeTrack; 10] = [
-        Self::Off,
-        Self::AutoScene,
-        Self::RainOnGlass,
-        Self::CozyCampfire,
-        Self::NightForestWind,
-        Self::GhibliFeltPiano,
-        Self::LofiRainRhodes,
-        Self::SakuraKotoGarden,
-        Self::StarlightDrift,
-        Self::CoastalDuskPiano,
-    ];
-
-    #[allow(dead_code)]
-    pub const ALL_WITH_CUSTOM: [SoundscapeTrack; 11] = [
-        Self::Off,
-        Self::AutoScene,
-        Self::RainOnGlass,
-        Self::CozyCampfire,
-        Self::NightForestWind,
-        Self::GhibliFeltPiano,
-        Self::LofiRainRhodes,
-        Self::SakuraKotoGarden,
-        Self::StarlightDrift,
-        Self::CoastalDuskPiano,
-        Self::CustomFile,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Off => "Off",
-            Self::AutoScene => "Scene Sync",
-            Self::RainOnGlass => "Soft Rain",
-            Self::CozyCampfire => "Warm Hearth",
-            Self::NightForestWind => "Night Breeze",
-            Self::GhibliFeltPiano => "Ghibli Piano",
-            Self::LofiRainRhodes => "Lo-Fi Rhodes",
-            Self::SakuraKotoGarden => "Sakura Koto",
-            Self::StarlightDrift => "Starlight Drift",
-            Self::CoastalDuskPiano => "Coastal Piano",
-            Self::CustomFile => "Custom Music",
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Off => "off",
-            Self::AutoScene => "auto_scene",
-            Self::RainOnGlass => "rain_on_glass",
-            Self::CozyCampfire => "cozy_campfire",
-            Self::NightForestWind => "night_forest_wind",
-            Self::GhibliFeltPiano => "ghibli_felt_piano",
-            Self::LofiRainRhodes => "lofi_rain_rhodes",
-            Self::SakuraKotoGarden => "sakura_koto_garden",
-            Self::StarlightDrift => "starlight_drift",
-            Self::CoastalDuskPiano => "coastal_dusk_piano",
-            Self::CustomFile => "custom_file",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "auto" | "auto_scene" | "scene_sync" => Self::AutoScene,
-            "rain" | "rain_on_glass" | "soft_rain" => Self::RainOnGlass,
-            "campfire" | "cozy_campfire" | "warm_hearth" => Self::CozyCampfire,
-            "wind" | "night_wind" | "night_forest_wind" | "night_breeze" => Self::NightForestWind,
-            "ghibli" | "ghibli_felt_piano" | "ghibli_piano" => Self::GhibliFeltPiano,
-            "lofi" | "lofi_rain_rhodes" | "konbini" | "midnight_konbini" => Self::LofiRainRhodes,
-            "koto" | "sakura_koto_garden" | "kyoto" | "kyoto_chimes" | "tourbillon"
-            | "tourbillon_tick" => Self::SakuraKotoGarden,
-            "starlight" | "starlight_drift" | "space" | "deep_space_drone" => Self::StarlightDrift,
-            "coastal" | "coastal_dusk_piano" | "lighthouse" | "stormy_lighthouse" => {
-                Self::CoastalDuskPiano
-            }
-            "custom" | "custom_file" | "custom_music" => Self::CustomFile,
-            _ => Self::Off,
-        }
-    }
-
-    pub fn from_u8(v: u8) -> Self {
-        match v {
-            1 => Self::AutoScene,
-            2 => Self::RainOnGlass,
-            3 => Self::CozyCampfire,
-            4 => Self::NightForestWind,
-            5 => Self::GhibliFeltPiano,
-            6 => Self::LofiRainRhodes,
-            7 => Self::SakuraKotoGarden,
-            8 => Self::StarlightDrift,
-            9 => Self::CoastalDuskPiano,
-            10 => Self::CustomFile,
-            _ => Self::Off,
-        }
-    }
-
-    #[allow(dead_code)]
-    pub fn next_cycle(self) -> Self {
-        let idx = Self::ALL_WITH_CUSTOM.iter().position(|&t| t == self).unwrap_or(0);
-        Self::ALL_WITH_CUSTOM[(idx + 1) % Self::ALL_WITH_CUSTOM.len()]
-    }
-}
-
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TaskbarMode {
     SmartMaximize,
@@ -2503,710 +2374,6 @@ impl PerformanceMode {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum WallpaperFpsCap {
-    Fps60,
-    Fps30,
-}
-
-impl Default for WallpaperFpsCap {
-    fn default() -> Self {
-        Self::Fps60
-    }
-}
-
-impl WallpaperFpsCap {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Fps60 => "60",
-            Self::Fps30 => "30",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "30" | "fps30" | "30fps" => Self::Fps30,
-            _ => Self::Fps60,
-        }
-    }
-
-    pub fn short_label(&self) -> &'static str {
-        match self {
-            Self::Fps60 => "60 FPS",
-            Self::Fps30 => "30 FPS",
-        }
-    }
-}
-
-/// Interactive multi-pass Direct3D 11 GPU physics & optics Live Wallpaper themes.
-/// `None` uses the standard video/static-image file selected in `wallpaper_path`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum LiveWallpaperTheme {
-    None,
-    // Curated Living Art & Anime 2.5D Interactive Scenes (Original 6)
-    AutumnShrinePond,
-    AnimeMoonlitSilhouette,
-    MidnightRainyAlley,
-    EclipseQuietSea,
-    AnimeSakuraMoon,
-    MidnightOceanSwell,
-    // Procedural Tactile GPU Physics Lab (Original 6)
-    KintsugiSumi,
-    BasaltSandCymatics,
-    FerrofluidMonolith,
-    FlutedCrystalLight,
-    LivingTidepool,
-    ObservatoryRainGlass,
-    // Batch 2 — Screenshot Trio + Depth-Interactive Cross-Style Worlds (27 New)
-    PaperTheaterLighthouse,
-    InteractivePeriodicTable,
-    VelvetFluidInk,
-    OrigamiFacetMesh,
-    TopographicElevation,
-    ChiseledBasRelief,
-    KyotoLanternShadowbox,
-    AbyssalJellyfishRays,
-    CosmicNebulaStarfield,
-    BokehCityOverlook,
-    ConstellationStarAtlas,
-    SkeletonHorologyCalibre,
-    SunsetSeaTrain,
-    StorybookTreehouse,
-    PixelNeonAlley,
-    ForgedCarbonTitanium,
-    NoirRooftopSearchlight,
-    CathedralRoseWindow,
-    FloatingSkyIslands,
-    MatteClayLavaLamp,
-    CampfireWoodsMist,
-    MidnightKonbiniWindow,
-    SubmarinePortholeTrench,
-    CyberHelmetVisor,
-    InteractiveSolarOrrery,
-    IsometricCozyDesk,
-    LiveNightEarthGlobe,
-}
-
-/// Filter pills inside the Studio Wallpaper Library so users can browse all live worlds cleanly.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum WallpaperGalleryFilter {
-    #[default]
-    All,
-    Anime,
-    Ghibli,
-    Nature,
-    ThreeD,
-}
-
-impl WallpaperGalleryFilter {
-    pub const ALL: [WallpaperGalleryFilter; 5] = [
-        Self::All,
-        Self::Anime,
-        Self::Ghibli,
-        Self::Nature,
-        Self::ThreeD,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::All => "All",
-            Self::Anime => "Anime",
-            Self::Ghibli => "Ghibli",
-            Self::Nature => "Nature",
-            Self::ThreeD => "3D & FX",
-        }
-    }
-}
-
-impl Default for LiveWallpaperTheme {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
-impl LiveWallpaperTheme {
-    pub const ALL_THEMES: [LiveWallpaperTheme; 39] = [
-        // New interactive depth worlds (27) — featured first at the top of the gallery!
-        Self::PaperTheaterLighthouse,
-        Self::InteractivePeriodicTable,
-        Self::VelvetFluidInk,
-        Self::MidnightKonbiniWindow,
-        Self::InteractiveSolarOrrery,
-        Self::LiveNightEarthGlobe,
-        Self::SkeletonHorologyCalibre,
-        Self::CathedralRoseWindow,
-        Self::OrigamiFacetMesh,
-        Self::TopographicElevation,
-        Self::ChiseledBasRelief,
-        Self::KyotoLanternShadowbox,
-        Self::AbyssalJellyfishRays,
-        Self::CosmicNebulaStarfield,
-        Self::BokehCityOverlook,
-        Self::ConstellationStarAtlas,
-        Self::SunsetSeaTrain,
-        Self::StorybookTreehouse,
-        Self::PixelNeonAlley,
-        Self::ForgedCarbonTitanium,
-        Self::NoirRooftopSearchlight,
-        Self::FloatingSkyIslands,
-        Self::MatteClayLavaLamp,
-        Self::CampfireWoodsMist,
-        Self::SubmarinePortholeTrench,
-        Self::CyberHelmetVisor,
-        Self::IsometricCozyDesk,
-        // Classic Living Art & Optical Physics collection (12)
-        Self::AutumnShrinePond,
-        Self::AnimeMoonlitSilhouette,
-        Self::MidnightRainyAlley,
-        Self::EclipseQuietSea,
-        Self::AnimeSakuraMoon,
-        Self::MidnightOceanSwell,
-        Self::KintsugiSumi,
-        Self::BasaltSandCymatics,
-        Self::FerrofluidMonolith,
-        Self::FlutedCrystalLight,
-        Self::LivingTidepool,
-        Self::ObservatoryRainGlass,
-    ];
-
-    pub fn is_shader(self) -> bool {
-        self != Self::None
-    }
-
-    pub fn matches_filter(self, filter: WallpaperGalleryFilter) -> bool {
-        match filter {
-            WallpaperGalleryFilter::All => true,
-            WallpaperGalleryFilter::Anime => matches!(
-                self,
-                Self::AnimeMoonlitSilhouette
-                    | Self::AnimeSakuraMoon
-                    | Self::MidnightKonbiniWindow
-                    | Self::SunsetSeaTrain
-                    | Self::MidnightRainyAlley
-                    | Self::PixelNeonAlley
-            ),
-            WallpaperGalleryFilter::Ghibli => matches!(
-                self,
-                Self::FloatingSkyIslands
-                    | Self::StorybookTreehouse
-                    | Self::AutumnShrinePond
-                    | Self::KyotoLanternShadowbox
-                    | Self::SunsetSeaTrain
-                    | Self::IsometricCozyDesk
-            ),
-            WallpaperGalleryFilter::Nature => matches!(
-                self,
-                Self::AutumnShrinePond
-                    | Self::CampfireWoodsMist
-                    | Self::MidnightOceanSwell
-                    | Self::EclipseQuietSea
-                    | Self::PaperTheaterLighthouse
-                    | Self::LivingTidepool
-                    | Self::AbyssalJellyfishRays
-                    | Self::SubmarinePortholeTrench
-                    | Self::ObservatoryRainGlass
-            ),
-            WallpaperGalleryFilter::ThreeD => matches!(
-                self,
-                Self::LiveNightEarthGlobe
-                    | Self::InteractiveSolarOrrery
-                    | Self::ConstellationStarAtlas
-                    | Self::CosmicNebulaStarfield
-                    | Self::InteractivePeriodicTable
-                    | Self::VelvetFluidInk
-                    | Self::OrigamiFacetMesh
-                    | Self::TopographicElevation
-                    | Self::ChiseledBasRelief
-                    | Self::SkeletonHorologyCalibre
-                    | Self::ForgedCarbonTitanium
-                    | Self::NoirRooftopSearchlight
-                    | Self::CathedralRoseWindow
-                    | Self::MatteClayLavaLamp
-                    | Self::CyberHelmetVisor
-                    | Self::BokehCityOverlook
-                    | Self::KintsugiSumi
-                    | Self::BasaltSandCymatics
-                    | Self::FerrofluidMonolith
-                    | Self::FlutedCrystalLight
-            ),
-        }
-    }
-
-    pub fn uses_custom_photo_backdrop(self) -> bool {
-        matches!(self, Self::ObservatoryRainGlass)
-    }
-
-    pub fn is_living_art(self) -> bool {
-        matches!(
-            self,
-            Self::AutumnShrinePond
-                    | Self::AnimeMoonlitSilhouette
-                    | Self::MidnightRainyAlley
-                    | Self::EclipseQuietSea
-                    | Self::AnimeSakuraMoon
-                    | Self::MidnightOceanSwell
-                    | Self::PaperTheaterLighthouse
-                    | Self::KyotoLanternShadowbox
-                    | Self::SunsetSeaTrain
-                    | Self::StorybookTreehouse
-                    | Self::PixelNeonAlley
-                    | Self::NoirRooftopSearchlight
-                    | Self::FloatingSkyIslands
-                    | Self::CampfireWoodsMist
-                    | Self::MidnightKonbiniWindow
-                    | Self::SubmarinePortholeTrench
-                    | Self::IsometricCozyDesk
-            )
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::None => "none",
-            Self::AutumnShrinePond => "autumn_shrine_pond",
-            Self::AnimeMoonlitSilhouette => "anime_moonlit_silhouette",
-            Self::MidnightRainyAlley => "midnight_rainy_alley",
-            Self::EclipseQuietSea => "eclipse_quiet_sea",
-            Self::AnimeSakuraMoon => "anime_sakura_moon",
-            Self::MidnightOceanSwell => "midnight_ocean_swell",
-            Self::KintsugiSumi => "kintsugi_sumi",
-            Self::BasaltSandCymatics => "basalt_sand_cymatics",
-            Self::FerrofluidMonolith => "ferrofluid_monolith",
-            Self::FlutedCrystalLight => "fluted_crystal_light",
-            Self::LivingTidepool => "living_tidepool",
-            Self::ObservatoryRainGlass => "observatory_rain_glass",
-            Self::PaperTheaterLighthouse => "paper_theater_lighthouse",
-            Self::InteractivePeriodicTable => "interactive_periodic_table",
-            Self::VelvetFluidInk => "velvet_fluid_ink",
-            Self::OrigamiFacetMesh => "origami_facet_mesh",
-            Self::TopographicElevation => "topographic_elevation",
-            Self::ChiseledBasRelief => "chiseled_bas_relief",
-            Self::KyotoLanternShadowbox => "kyoto_lantern_shadowbox",
-            Self::AbyssalJellyfishRays => "abyssal_jellyfish_rays",
-            Self::CosmicNebulaStarfield => "cosmic_nebula_starfield",
-            Self::BokehCityOverlook => "bokeh_city_overlook",
-            Self::ConstellationStarAtlas => "constellation_star_atlas",
-            Self::SkeletonHorologyCalibre => "skeleton_horology_calibre",
-            Self::SunsetSeaTrain => "sunset_sea_train",
-            Self::StorybookTreehouse => "storybook_treehouse",
-            Self::PixelNeonAlley => "pixel_neon_alley",
-            Self::ForgedCarbonTitanium => "forged_carbon_titanium",
-            Self::NoirRooftopSearchlight => "noir_rooftop_searchlight",
-            Self::CathedralRoseWindow => "cathedral_rose_window",
-            Self::FloatingSkyIslands => "floating_sky_islands",
-            Self::MatteClayLavaLamp => "matte_clay_lava_lamp",
-            Self::CampfireWoodsMist => "campfire_woods_mist",
-            Self::MidnightKonbiniWindow => "midnight_konbini_window",
-            Self::SubmarinePortholeTrench => "submarine_porthole_trench",
-            Self::CyberHelmetVisor => "cyber_helmet_visor",
-            Self::InteractiveSolarOrrery => "interactive_solar_orrery",
-            Self::IsometricCozyDesk => "isometric_cozy_desk",
-            Self::LiveNightEarthGlobe => "live_night_earth_globe",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "autumn_shrine_pond" | "autumn_shrine" | "shrine" => Self::AutumnShrinePond,
-            "anime_moonlit_silhouette" | "anime_silhouette" | "luminous_anime" => {
-                Self::AnimeMoonlitSilhouette
-            }
-            "midnight_rainy_alley" | "midnight_alley" | "rainy_alley" => Self::MidnightRainyAlley,
-            "eclipse_quiet_sea" | "eclipse_sea" | "eclipse" => Self::EclipseQuietSea,
-            "anime_sakura_moon" | "sakura_moon" | "crimson_moon" => Self::AnimeSakuraMoon,
-            "midnight_ocean_swell" | "midnight_ocean" | "ocean_swell" => Self::MidnightOceanSwell,
-            "kintsugi_sumi" | "kintsugi" | "sumi" => Self::KintsugiSumi,
-            "basalt_sand_cymatics" | "basalt_sand" | "sand" | "cymatics" => Self::BasaltSandCymatics,
-            "ferrofluid_monolith" | "ferrofluid" | "mercury" => Self::FerrofluidMonolith,
-            "fluted_crystal_light" | "fluted_crystal" | "crystal" => Self::FlutedCrystalLight,
-            "living_tidepool" | "tidepool" | "coral" => Self::LivingTidepool,
-            "observatory_rain_glass" | "rain_glass" | "observatory" => Self::ObservatoryRainGlass,
-            "paper_theater_lighthouse"
-            | "paper_lighthouse"
-            | "lighthouse"
-            | "aurora_cliffside_beacon"
-            | "cliffside_beacon" => Self::PaperTheaterLighthouse,
-            "interactive_periodic_table" | "periodic_table" | "periodic" => Self::InteractivePeriodicTable,
-            "velvet_fluid_ink" | "fluid_ink" | "fluids" => Self::VelvetFluidInk,
-            "origami_facet_mesh" | "origami" | "origami_facets" => Self::OrigamiFacetMesh,
-            "topographic_elevation" | "topographic" | "topo" => Self::TopographicElevation,
-            "chiseled_bas_relief" | "bas_relief" | "carved_metal" => Self::ChiseledBasRelief,
-            "kyoto_lantern_shadowbox" | "kyoto_shadowbox" | "shadowbox" => Self::KyotoLanternShadowbox,
-            "abyssal_jellyfish_rays" | "jellyfish" | "abyssal_jellyfish" => Self::AbyssalJellyfishRays,
-            "cosmic_nebula_starfield" | "cosmic_nebula" | "nebula" => Self::CosmicNebulaStarfield,
-            "bokeh_city_overlook" | "bokeh_city" | "bokeh" => Self::BokehCityOverlook,
-            "constellation_star_atlas" | "constellation" | "star_atlas" => Self::ConstellationStarAtlas,
-            "skeleton_horology_calibre" | "skeleton_movement" | "horology_calibre" => Self::SkeletonHorologyCalibre,
-            "sunset_sea_train" | "sea_train" => Self::SunsetSeaTrain,
-            "storybook_treehouse" | "treehouse" => Self::StorybookTreehouse,
-            "pixel_neon_alley" | "pixel_alley" | "noodle_alley" => Self::PixelNeonAlley,
-            "forged_carbon_titanium" | "forged_carbon" | "carbon_titanium" => Self::ForgedCarbonTitanium,
-            "noir_rooftop_searchlight" | "noir_rooftop" | "gotham_noir" => Self::NoirRooftopSearchlight,
-            "cathedral_rose_window" | "rose_window" | "stained_glass" => Self::CathedralRoseWindow,
-            "floating_sky_islands" | "sky_islands" => Self::FloatingSkyIslands,
-            "matte_clay_lava_lamp" | "clay_lava" | "lava_lamp" => Self::MatteClayLavaLamp,
-            "campfire_woods_mist" | "campfire_woods" => Self::CampfireWoodsMist,
-            "midnight_konbini_window" | "midnight_konbini" | "konbini" => Self::MidnightKonbiniWindow,
-            "submarine_porthole_trench" | "submarine_porthole" | "porthole" => Self::SubmarinePortholeTrench,
-            "cyber_helmet_visor" | "cyber_visor" | "rain_visor" => Self::CyberHelmetVisor,
-            "interactive_solar_orrery" | "solar_orrery" | "orrery" => Self::InteractiveSolarOrrery,
-            "isometric_cozy_desk" | "isometric_desk" | "cozy_desk" => Self::IsometricCozyDesk,
-            "live_night_earth_globe" | "night_earth" | "earth_globe" => Self::LiveNightEarthGlobe,
-            _ => Self::None,
-        }
-    }
-
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::None => "Local Media File",
-            Self::AutumnShrinePond => "Autumn Shrine & Pond",
-            Self::AnimeMoonlitSilhouette => "Luminous Anime",
-            Self::MidnightRainyAlley => "Midnight Rainy Alley",
-            Self::EclipseQuietSea => "Silence Beneath Eclipse",
-            Self::AnimeSakuraMoon => "Crimson Moon & Sakura",
-            Self::MidnightOceanSwell => "Midnight Ocean Swell",
-            Self::KintsugiSumi => "Kintsugi & Sumi-e Washi",
-            Self::BasaltSandCymatics => "Basalt Sand & Cymatics",
-            Self::FerrofluidMonolith => "Ferrofluid Monolith",
-            Self::FlutedCrystalLight => "Fluted Crystal Light",
-            Self::LivingTidepool => "Living Tidepool",
-            Self::ObservatoryRainGlass => "Observatory Rain Glass",
-            Self::PaperTheaterLighthouse => "Aurora Cliffside Beacon",
-            Self::InteractivePeriodicTable => "Quantum Periodic Lab",
-            Self::VelvetFluidInk => "Velvet Fluid Ink",
-            Self::OrigamiFacetMesh => "Origami 3D Facets",
-            Self::TopographicElevation => "Topographic Relief Map",
-            Self::ChiseledBasRelief => "Chiseled Bas-Relief",
-            Self::KyotoLanternShadowbox => "Kyoto Lantern Shadowbox",
-            Self::AbyssalJellyfishRays => "Abyssal Jellyfish & Rays",
-            Self::CosmicNebulaStarfield => "Cosmic Nebula Starfield",
-            Self::BokehCityOverlook => "Bokeh City Overlook",
-            Self::ConstellationStarAtlas => "3D Stellarium Sky Dome",
-            Self::SkeletonHorologyCalibre => "Skeleton Watch Calibre",
-            Self::SunsetSeaTrain => "Sunset Sea Viaduct",
-            Self::StorybookTreehouse => "Storybook Treehouse",
-            Self::PixelNeonAlley => "16-Bit Noodle Alley",
-            Self::ForgedCarbonTitanium => "Forged Carbon & Titanium",
-            Self::NoirRooftopSearchlight => "Noir Rooftop Searchlight",
-            Self::CathedralRoseWindow => "Cathedral Rose Window",
-            Self::FloatingSkyIslands => "Floating Sky Islands",
-            Self::MatteClayLavaLamp => "Matte Clay Lava Lamp",
-            Self::CampfireWoodsMist => "Campfire Woods & Mist",
-            Self::MidnightKonbiniWindow => "Midnight Konbini Window",
-            Self::SubmarinePortholeTrench => "Submarine Porthole Trench",
-            Self::CyberHelmetVisor => "Cyber Helmet Rain Visor",
-            Self::InteractiveSolarOrrery => "3D Solar System",
-            Self::IsometricCozyDesk => "Isometric Cozy Desk",
-            Self::LiveNightEarthGlobe => "3D Geo-Earth Globe",
-        }
-    }
-
-    pub fn subtitle(self) -> &'static str {
-        match self {
-            Self::None => "Video (MP4/MKV/WEBM) or static image",
-            Self::AutumnShrinePond => "Kyoto shrine, pond ripples & leaves",
-            Self::AnimeMoonlitSilhouette => "Silver anime chiaroscuro & petals",
-            Self::MidnightRainyAlley => "Rainy Kyoto alley & lantern puddles",
-            Self::EclipseQuietSea => "Eclipsed moon, corona & mirror sea",
-            Self::AnimeSakuraMoon => "Anime moonlit torii & falling sakura",
-            Self::MidnightOceanSwell => "Moonlit ocean & bioluminescent wake",
-            Self::KintsugiSumi => "Sumi ink & 24K gold on handmade washi",
-            Self::BasaltSandCymatics => "Raked zen basalt sand & brass waves",
-            Self::FerrofluidMonolith => "Magnetic liquid metal in studio light",
-            Self::FlutedCrystalLight => "Prismatic fluted glass on carved stone",
-            Self::LivingTidepool => "Organic coral PDE under shallow water",
-            Self::ObservatoryRainGlass => "Refracting raindrops & mist on glass",
-            Self::PaperTheaterLighthouse => "4K Nordic basalt cliff, Fresnel tower & aurora sea",
-            Self::InteractivePeriodicTable => "Glass Bento capsules — click 118 quantum atoms",
-            Self::VelvetFluidInk => "Real-time GPU Navier-Stokes curling smoke",
-            Self::OrigamiFacetMesh => "3D tilting low-poly facets & fold waves",
-            Self::TopographicElevation => "Contour terrain, spotlight & sonar clicks",
-            Self::ChiseledBasRelief => "Sculpted bronze relief & grazing mouse light",
-            Self::KyotoLanternShadowbox => "Layered Kyoto shadowbox & swaying lanterns",
-            Self::AbyssalJellyfishRays => "Bioluminescent depth jellyfish & sun shafts",
-            Self::CosmicNebulaStarfield => "3-layer 3D starfield & swirling nebula",
-            Self::BokehCityOverlook => "Wipeable mist over layered city bokeh",
-            Self::ConstellationStarAtlas => "24 real J2000 3D constellations — pan & click",
-            Self::SkeletonHorologyCalibre => "Live multi-depth brass gears & balance wheel",
-            Self::SunsetSeaTrain => "4K stone sea viaduct, coastal train & waves",
-            Self::StorybookTreehouse => "Cartoon forest canopies, balloons & fireflies",
-            Self::PixelNeonAlley => "16-bit cyberpunk ramen alley & pixel rain",
-            Self::ForgedCarbonTitanium => "Macro woven carbon fiber & brushed steel",
-            Self::NoirRooftopSearchlight => "Ink comic rooftops & cursor searchlight",
-            Self::CathedralRoseWindow => "Leaded stained glass & shifting sunbeams",
-            Self::FloatingSkyIslands => "Painterly anime sky islands & wind trails",
-            Self::MatteClayLavaLamp => "3D matte clay blobs bouncing on cursor/bass",
-            Self::CampfireWoodsMist => "Misty twilight pine woods & rising embers",
-            Self::MidnightKonbiniWindow => "Wipeable fogged glass over rainy konbini",
-            Self::SubmarinePortholeTrench => "Brass porthole, caustics & hull spotlight",
-            Self::CyberHelmetVisor => "Curved sci-fi visor, HUD depth & rain",
-            Self::InteractiveSolarOrrery => "3D ray-traced planets & rings — click to inspect",
-            Self::IsometricCozyDesk => "3D mini room — click lamp or vinyl deck",
-            Self::LiveNightEarthGlobe => "4K WGS84 continents & city lights — click for time",
-        }
-    }
-
-    pub fn badge(self) -> &'static str {
-        match self {
-            Self::None => "MEDIA",
-            Self::AutumnShrinePond => "KYOTO ART",
-            Self::AnimeMoonlitSilhouette => "ANIME",
-            Self::MidnightRainyAlley => "NOIR RAIN",
-            Self::EclipseQuietSea => "ECLIPSE",
-            Self::AnimeSakuraMoon => "ANIME 2D",
-            Self::MidnightOceanSwell => "OCEAN 3D",
-            Self::KintsugiSumi => "FLUID",
-            Self::BasaltSandCymatics => "SAND PDE",
-            Self::FerrofluidMonolith => "MAGNETIC",
-            Self::FlutedCrystalLight => "OPTICS",
-            Self::LivingTidepool => "BIO PDE",
-            Self::ObservatoryRainGlass => "GLASS",
-            Self::PaperTheaterLighthouse => "4K DIORAMA",
-            Self::InteractivePeriodicTable => "QUANTUM 118",
-            Self::VelvetFluidInk => "FLUID SIM",
-            Self::OrigamiFacetMesh => "ORIGAMI",
-            Self::TopographicElevation => "TOPO 3D",
-            Self::ChiseledBasRelief => "BAS-RELIEF",
-            Self::KyotoLanternShadowbox => "SHADOWBOX",
-            Self::AbyssalJellyfishRays => "DEEP BIO",
-            Self::CosmicNebulaStarfield => "SPACE 3D",
-            Self::BokehCityOverlook => "BOKEH FOG",
-            Self::ConstellationStarAtlas => "3D SKY DOME",
-            Self::SkeletonHorologyCalibre => "HOROLOGY",
-            Self::SunsetSeaTrain => "4K ANIME",
-            Self::StorybookTreehouse => "CARTOON",
-            Self::PixelNeonAlley => "PIXEL ART",
-            Self::ForgedCarbonTitanium => "MACRO PBR",
-            Self::NoirRooftopSearchlight => "COMIC NOIR",
-            Self::CathedralRoseWindow => "STAINED",
-            Self::FloatingSkyIslands => "ANIME SKY",
-            Self::MatteClayLavaLamp => "CLAY 3D",
-            Self::CampfireWoodsMist => "CINEMA",
-            Self::MidnightKonbiniWindow => "LOFI ANIME",
-            Self::SubmarinePortholeTrench => "DEEP SEA",
-            Self::CyberHelmetVisor => "SCI-FI HUD",
-            Self::InteractiveSolarOrrery => "SOLAR 3D",
-            Self::IsometricCozyDesk => "ISO 3D",
-            Self::LiveNightEarthGlobe => "GEO 4K 3D",
-        }
-    }
-
-    pub fn variant_labels(self) -> (&'static str, &'static str) {
-        match self {
-            Self::None => ("Default", "Alt"),
-            Self::AutumnShrinePond => ("Twilight Crimson", "Moonlit Indigo"),
-            Self::AnimeMoonlitSilhouette => ("Silver Light", "Crimson Moon"),
-            Self::MidnightRainyAlley => ("Amber Jazz Rain", "Cyan Noir"),
-            Self::EclipseQuietSea => ("Golden Corona", "Crimson Eclipse"),
-            Self::AnimeSakuraMoon => ("Crimson Moon", "Silver Moon"),
-            Self::MidnightOceanSwell => ("Moonlit Indigo", "Abyssal Biolume"),
-            Self::KintsugiSumi => ("Obsidian Washi", "Ivory Washi"),
-            Self::BasaltSandCymatics => ("Obsidian Gold", "Kyoto Dune"),
-            Self::FerrofluidMonolith => ("Studio Mercury", "Molten Bronze"),
-            Self::FlutedCrystalLight => ("Dark Slate", "Travertine"),
-            Self::LivingTidepool => ("Abyssal Cyan", "Terracotta"),
-            Self::ObservatoryRainGlass => ("Twilight Mist", "Golden Dawn"),
-            Self::PaperTheaterLighthouse => ("Emerald Aurora", "Amber Storm"),
-            Self::InteractivePeriodicTable => ("Quantum Bento", "Cryo Sapphire"),
-            Self::VelvetFluidInk => ("Velvet Plum & Gold", "Neon Cyan & Violet"),
-            Self::OrigamiFacetMesh => ("Obsidian Gold", "Arctic Pearl"),
-            Self::TopographicElevation => ("Amber Contours", "Emerald Radar"),
-            Self::ChiseledBasRelief => ("Antique Bronze", "Brushed Silver"),
-            Self::KyotoLanternShadowbox => ("Vermilion Dusk", "Indigo Mist"),
-            Self::AbyssalJellyfishRays => ("Biolume Cyan", "Violet Trench"),
-            Self::CosmicNebulaStarfield => ("Orion Gold & Violet", "Emerald Carina"),
-            Self::BokehCityOverlook => ("Tokyo Amber", "Cyber Cyan"),
-            Self::ConstellationStarAtlas => ("Stellarium Sky", "Astrolabe Gold"),
-            Self::SkeletonHorologyCalibre => ("18K Rose Gold", "Rhodium Titanium"),
-            Self::SunsetSeaTrain => ("Golden Hour", "Twilight Violet"),
-            Self::StorybookTreehouse => ("Warm Twilight", "Moonlit Fireflies"),
-            Self::PixelNeonAlley => ("Cyber Magenta", "Warm Ramen Gold"),
-            Self::ForgedCarbonTitanium => ("Carbon & Gold", "Stealth Titanium"),
-            Self::NoirRooftopSearchlight => ("Silver Noir", "Crimson Storm"),
-            Self::CathedralRoseWindow => ("Ruby & Gold", "Sapphire & Teal"),
-            Self::FloatingSkyIslands => ("Golden Clouds", "Twilight Lavender"),
-            Self::MatteClayLavaLamp => ("Sunset Coral", "Mint & Violet"),
-            Self::CampfireWoodsMist => ("Ember Blue Hour", "Emerald Fog"),
-            Self::MidnightKonbiniWindow => ("Warm Lo-Fi", "Rainy Cyan"),
-            Self::SubmarinePortholeTrench => ("Abyssal Teal", "Warm Sonar"),
-            Self::CyberHelmetVisor => ("Amber Tactical", "Ice Cyan HUD"),
-            Self::InteractiveSolarOrrery => ("NASA Deep Space", "Helios Gold"),
-            Self::IsometricCozyDesk => ("Warm Lamp Night", "Soft Daylight"),
-            Self::LiveNightEarthGlobe => ("Blue & Black Marble", "Polar Aurora"),
-        }
-    }
-
-    pub fn preview_palette(self, variant: u8) -> (u32, u32, u32) {
-        match (self, variant & 1) {
-            (Self::AutumnShrinePond, 0) => (0x101828, 0x26344B, 0xF29F4B),
-            (Self::AutumnShrinePond, _) => (0x0A1322, 0x1A2E4C, 0x99C8FF),
-            (Self::AnimeMoonlitSilhouette, 0) => (0x050507, 0x1A1C22, 0xF0F4FA),
-            (Self::AnimeMoonlitSilhouette, _) => (0x090406, 0x2A1018, 0xF05A6E),
-            (Self::MidnightRainyAlley, 0) => (0x0E131B, 0x28211B, 0xF5B35C),
-            (Self::MidnightRainyAlley, _) => (0x08131E, 0x142A3A, 0x62D8F2),
-            (Self::EclipseQuietSea, 0) => (0x090D16, 0x1E2534, 0xF2C274),
-            (Self::EclipseQuietSea, _) => (0x0F070A, 0x2F1218, 0xF05B4F),
-            (Self::AnimeSakuraMoon, 0) => (0x0D0A16, 0x2E1626, 0xF56B7A),
-            (Self::AnimeSakuraMoon, _) => (0x09101D, 0x1A2942, 0xE6EEFF),
-            (Self::MidnightOceanSwell, 0) => (0x060E1A, 0x102236, 0x92B8D8),
-            (Self::MidnightOceanSwell, _) => (0x040E18, 0x0A2A3B, 0x4CE6E0),
-            (Self::KintsugiSumi, 0) => (0x161413, 0x2B2520, 0xE8B95B),
-            (Self::KintsugiSumi, _) => (0xEAE1D1, 0xCFC2AE, 0xC9953B),
-            (Self::BasaltSandCymatics, 0) => (0x17181B, 0x2F2A26, 0xDFA856),
-            (Self::BasaltSandCymatics, _) => (0xD8CCB8, 0xA8957B, 0x6E5B45),
-            (Self::FerrofluidMonolith, 0) => (0x0C0E13, 0x2A3240, 0xD8E4F2),
-            (Self::FerrofluidMonolith, _) => (0x17120E, 0x4A3422, 0xE6B178),
-            (Self::FlutedCrystalLight, 0) => (0x15181E, 0x2B3340, 0xF3CA88),
-            (Self::FlutedCrystalLight, _) => (0xDFD4C3, 0xB8A68E, 0xF6C979),
-            (Self::LivingTidepool, 0) => (0x0A1622, 0x153B4E, 0x66E0CF),
-            (Self::LivingTidepool, _) => (0x1C1E22, 0x6E4234, 0xE6A984),
-            (Self::ObservatoryRainGlass, 0) => (0x111A2B, 0x243852, 0xF2B16D),
-            (Self::ObservatoryRainGlass, _) => (0x2A1E24, 0x7A4A3E, 0xF7C986),
-            (Self::PaperTheaterLighthouse, 0) => (0x081622, 0x103240, 0x4CE8B8),
-            (Self::PaperTheaterLighthouse, _) => (0x101420, 0x2A2218, 0xFFB854),
-            (Self::InteractivePeriodicTable, 0) => (0x0E1117, 0x1A212D, 0xFF8A65),
-            (Self::InteractivePeriodicTable, _) => (0x09131F, 0x12263C, 0x5CE1FF),
-            (Self::VelvetFluidInk, 0) => (0x09080C, 0x2E1128, 0xC6B84C),
-            (Self::VelvetFluidInk, _) => (0x070B14, 0x15223C, 0x42F0D8),
-            (Self::OrigamiFacetMesh, 0) => (0x121318, 0x252832, 0xE8B964),
-            (Self::OrigamiFacetMesh, _) => (0x1A222E, 0x39485C, 0xDCE8FA),
-            (Self::TopographicElevation, 0) => (0x111316, 0x212428, 0xF0A94E),
-            (Self::TopographicElevation, _) => (0x0B1514, 0x152E2A, 0x4CE6A8),
-            (Self::ChiseledBasRelief, 0) => (0x161210, 0x3A2C22, 0xE0AE72),
-            (Self::ChiseledBasRelief, _) => (0x12151A, 0x2D333E, 0xCFD8E6),
-            (Self::KyotoLanternShadowbox, 0) => (0x12101C, 0x2C1B28, 0xFF944C),
-            (Self::KyotoLanternShadowbox, _) => (0x0C1322, 0x1C2A42, 0x86C2FF),
-            (Self::AbyssalJellyfishRays, 0) => (0x05101D, 0x0C2A44, 0x52F0FF),
-            (Self::AbyssalJellyfishRays, _) => (0x0C091D, 0x251442, 0xD26BFF),
-            (Self::CosmicNebulaStarfield, 0) => (0x080712, 0x24163A, 0xF2B26B),
-            (Self::CosmicNebulaStarfield, _) => (0x061114, 0x103038, 0x62F0C8),
-            (Self::BokehCityOverlook, 0) => (0x10131C, 0x2B2226, 0xFFAF5A),
-            (Self::BokehCityOverlook, _) => (0x0A1420, 0x182E42, 0x62DCFF),
-            (Self::ConstellationStarAtlas, 0) => (0x080D1A, 0x15223B, 0xF2CA7A),
-            (Self::ConstellationStarAtlas, _) => (0x071324, 0x102848, 0x7ED0FF),
-            (Self::SkeletonHorologyCalibre, 0) => (0x141110, 0x35251C, 0xE2AE7C),
-            (Self::SkeletonHorologyCalibre, _) => (0x121419, 0x2A303C, 0xCFD8E8),
-            (Self::SunsetSeaTrain, 0) => (0x1E182B, 0x6E3B46, 0xFFBA6A),
-            (Self::SunsetSeaTrain, _) => (0x0D1326, 0x243052, 0xA8C8FF),
-            (Self::StorybookTreehouse, 0) => (0x111E24, 0x264446, 0xFFAC5E),
-            (Self::StorybookTreehouse, _) => (0x0E1626, 0x1C3246, 0x84F2A8),
-            (Self::PixelNeonAlley, 0) => (0x100C1C, 0x2A1838, 0xFF4CA8),
-            (Self::PixelNeonAlley, _) => (0x12141E, 0x2E241C, 0xFFB854),
-            (Self::ForgedCarbonTitanium, 0) => (0x101216, 0x232730, 0xE6B464),
-            (Self::ForgedCarbonTitanium, _) => (0x111418, 0x2A303A, 0xD2DCE8),
-            (Self::NoirRooftopSearchlight, 0) => (0x0C0E14, 0x222836, 0xDCE8FF),
-            (Self::NoirRooftopSearchlight, _) => (0x140A0E, 0x32141C, 0xFF5A68),
-            (Self::CathedralRoseWindow, 0) => (0x120B12, 0x3E1624, 0xF5B84C),
-            (Self::CathedralRoseWindow, _) => (0x0A1220, 0x163856, 0x5EE0F0),
-            (Self::FloatingSkyIslands, 0) => (0x16243A, 0x466282, 0xFFD086),
-            (Self::FloatingSkyIslands, _) => (0x1A162E, 0x48325C, 0xFFAE9C),
-            (Self::MatteClayLavaLamp, 0) => (0x18131A, 0x38202C, 0xFF7B5A),
-            (Self::MatteClayLavaLamp, _) => (0x10181D, 0x1E343D, 0x62E6B8),
-            (Self::CampfireWoodsMist, 0) => (0x0B131A, 0x1C2E32, 0xFF9644),
-            (Self::CampfireWoodsMist, _) => (0x0A1512, 0x18342A, 0x7AE6B0),
-            (Self::MidnightKonbiniWindow, 0) => (0x0E131D, 0x24303B, 0xFFBE72),
-            (Self::MidnightKonbiniWindow, _) => (0x0B1522, 0x163044, 0x68D8FF),
-            (Self::SubmarinePortholeTrench, 0) => (0x06141C, 0x0E3240, 0x5CE0E8),
-            (Self::SubmarinePortholeTrench, _) => (0x0A1418, 0x24342E, 0xF2B862),
-            (Self::CyberHelmetVisor, 0) => (0x0C1018, 0x202634, 0xFFAE42),
-            (Self::CyberHelmetVisor, _) => (0x08131E, 0x142A3E, 0x52E6FF),
-            (Self::InteractiveSolarOrrery, 0) => (0x0B101B, 0x1A2438, 0xE8B962),
-            (Self::InteractiveSolarOrrery, _) => (0x080A16, 0x1A1838, 0x6CD4FF),
-            (Self::IsometricCozyDesk, 0) => (0x12151C, 0x28242C, 0xFFB058),
-            (Self::IsometricCozyDesk, _) => (0x18202B, 0x344658, 0x9AD8FF),
-            (Self::LiveNightEarthGlobe, 0) => (0x060A14, 0x12203A, 0xFFC25C),
-            (Self::LiveNightEarthGlobe, _) => (0x061018, 0x102A3C, 0x5CE8D4),
-            (Self::None, _) => (0x181A20, 0x282C34, 0xF2A65A),
-        }
-    }
-}
-
-pub fn is_video_wallpaper_path(path: &str) -> bool {
-    Path::new(path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|ext| matches!(ext.to_ascii_lowercase().as_str(), "mp4" | "mkv" | "webm" | "mov" | "avi"))
-        .unwrap_or(false)
-}
-
-pub fn is_static_image_wallpaper_path(path: &str) -> bool {
-    Path::new(path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|ext| matches!(ext.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "webp" | "bmp"))
-        .unwrap_or(false)
-}
-
-#[cfg(test)]
-pub fn is_supported_wallpaper_path(path: &str) -> bool {
-    is_video_wallpaper_path(path) || is_static_image_wallpaper_path(path)
-}
-
-pub fn cache_wallpaper_locally(src_path: &str) -> String {
-    let src = src_path.trim();
-    if src.is_empty() {
-        return String::new();
-    }
-    let src_p = Path::new(src);
-    if !src_p.is_file() {
-        return src.to_string();
-    }
-    let cache_dir = wallpapers_cache_dir();
-    let Some(fname) = src_p.file_name() else {
-        return src.to_string();
-    };
-    let dest = cache_dir.join(fname);
-    if src_p.eq(&dest) {
-        return dest.to_string_lossy().to_string();
-    }
-    let _ = fs::create_dir_all(&cache_dir);
-    let src_len = fs::metadata(src_p).map(|m| m.len()).unwrap_or(0);
-    let need_copy = match fs::metadata(&dest) {
-        Ok(dm) => dm.len() != src_len || src_len == 0,
-        Err(_) => true,
-    };
-    if !need_copy || fs::copy(src_p, &dest).is_ok() {
-        return dest.to_string_lossy().to_string();
-    }
-    src.to_string()
-}
-
-pub fn resolve_or_repair_wallpaper_path(cfg: &mut AppConfig) -> bool {
-    let cur = cfg.wallpaper_path.trim().to_string();
-    if !cur.is_empty() && Path::new(&cur).is_file() {
-        let low = cur.to_ascii_lowercase();
-        let cache_dir = wallpapers_cache_dir().to_string_lossy().to_ascii_lowercase();
-        if !low.starts_with(&cache_dir) && (low.contains("livelywallpaper") || low.contains("\\wptmp\\")) {
-            let cached = cache_wallpaper_locally(&cur);
-            if !cached.eq_ignore_ascii_case(&cur) && Path::new(&cached).is_file() {
-                cfg.wallpaper_path = cached;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    if !cfg.wallpaper_enabled && cur.is_empty() {
-        return false;
-    }
-
-    // Missing source file: check strictly inside AutumnDeck's own wallpaper cache folder
-    // (never scan personal Downloads/Videos/Pictures/OneDrive directories unsolicited).
-    let missing_name = Path::new(&cur)
-        .file_name()
-        .and_then(|s| s.to_str())
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default();
-
-    if !missing_name.is_empty() {
-        let cached = wallpapers_cache_dir().join(&missing_name);
-        if cached.is_file() {
-            cfg.wallpaper_path = cached.to_string_lossy().to_string();
-            return true;
-        }
-    }
-    false
-}
-
 #[derive(Clone, PartialEq, Eq)]
 pub struct AppConfig {
     pub mode: TaskbarMode,
@@ -3249,19 +2416,6 @@ pub struct AppConfig {
 
     // Per-Widget Horology Material & Hardware Part Customization
 
-    // Phase 3: Hardware-Accelerated Video & Static Image Wallpaper Engine
-    pub wallpaper_enabled: bool,
-    pub wallpaper_path: String,
-    pub wallpaper_pause_maximized: bool,
-    pub wallpaper_trim_memory: bool,
-    pub wallpaper_mute: bool,
-    pub wallpaper_volume_pct: u8,
-    pub wallpaper_fps_cap: WallpaperFpsCap,
-    pub wallpaper_theme: LiveWallpaperTheme,
-    pub wallpaper_theme_variant: u8,
-    pub wallpaper_theme_speed_pct: u8,
-    pub wallpaper_mouse_react: bool,
-    pub wallpaper_audio_react: bool,
     pub game_mode_pause: bool,
     pub start_minimized: bool,
     pub onboarding_done: bool,
@@ -3350,25 +2504,10 @@ pub struct AppConfig {
     pub w_hud: DockHudWidgetConfig,
     pub w_util: DockUtilityWidgetConfig,
 
-    // Phase 7: Rainmeter-Style Frameless Custom Desktop Skins
-
-    // Phase 8 (v2.2.1): Ambient Soundscapes, Multi-Monitor Independent Scenes/Docks & Smart Rules
-    pub soundscape_track: SoundscapeTrack,
-    pub soundscape_volume_pct: u8,
-    pub soundscape_pause_on_media: bool,
-    /// Optional custom local MP3/WAV/M4A/FLAC music file looped by the Soundscape player.
-    pub soundscape_custom_path: String,
-    /// Independent live 3D shader scene for Display 2+ (`None` = mirror Display 1).
-    pub secondary_wallpaper_theme: LiveWallpaperTheme,
     /// Optional independent dock edge for Secondary Monitors (`None` = match Display 1).
     pub secondary_dock_edge: Option<MacDockEdge>,
-    /// Automatic Day/Night wallpaper switching & Focus-App Eco throttle rules.
-    pub smart_rules_enabled: bool,
-    pub smart_day_theme: LiveWallpaperTheme,
-    pub smart_night_theme: LiveWallpaperTheme,
-    pub smart_day_start_hour: u8,
-    pub smart_night_start_hour: u8,
-    pub smart_focus_eco_apps: bool,
+    /// Optional independent dock edge for Secondary Monitors (`None` = match Display 1).
+    pub secondary_dock_edge: Option<MacDockEdge>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -5007,18 +4146,6 @@ impl Default for AppConfig {
 
 
 
-            wallpaper_enabled: false,
-            wallpaper_path: String::new(),
-            wallpaper_pause_maximized: true,
-            wallpaper_trim_memory: false,
-            wallpaper_mute: true,
-            wallpaper_volume_pct: 0,
-            wallpaper_fps_cap: WallpaperFpsCap::Fps60,
-            wallpaper_theme: LiveWallpaperTheme::None,
-            wallpaper_theme_variant: 0,
-            wallpaper_theme_speed_pct: 100,
-            wallpaper_mouse_react: true,
-            wallpaper_audio_react: true,
             game_mode_pause: true,
             start_minimized: true,
             onboarding_done: false,
@@ -5084,18 +4211,7 @@ impl Default for AppConfig {
             w_hud: DockHudWidgetConfig::default(),
             w_util: DockUtilityWidgetConfig::default(),
 
-            soundscape_track: SoundscapeTrack::Off,
-            soundscape_volume_pct: 35,
-            soundscape_pause_on_media: true,
-            soundscape_custom_path: String::new(),
-            secondary_wallpaper_theme: LiveWallpaperTheme::None,
             secondary_dock_edge: None,
-            smart_rules_enabled: false,
-            smart_day_theme: LiveWallpaperTheme::FloatingSkyIslands,
-            smart_night_theme: LiveWallpaperTheme::MidnightKonbiniWindow,
-            smart_day_start_hour: 7,
-            smart_night_start_hour: 19,
-            smart_focus_eco_apps: true,
         }
     }
 }
@@ -5139,10 +4255,8 @@ impl AppConfig {
         self.dock_bar_enabled = true;
         self.clean_top_bar_enabled = true;
         self.onboarding_done = true;
-        self.wallpaper_enabled = false;
         self.tb_match_wallpaper = false;
         self.auto_check_updates = false;
-        self.smart_rules_enabled = false;
         if self.mac_dock_hide == MacDockHideMode::StealthHide {
             self.mac_dock_hide = MacDockHideMode::AlwaysVisible;
         }
@@ -5655,28 +4769,6 @@ pub fn resolve_app_data_dir(
     (base.join("AutumnDeck"), false)
 }
 
-fn rewrite_data_path_prefix(raw: &str, from_dir: &Path, to_dir: &Path) -> String {
-    let src_str = from_dir.to_string_lossy();
-    let dst_str = to_dir.to_string_lossy();
-    if src_str.is_empty()
-        || dst_str.is_empty()
-        || src_str.eq_ignore_ascii_case(&dst_str)
-    {
-        return raw.to_string();
-    }
-    let low_raw = raw.to_ascii_lowercase();
-    let low_src = src_str.to_ascii_lowercase();
-    if low_raw.starts_with(&low_src) {
-        let tail = &raw[src_str.len()..];
-        if tail.is_empty() || tail.starts_with('\\') || tail.starts_with('/') {
-            return format!("{}{}", dst_str, tail);
-        }
-    }
-    raw.to_string()
-}
-
-/// Resolves relative `Data\...` shortcut paths against the active app data directory
-/// (`<exe_dir>\Data` in Portable Mode, `%APPDATA%\AutumnDeck` otherwise).
 pub fn resolve_portable_app_path_in(raw_path: &str, data_dir: Option<&Path>) -> String {
     let trimmed = raw_path.trim();
     if trimmed.is_empty() {
@@ -5804,7 +4896,7 @@ fn migrate_data_tree(src_dir: &Path, dst_dir: &Path, cfg: &AppConfig) -> Result<
         .eq_ignore_ascii_case(&dst_dir.to_string_lossy())
         && src_dir.exists()
     {
-        for sub in ["Themes", "wallpapers", "Diagnostics", "Shortcuts"] {
+        for sub in ["Themes", "Diagnostics", "Shortcuts"] {
             let s = src_dir.join(sub);
             if s.is_dir() {
                 copy_dir_recursive_if_missing(&s, &dst_dir.join(sub));
@@ -5819,8 +4911,6 @@ fn migrate_data_tree(src_dir: &Path, dst_dir: &Path, cfg: &AppConfig) -> Result<
         }
     }
     let mut updated_cfg = cfg.clone();
-    updated_cfg.wallpaper_path =
-        rewrite_data_path_prefix(&updated_cfg.wallpaper_path, src_dir, dst_dir);
     if is_portable_data_dir(dst_dir) {
         let _ = localize_pins_for_portable_in(&mut updated_cfg.mac_dock_pinned, dst_dir);
         let _ = localize_pins_for_portable_in(&mut updated_cfg.apps, dst_dir);
@@ -5985,10 +5075,6 @@ pub fn migrate_legacy_appdata_if_needed() {
             }
         }
     }
-}
-
-pub fn wallpapers_cache_dir() -> PathBuf {
-    app_data_dir().join("wallpapers")
 }
 
 pub fn pill_cache_path() -> PathBuf {
@@ -6408,7 +5494,6 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
                 let _ = localize_pins_for_portable_in(&mut cfg.apps, dir);
             }
         }
-        let _ = resolve_or_repair_wallpaper_path(&mut cfg);
         // Never overwrite an existing user config.ini if Windows logon AV/indexer merely held a lock.
         if !primary_locked {
             save_config_to_path(&cfg, path);
@@ -6443,12 +5528,10 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
     } else if !cfg.tb_theme.supports_super_dock() {
         cfg.mac_dock_enabled = false;
     }
-    let repaired_wp = resolve_or_repair_wallpaper_path(&mut cfg);
     if recovered_from_bak
         || !bak_exists
         || !is_v5
         || app_count.is_none()
-        || repaired_wp
         || !saw_tb_match_wallpaper
         || !saw_dock_sync_flag
         || pins_changed
@@ -6478,8 +5561,7 @@ pub fn backup_config_before_import(current: &AppConfig) {
     let _ = write_atomic_synced(&bak, &serialize_config_ini(current));
 }
 
-/// Imports and validates a `.autumn` / `.ini` setup file. Gracefully preserves the local
-/// machine's `wallpaper_path` if the imported setup references a file not present on this PC.
+/// Imports and validates a `.autumn` / `.ini` setup file while preserving local startup/review state.
 #[allow(dead_code)]
 pub fn import_setup_from_path(src: &Path, current: &AppConfig) -> Result<AppConfig, String> {
     let text = fs::read_to_string(src).map_err(|e| format!("Could not read setup file: {e}"))?;
@@ -6507,15 +5589,6 @@ pub fn import_setup_from_path(src: &Path, current: &AppConfig) -> Result<AppConf
         }
     }
 
-    // Preserve local wallpaper file if imported file path is empty or missing on this PC
-    let imp_wp = imported.wallpaper_path.trim();
-    if imp_wp.is_empty() || !Path::new(imp_wp).is_file() {
-        if !current.wallpaper_path.is_empty() && Path::new(&current.wallpaper_path).is_file() {
-            imported.wallpaper_path = current.wallpaper_path.clone();
-        } else {
-            let _ = resolve_or_repair_wallpaper_path(&mut imported);
-        }
-    }
     Ok(imported)
 }
 
@@ -7007,40 +6080,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "app2_path" if !val.is_empty() => { legacy_slots[1].1 = val.to_string(); saw_legacy = true; }
                 "app3_name" if !val.is_empty() => { legacy_slots[2].0 = val.to_string(); saw_legacy = true; }
                 "app3_path" if !val.is_empty() => { legacy_slots[2].1 = val.to_string(); saw_legacy = true; }
-                "wallpaper_enabled" => cfg.wallpaper_enabled = parse_bool(val),
-                "wallpaper_path" if !val.is_empty() => cfg.wallpaper_path = val.to_string(),
-                "wallpaper_pause_maximized" => cfg.wallpaper_pause_maximized = parse_bool(val),
-                "wallpaper_trim_memory" => cfg.wallpaper_trim_memory = parse_bool(val),
-                "wallpaper_mute" => cfg.wallpaper_mute = parse_bool(val),
-                "wallpaper_volume_pct" => if let Ok(v) = val.parse::<u8>() { cfg.wallpaper_volume_pct = v.min(100); },
-                "wallpaper_fps_cap" => cfg.wallpaper_fps_cap = WallpaperFpsCap::from_str(val),
-                "wallpaper_theme" => cfg.wallpaper_theme = LiveWallpaperTheme::from_str(val),
-                "wallpaper_theme_variant" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.wallpaper_theme_variant = v.min(1);
-                    }
-                }
-                "wallpaper_theme_speed_pct" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.wallpaper_theme_speed_pct = v.clamp(25, 200);
-                    }
-                }
-                "wallpaper_mouse_react" => cfg.wallpaper_mouse_react = parse_bool(val),
-                "wallpaper_audio_react" => cfg.wallpaper_audio_react = parse_bool(val),
-                "soundscape_track" => cfg.soundscape_track = SoundscapeTrack::from_str(val),
-                "soundscape_volume_pct" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.soundscape_volume_pct = v.min(100);
-                    }
-                }
-                "soundscape_pause_on_media" => cfg.soundscape_pause_on_media = parse_bool(val),
-                "soundscape_custom_path" => {
-                    let p = val.trim();
-                    cfg.soundscape_custom_path = p.to_string();
-                }
-                "secondary_wallpaper_theme" => {
-                    cfg.secondary_wallpaper_theme = LiveWallpaperTheme::from_str(val);
-                }
                 "secondary_dock_edge" => {
                     let t = val.trim().to_ascii_lowercase();
                     cfg.secondary_dock_edge = if t.is_empty() || t == "inherit" || t == "none" || t == "match" {
@@ -7049,20 +6088,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                         Some(MacDockEdge::from_str(&t))
                     };
                 }
-                "smart_rules_enabled" => cfg.smart_rules_enabled = parse_bool(val),
-                "smart_day_theme" => cfg.smart_day_theme = LiveWallpaperTheme::from_str(val),
-                "smart_night_theme" => cfg.smart_night_theme = LiveWallpaperTheme::from_str(val),
-                "smart_day_start_hour" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.smart_day_start_hour = v.min(23);
-                    }
-                }
-                "smart_night_start_hour" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.smart_night_start_hour = v.min(23);
-                    }
-                }
-                "smart_focus_eco_apps" => cfg.smart_focus_eco_apps = parse_bool(val),
                 "game_mode_pause" => cfg.game_mode_pause = parse_bool(val),
                 "start_minimized" => cfg.start_minimized = parse_bool(val),
                 "onboarding_done" => {
@@ -7490,73 +6515,11 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
         out.push_str(&format!("app_{}_dy={}\n", i, app.offset_y));
     }
     out.push_str(&format!("tb_match_wallpaper={}\n", b(cfg.tb_match_wallpaper)));
-    out.push_str(&format!("wallpaper_enabled={}\n", b(cfg.wallpaper_enabled)));
-    out.push_str(&format!("wallpaper_path={}\n", clean(&cfg.wallpaper_path)));
-    out.push_str(&format!("wallpaper_pause_maximized={}\n", b(cfg.wallpaper_pause_maximized)));
-    out.push_str(&format!("wallpaper_trim_memory={}\n", b(cfg.wallpaper_trim_memory)));
-    out.push_str(&format!("wallpaper_mute={}\n", b(cfg.wallpaper_mute)));
-    out.push_str(&format!("wallpaper_volume_pct={}\n", cfg.wallpaper_volume_pct));
-    out.push_str(&format!("wallpaper_fps_cap={}\n", cfg.wallpaper_fps_cap.as_str()));
-    out.push_str(&format!("wallpaper_theme={}\n", cfg.wallpaper_theme.as_str()));
-    out.push_str(&format!("wallpaper_theme_variant={}\n", cfg.wallpaper_theme_variant.min(1)));
-    out.push_str(&format!(
-        "wallpaper_theme_speed_pct={}\n",
-        cfg.wallpaper_theme_speed_pct.clamp(25, 200)
-    ));
-    out.push_str(&format!(
-        "wallpaper_mouse_react={}\n",
-        b(cfg.wallpaper_mouse_react)
-    ));
-    out.push_str(&format!(
-        "wallpaper_audio_react={}\n",
-        b(cfg.wallpaper_audio_react)
-    ));
-    out.push_str(&format!("soundscape_track={}\n", cfg.soundscape_track.as_str()));
-    out.push_str(&format!(
-        "soundscape_volume_pct={}\n",
-        cfg.soundscape_volume_pct.min(100)
-    ));
-    out.push_str(&format!(
-        "soundscape_pause_on_media={}\n",
-        b(cfg.soundscape_pause_on_media)
-    ));
-    out.push_str(&format!(
-        "soundscape_custom_path={}\n",
-        clean(&cfg.soundscape_custom_path)
-    ));
-    out.push_str(&format!(
-        "secondary_wallpaper_theme={}\n",
-        cfg.secondary_wallpaper_theme.as_str()
-    ));
     out.push_str(&format!(
         "secondary_dock_edge={}\n",
         cfg.secondary_dock_edge
             .map(|e| e.as_str())
             .unwrap_or("inherit")
-    ));
-    out.push_str(&format!(
-        "smart_rules_enabled={}\n",
-        b(cfg.smart_rules_enabled)
-    ));
-    out.push_str(&format!(
-        "smart_day_theme={}\n",
-        cfg.smart_day_theme.as_str()
-    ));
-    out.push_str(&format!(
-        "smart_night_theme={}\n",
-        cfg.smart_night_theme.as_str()
-    ));
-    out.push_str(&format!(
-        "smart_day_start_hour={}\n",
-        cfg.smart_day_start_hour.min(23)
-    ));
-    out.push_str(&format!(
-        "smart_night_start_hour={}\n",
-        cfg.smart_night_start_hour.min(23)
-    ));
-    out.push_str(&format!(
-        "smart_focus_eco_apps={}\n",
-        b(cfg.smart_focus_eco_apps)
     ));
     out.push_str(&format!("game_mode_pause={}\n", b(cfg.game_mode_pause)));
     out.push_str(&format!("start_minimized={}\n", b(cfg.start_minimized)));
@@ -8452,7 +7415,6 @@ mod tests {
         let def = AppConfig::default();
         assert_eq!(def.mode, TaskbarMode::AlwaysVisible);
         assert_eq!(def.mac_dock_hide, MacDockHideMode::AlwaysVisible);
-        assert!(!def.wallpaper_trim_memory, "Reclaim RAM When Covered must default OFF");
 
         // 2. Edge Hover Reveal carries seamlessly between virtual dock and native theme modes
         let mut cfg = AppConfig::default();
@@ -8547,7 +7509,7 @@ mod tests {
     }
 
     #[test]
-    fn export_and_import_setup_roundtrip_validation_and_wallpaper_fallback() {
+    fn export_and_import_setup_roundtrip_validation() {
         let dir = std::env::temp_dir().join(format!(
             "autumn_setup_export_import_{}",
             std::process::id()
@@ -8555,46 +7517,29 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let setup_file = dir.join("my_setup.autumn");
-        let fake_local_wp = dir.join("local_wp.png");
-        fs::write(&fake_local_wp, b"PNG").unwrap();
-
         let mut exported = AppConfig::default();
         exported.tb_theme = TaskbarTheme::KatanaGlassDock;
         exported.mac_dock_enabled = true;
         exported.widgets_24h = true;
         exported.set_anim_fps(60);
         exported.game_mode_pause = false;
-        exported.wallpaper_enabled = true;
-        exported.wallpaper_path = r"Z:\nonexistent_other_pc\missing.mp4".to_string();
-        exported.wallpaper_pause_maximized = false;
-        exported.wallpaper_trim_memory = true;
-
-        export_setup_to_path(&exported, &setup_file).expect("export_setup_to_path must succeed");
+        export_setup_to_path(&exported, &setup_file).expect("export must succeed");
         assert!(setup_file.is_file());
-
         let mut current = AppConfig::default();
-        current.wallpaper_path = fake_local_wp.to_string_lossy().to_string();
-
-        let imported = import_setup_from_path(&setup_file, &current)
-            .expect("import_setup_from_path must succeed");
+        current.app_launch_count = 12;
+        current.store_review_dismissed = true;
+        let imported = import_setup_from_path(&setup_file, &current).expect("import must succeed");
         assert_eq!(imported.tb_theme, TaskbarTheme::KatanaGlassDock);
         assert!(imported.mac_dock_enabled);
         assert!(imported.widgets_24h);
         assert_eq!(imported.anim_fps, 60);
         assert!(!imported.game_mode_pause);
-        assert!(!imported.wallpaper_pause_maximized);
-        assert!(imported.wallpaper_trim_memory);
         assert!(imported.onboarding_done);
-        assert_eq!(
-            imported.wallpaper_path, current.wallpaper_path,
-            "Missing cross-PC wallpaper path must preserve local machine wallpaper"
-        );
-
-        // Invalid setup file must be rejected cleanly
+        assert_eq!(imported.app_launch_count, 12);
+        assert!(imported.store_review_dismissed);
         let bad_file = dir.join("not_a_setup.txt");
         fs::write(&bad_file, "hello world\nnot an autumn setup\n").unwrap();
         assert!(import_setup_from_path(&bad_file, &current).is_err());
-
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -8840,11 +7785,6 @@ mod tests {
         cfg.mac_dock_icon_size = 48;
         cfg.w_apps.label_font_size_px = 18;
         cfg.w_apps.card_opacity_pct = 0;
-        cfg.wallpaper_path = dst_dir
-            .join("wallpapers")
-            .join("sample.mp4")
-            .to_string_lossy()
-            .into_owned();
         cfg.mac_dock_pinned = (0..MAX_PINNED_APPS)
             .map(|i| AppShortcut {
                 name: format!("App {:02}", i),
@@ -8865,7 +7805,6 @@ mod tests {
         assert_eq!(parsed.w_apps.card_opacity_pct, 0);
         assert_eq!(parsed.mac_dock_pinned.len(), 32);
         assert_eq!(parsed.mac_dock_pinned[31].name, "App 31");
-        assert_eq!(parsed.wallpaper_path, cfg.wallpaper_path);
 
         // Clamp guard verification for dock icon size (24..=96), shelf/card opacity (0..=100), padding/spacing, and label font size (10..=20)
         let clamp_ini = "[Taskbar]\nmac_dock_icon_size=140\nw_apps_label_font_size=28\nw_apps_card_opacity=220\nw_shelf_glass_pct=150\nw_shelf_frame_pad=50\nw_shelf_icon_gap=50\nw_shelf_edge_margin=99\nw_apps_icon_inset=99\n";
@@ -9047,32 +7986,20 @@ mod tests {
         let roaming = base.join("Roaming").join("AutumnDeck");
         fs::create_dir_all(&exe_dir).unwrap();
         fs::create_dir_all(roaming.join("Themes").join("Custom")).unwrap();
-        fs::create_dir_all(roaming.join("wallpapers")).unwrap();
         fs::write(roaming.join("Themes").join("Custom").join("t.ini"), "ok=1\n").unwrap();
-        fs::write(roaming.join("wallpapers").join("w.mp4"), b"wp").unwrap();
         fs::write(roaming.join("pill_cache.ini"), "cached\n").unwrap();
 
-        let mut cfg = AppConfig::default();
-        cfg.wallpaper_path = roaming
-            .join("wallpapers")
-            .join("w.mp4")
-            .to_string_lossy()
-            .into_owned();
+        let cfg = AppConfig::default();
 
-        // Enable portable mode -> creates portable.txt & migrates data + rewrites wallpaper path
+        // Enable portable mode -> creates portable.txt and migrates app-owned data.
         let p_data = enable_portable_mode_in(&exe_dir, &roaming, &cfg)
             .expect("enable_portable_mode_in must succeed");
         assert_eq!(p_data, exe_dir.join("Data"));
         assert!(exe_dir.join("portable.txt").is_file());
         assert!(p_data.join("Themes").join("Custom").join("t.ini").is_file());
-        assert!(p_data.join("wallpapers").join("w.mp4").is_file());
         assert!(p_data.join("pill_cache.ini").is_file());
         let p_raw = fs::read_to_string(p_data.join("config.ini")).unwrap();
         let p_parsed = parse_config_ini(&p_raw).unwrap();
-        assert_eq!(
-            PathBuf::from(&p_parsed.wallpaper_path),
-            p_data.join("wallpapers").join("w.mp4")
-        );
 
         // Even if portable.txt is deleted, existing .\Data\config.ini keeps Portable Mode active
         fs::remove_file(exe_dir.join("portable.txt")).unwrap();
@@ -9190,47 +8117,6 @@ mod tests {
     }
 
     #[test]
-    fn live_wallpaper_themes_ini_roundtrip_and_metadata() {
-        assert_eq!(LiveWallpaperTheme::ALL_THEMES.len(), 39);
-        assert!(LiveWallpaperTheme::ObservatoryRainGlass.uses_custom_photo_backdrop());
-        assert_eq!(
-            LiveWallpaperTheme::ALL_THEMES
-                .iter()
-                .filter(|t| t.is_living_art())
-                .count(),
-            17
-        );
-        for &th in &LiveWallpaperTheme::ALL_THEMES {
-            assert!(th.is_shader());
-            assert_eq!(LiveWallpaperTheme::from_str(th.as_str()), th);
-            assert!(!th.title().is_empty());
-            assert!(!th.subtitle().is_empty());
-            let (v0, v1) = th.variant_labels();
-            assert!(!v0.is_empty() && !v1.is_empty());
-        }
-        let mut cfg = AppConfig::default();
-        assert_eq!(cfg.wallpaper_theme, LiveWallpaperTheme::None);
-        cfg.wallpaper_theme = LiveWallpaperTheme::KintsugiSumi;
-        cfg.wallpaper_theme_variant = 1;
-        cfg.wallpaper_theme_speed_pct = 135;
-        cfg.wallpaper_mouse_react = false;
-        cfg.wallpaper_audio_react = true;
-        let ini = serialize_config_ini(&cfg);
-        assert!(ini.contains("wallpaper_theme=kintsugi_sumi"));
-        assert!(ini.contains("wallpaper_theme_variant=1"));
-        assert!(ini.contains("wallpaper_theme_speed_pct=135"));
-        assert!(ini.contains("wallpaper_mouse_react=0"));
-        assert!(ini.contains("wallpaper_audio_react=1"));
-
-        let parsed = parse_config_ini(&ini).expect("parse live wallpaper theme ini");
-        assert_eq!(parsed.wallpaper_theme, LiveWallpaperTheme::KintsugiSumi);
-        assert_eq!(parsed.wallpaper_theme_variant, 1);
-        assert_eq!(parsed.wallpaper_theme_speed_pct, 135);
-        assert!(!parsed.wallpaper_mouse_react);
-        assert!(parsed.wallpaper_audio_react);
-    }
-
-    #[test]
     fn portable_mode_localizes_lnk_shortcuts_to_data_shortcuts() {
         let base = std::env::temp_dir().join(format!(
             "autumn_portable_lnk_test_{}",
@@ -9294,63 +8180,37 @@ mod tests {
     }
 
     #[test]
-    fn v221_soundscape_multimonitor_and_smart_rules_ini_roundtrip() {
-        let mut cfg = AppConfig::default();
-        assert_eq!(cfg.soundscape_track, SoundscapeTrack::Off);
-        assert_eq!(cfg.soundscape_volume_pct, 35);
-        assert!(cfg.soundscape_pause_on_media);
-        assert_eq!(cfg.secondary_wallpaper_theme, LiveWallpaperTheme::None);
-        assert_eq!(cfg.secondary_dock_edge, None);
-        assert!(!cfg.smart_rules_enabled);
-        assert_eq!(cfg.smart_day_start_hour, 7);
-        assert_eq!(cfg.smart_night_start_hour, 19);
-        assert!(cfg.smart_focus_eco_apps);
-
-        cfg.soundscape_track = SoundscapeTrack::RainOnGlass;
-        cfg.soundscape_volume_pct = 62;
-        cfg.soundscape_pause_on_media = false;
-        cfg.secondary_wallpaper_theme = LiveWallpaperTheme::LiveNightEarthGlobe;
-        cfg.secondary_dock_edge = Some(MacDockEdge::Left);
-        cfg.smart_rules_enabled = true;
-        cfg.smart_day_theme = LiveWallpaperTheme::PaperTheaterLighthouse;
-        cfg.smart_night_theme = LiveWallpaperTheme::ObservatoryRainGlass;
-        cfg.smart_day_start_hour = 6;
-        cfg.smart_night_start_hour = 20;
-        cfg.smart_focus_eco_apps = false;
-
-        let ini = serialize_config_ini(&cfg);
-        assert!(ini.contains("soundscape_track=rain_on_glass"));
-        assert!(ini.contains("soundscape_volume_pct=62"));
-        assert!(ini.contains("soundscape_pause_on_media=0"));
-        assert!(ini.contains("secondary_wallpaper_theme=live_night_earth_globe"));
-        assert!(ini.contains("secondary_dock_edge=left"));
-        assert!(ini.contains("smart_rules_enabled=1"));
-        assert!(ini.contains("smart_day_start_hour=6"));
-        assert!(ini.contains("smart_night_start_hour=20"));
-        assert!(ini.contains("smart_focus_eco_apps=0"));
-
-        let parsed = parse_config_ini(&ini).expect("parse v2.2.1 config");
-        assert_eq!(parsed.soundscape_track, SoundscapeTrack::RainOnGlass);
-        assert_eq!(parsed.soundscape_volume_pct, 62);
-        assert!(!parsed.soundscape_pause_on_media);
-        assert_eq!(
-            parsed.secondary_wallpaper_theme,
-            LiveWallpaperTheme::LiveNightEarthGlobe
-        );
+    fn removed_wallpaper_soundscape_and_smart_rule_keys_are_ignored() {
+        let legacy_ini = r#"[AutumnStudioV5]
+wallpaper_enabled=1
+wallpaper_path=C:\Old\loop.mp4
+wallpaper_theme=kintsugi_sumi
+wallpaper_fps_cap=30
+soundscape_track=rain_on_glass
+soundscape_volume_pct=62
+soundscape_pause_on_media=0
+soundscape_custom_path=C:\Old\rain.wav
+secondary_wallpaper_theme=live_night_earth_globe
+smart_rules_enabled=1
+smart_day_start_hour=6
+smart_night_start_hour=20
+smart_focus_eco_apps=0
+secondary_dock_edge=left
+"#;
+        let parsed = parse_config_ini(legacy_ini).expect("legacy INI must remain loadable");
         assert_eq!(parsed.secondary_dock_edge, Some(MacDockEdge::Left));
-        assert!(parsed.smart_rules_enabled);
-        assert_eq!(
-            parsed.smart_day_theme,
-            LiveWallpaperTheme::PaperTheaterLighthouse
-        );
-        assert_eq!(
-            parsed.smart_night_theme,
-            LiveWallpaperTheme::ObservatoryRainGlass
-        );
-        assert_eq!(parsed.smart_day_start_hour, 6);
-        assert_eq!(parsed.smart_night_start_hour, 20);
-        assert!(!parsed.smart_focus_eco_apps);
+        let saved = serialize_config_ini(&parsed);
+        for removed_key in [
+            "wallpaper_enabled=", "wallpaper_path=", "wallpaper_theme=", "wallpaper_fps_cap=",
+            "soundscape_track=", "soundscape_volume_pct=", "soundscape_pause_on_media=",
+            "soundscape_custom_path=", "secondary_wallpaper_theme=", "smart_rules_enabled=",
+            "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
+        ] {
+            assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
+        }
+        assert!(saved.contains("secondary_dock_edge=left"));
     }
+
     #[test]
     fn legacy_desktop_widget_preferences_are_ignored_but_menu_bar_prefs_survive() {
         let legacy_ini = "[AutumnStudioV5]\nwidgets_24h=0\ndt_style=signature\ndt_match_wallpaper=1\ndt_tr_0=12,8,100,0,0xFF0000,100,1\napps_style=horology\nmusic_style=vinyl_deck\nstudio_theme=warm_dark\nwidgets_locked=1\nvitals_show_cpu=1\nmusic_elem_0=obsolete\ncc_horology=obsolete\napp_count=1\napp_0_name=Explorer\napp_0_path=explorer.exe\n";

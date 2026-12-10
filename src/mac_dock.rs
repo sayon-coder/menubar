@@ -9735,18 +9735,6 @@ impl MacDockEngine {
         if !cfg.tb_theme.uses_clean_dock_architecture() && !cfg.is_clean_top_bar_active() {
             return;
         }
-        // When an interactive live shader / Living Art / video wallpaper is active, immediately
-        // evict any cached static wallpaper bitmap (bypassing the 4s check throttle) so stale
-        // static colors can never bleed through dock cards, keycaps, or popovers.
-        if crate::theme::is_live_animated_wallpaper_active(cfg) {
-            if pane.backdrop_bmp.is_some() || !pane.backdrop_key.is_empty() {
-                pane.backdrop_bmp = None;
-                pane.backdrop_key.clear();
-                pane.backdrop_mtime = 0;
-                pane.backdrop_checked_at = None;
-            }
-            return;
-        }
         let Some(ref rt) = self.dc_rt else {
             return;
         };
@@ -10599,7 +10587,6 @@ impl MacDockEngine {
             rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
             let allow_sw_popover_backdrop = !live_hw
-                && !crate::theme::is_live_animated_wallpaper_active(cfg)
                 && matches!(
                     cfg.surface_mode,
                     crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
@@ -10704,7 +10691,6 @@ impl MacDockEngine {
         }));
 
         let allow_sw_top_backdrop = !live_hw_blur
-            && !crate::theme::is_live_animated_wallpaper_active(cfg)
             && matches!(
                 cfg.surface_mode,
                 crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
@@ -11256,13 +11242,11 @@ impl MacDockEngine {
             return rt.EndDraw(None, None).is_ok();
         }
 
-        // Never stamp a frozen static wallpaper photograph inside dock keycaps/cards when:
-        //  1) Real hardware DWM Acrylic blur is already active behind the dock, OR
-        //  2) An animated Live Shader / Living Art / Video wallpaper is running, OR
-        //  3) The user minimized Dock Card / Shelf Opacity to <= 20% (Off / Clear Glass), OR
-        //  4) Surface mode is ClearTint / Solid / Mica (non-blurred material).
+        // Keep the sampled Windows desktop wallpaper behind translucent surfaces only when:
+        //  1) Hardware DWM Acrylic blur is not already active,
+        //  2) Shelf opacity is above the clear-glass threshold, and
+        //  3) The selected surface mode uses blur/acrylic.
         let allow_software_backdrop = !live_hw_blur
-            && !crate::theme::is_live_animated_wallpaper_active(cfg)
             && cfg.w_shelf.glass_alpha_pct > 20
             && matches!(
                 cfg.surface_mode,

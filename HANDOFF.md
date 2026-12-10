@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; desktop widget renderers and their Rainmeter, Studio, clock/music/app/vitals/Control Center preference schemas are removed from the active build.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Legacy playback engines and desktop-widget products are removed. This cleanup also removes their dormant AppConfig schemas, wallpaper path/cache migration and INI persistence while retaining current Windows desktop-wallpaper sampling for translucent bar surfaces. Windows CI and runtime verification are required for this new source slice.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -144,7 +144,7 @@ Removed from `src/main.rs` and the repository:
 
 The runtime no longer constructs or owns wallpaper, smart-rule or soundscape engines; it no longer registers wallpaper worker messages/timers, updates wallpaper playback during window/game events, syncs wallpaper shader audio, or tears down Media Foundation playback. The menu-bar visualizer now considers only retained taskbar/dock/widget audio paths.
 
-`SoundscapeTrack` was moved into `src/config.rs` as a legacy serialized preference enum. Old soundscape, wallpaper and smart-rule keys remain in `AppConfig` for now so existing `config.ini` files can still be parsed without data loss. They are inert in this runtime. `theme::ensure_wallpaper_palette_for_config` is retained separately: it samples the Windows desktop background for optional palette matching; it is not an animated wallpaper engine.
+`SoundscapeTrack`, wallpaper playback settings/path/cache helpers and smart-rule preferences have now been removed from `AppConfig`. Their old INI keys are intentionally ignored and are not re-serialized. `secondary_dock_edge` remains because multi-monitor top-bar geometry still consumes it. `theme::ensure_wallpaper_palette_for_config` remains only as a sampler for the current Windows desktop wallpaper; it is not an animated wallpaper engine.
 
 Remaining dependency work:
 
@@ -153,7 +153,7 @@ Remaining dependency work:
 - All remaining consumers (`widgets_extra.rs`, `widgets_phase2.rs`, `suites.rs`, `horology_widgets.rs`, the three Rainmeter renderer modules and `main.rs`) import from `widget_primitives.rs`; no active source module should reference `desktop_widgets`.
 - The old desktop overlay renderer and its module-local tests are removed. A follow-up trim deleted unused Start Menu app enumeration/icon-cache classes, the obsolete overlay bitmap-cache wrapper, and overlay-only clip/ambient/sun-orb helpers from `widget_primitives.rs`. The retained helper module should stay limited to APIs imported by active menu-bar, media, clock and skin-renderer consumers.
 - `src/mac_dock.rs` remains the host for top-bar rendering, menu popovers and dock internals; keep it until unused bottom-dock code can be isolated safely.
-- Trim inert wallpaper/soundscape/smart-rule config fields and legacy INI handling only after checking migration and palette-matching behavior.
+- Complete in this commit: inert wallpaper/soundscape/smart-rule fields, serialized enum/catalogues, custom wallpaper path/cache helpers and their portable-mode migration. Legacy config keys are ignored; Windows wallpaper palette/backdrop sampling remains active.
 - Review `src/theme.rs`, `src/dock_themes.rs`, `src/suites.rs`, `src/rainmeter_*`, `src/widgets_*` and `src/horology_*` after widget extraction.
 
 `AutumnWatchdog.exe` remains required for crash/recovery and taskbar restoration. Do not remove it as part of wallpaper cleanup.
@@ -216,10 +216,9 @@ The two `settings_ui` test rows are omitted because their entire test module has
 ## 6. Suggested working order
 
 1. Run Windows MSVC CI for the Horology data-only schema extraction and renderer deletion.
-2. Continue trimming remaining inactive wallpaper/soundscape/smart-rule and old Studio configuration fields, while preserving top-bar visualizer, current-Windows-wallpaper color sampling and Quick Settings preferences.
-3. Inspect `mac_dock.rs` and `dock_themes.rs` to separate active top-bar/popover functionality from invisible bottom-dock and dock-only theme logic.
-4. Audit remaining fonts/icons and keep only assets loaded or embedded by the menu bar and tray.
-5. Run `cargo test --locked` and complete a manual Windows runtime smoke test for top bar, native taskbar, Quick Settings, Wi-Fi/Bluetooth, battery, clock, media controls, settings and tray quit.
+2. Inspect `mac_dock.rs` and `dock_themes.rs` to separate active top-bar/popover functionality from invisible bottom-dock and dock-only theme logic.
+3. Audit remaining fonts/icons and keep only assets loaded or embedded by the menu bar and tray.
+4. Run `cargo test --locked` and complete a manual Windows runtime smoke test for top bar, native taskbar, Quick Settings, Wi-Fi/Bluetooth, battery, clock, media controls, settings and tray quit.
 
 Keep the app compiling after every slice.
 
@@ -286,3 +285,12 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - The `viz_eco_fps` follow-up fix passed Windows MSVC CI run `48618271094`.
 - Successful steps: `cargo check --locked --all-targets` and `cargo test --locked --no-run` (test binaries compiled; tests were not executed).
 - The subsequent handoff-only documentation commit `8367bac` records the successful FPS-repair CI result; the Horology source change remains `90dba50` and is independently covered by CI run `48618512959`.
+
+### Legacy playback preference-schema cleanup — this commit
+
+- Removed the unused live-wallpaper theme catalogue, wallpaper FPS/gallery types, custom wallpaper file path/cache/repair helpers, and playback-only `AppConfig` fields.
+- Removed soundscape and smart-rule preference enums/fields/defaults/INI parser+writer entries; retained `secondary_dock_edge` because multi-monitor top-bar geometry still consumes it.
+- Old wallpaper/soundscape/smart-rule INI keys are ignored during load and are no longer written back. A regression test checks this while preserving secondary dock-edge parsing.
+- Removed wallpaper-cache directory migration and setup-import wallpaper fallback logic/tests; portable mode continues to migrate Themes, Diagnostics, Shortcuts and pill-cache data.
+- Preserved Windows desktop wallpaper sampling and blurred backdrop generation for translucent bar surfaces. Removed obsolete guards for animated wallpaper playback, which no longer exists.
+- Windows CI for this source slice is pending. The workflow compiles all targets and test binaries but does not run the full test suite; interactive Windows smoke testing remains outstanding.
