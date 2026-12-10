@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 complete. Steps 4–6 remain.** The menu-only baseline compiles (`cargo check` before the latest isolated menu-pruning edit); tests have a known 214-pass / 8-fail baseline and have not yet been rerun after that edit.
+Status: **Steps 1–3 complete; Step 4 partially complete.** The legacy Studio settings controller and updater have been removed from `main.rs` and their source modules deleted. Fresh Windows CI is required for this commit; the previous commit passed `cargo check --locked --all-targets` and `cargo test --locked --no-run`. The historical executed baseline was 214 passed / 8 failed before Studio removal.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Dependency audit complete; tray menu reduced to menu-bar actions; module removal/refactor not started |
+| 4 | Delete products + wire-out | 🟡 Studio and updater modules removed; wallpaper, smart-rules and widget dependency removal pending |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Pre-edit `cargo check` green; test baseline 214 pass / 8 fail; post-edit verification pending |
 
@@ -115,14 +115,14 @@ Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, wid
 
 The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. The new Menu Bar settings panel no longer exposes desktop-wallpaper tint, and `apply_menu_bar_edition()` explicitly disables that wallpaper-dependent option. No runtime or test claim is made from these source-only edits: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating them as verified.
 
-### Step 4 audit — dependency map (product removals not yet started)
+### Step 4 — Studio and updater removal complete; wallpaper/widgets remain
 
-Source inspection confirms that deleting the old products as files alone will break the application. `src/main.rs` still constructs and drives the legacy controllers and refers to them throughout the message loop, timers, tray, diagnostics and shutdown path. Current source-reference counts from the audit:
+Studio and updater are now unwired from the `main.rs` startup, event loop, timers, tray and shutdown paths. The counts below are the pre-refactor audit baseline; they are included to explain why the remaining wallpaper/widget products need staged removal:
 
 - `state.wallpaper`: 61 references across 13 functions; wallpaper config/types are also referenced 141 times in `src/config.rs`.
-- `state.settings`: 71 references across 13 functions; `SettingsCommand`/`SettingsController`/Studio types appear on 57 source lines.
+- `state.settings`: 71 references across 13 functions before this refactor; all 59 field references plus the Studio controller import, constructor, window-proc branch and dispatcher have now been removed from `main.rs`. `src/settings_ui.rs` is deleted.
 - `state.widgets`: 111 references across 13 functions.
-- `state.updater`: 7 state-field references plus 10 `updater::` references.
+- `state.updater`: 7 state-field references plus 10 `updater::` references before this refactor; all runtime references have now been removed. `src/updater.rs` is deleted.
 - `smart_rules::`: 15 references; smart-rule config/types also appear 54 times in `src/config.rs`.
 - `state.soundscape`: 4 references.
 
@@ -132,10 +132,9 @@ The starter wallpaper MP4 and live-scene assets remain referenced by the wallpap
 
 ### Step 4 — Delete products and wire them out
 
-Files to delete:
+Files still to delete:
 
 ```
-src/settings_ui.rs          (1.89 MB)
 src/video_wallpaper.rs      (229 KB)
 src/live_wallpaper_shaders.rs
 src/live_wallpaper_shaders_ext.rs
@@ -144,7 +143,6 @@ src/live_wallpaper_bakers_hd.rs
 src/live_wallpaper_atlases.rs
 src/live_wallpaper_stellarium.rs
 src/live_wallpaper_geo_earth.rs
-src/updater.rs
 src/smart_rules.rs
 ```
 
@@ -178,15 +176,15 @@ Completed in the current pass:
 - Remove the obsolete `generate_screenshots.py` ignore entry.
 
 Still pending:
-- Remove `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4) together with the wallpaper modules after all dependants are unwired.
+- Remove `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4 together with the wallpaper modules after all dependants are unwired.
 - Review icon/font assets after desktop-widget and legacy Studio modules are removed.
-- Keep `PRIVACY.md` for now; it needs a factual AutumnBar rewrite once network-facing legacy features (especially updater) are removed.
+- Keep `PRIVACY.md` for now; it needs a factual AutumnBar rewrite after the remaining weather/network-facing widget features are removed or documented.
 
 
 ### Step 6 — Verify
 
-1. `cargo check` — currently green (2 dead-code warnings).
-2. `cargo test` — **builds and runs**; 214 pass / 8 fail. See §7.
+1. Previous Windows MSVC CI run `48591052582` passed `cargo check --locked --all-targets` and compiled all test binaries with `cargo test --locked --no-run` before Studio removal.
+2. CI must be rerun for this commit. The full `cargo test` suite has not been executed after the refactor; see §7.
 3. Runtime: bar at top, taskbar at bottom, popovers / clock / menus working,
    settings applying live, tray quit, startup toggle.
 
@@ -207,11 +205,9 @@ Still pending:
 
 ---
 
-## 7. Known failing tests (baseline before Step 4–5; post-Step-3 rerun pending)
+## 7. Historical test baseline (before Studio/updater removal)
 
-`cargo +stable-msvc test` → **214 passed, 8 failed**. All eight encode expectations from the
-pre–Menu Bar build. They are **not** runtime regressions, but they must be updated or deleted
-before Step 6 can be signed off.
+`cargo +stable-msvc test` previously reported **214 passed, 8 failed** before the Studio/updater removal. Two failures belonged to the deleted `settings_ui` module; six pre-existing `mac_dock` layout tests remain listed below. This is historical data, not a result for the current commit. The Windows CI currently compiles test binaries but does not execute them.
 
 | Test | Assertion | Cause |
 |---|---|---|
@@ -221,17 +217,15 @@ before Step 6 can be signed off.
 | `mac_dock::tests::dock_96px_250mag_keeps_tray_clock_crisp_and_scales_hovered_apps_cleanly` | `left: 0 / right: 1` | same — no dock slots built |
 | `mac_dock::tests::max_icon_size_96_keeps_all_tray_slots_centered_scaled_and_non_overlapping` | `96px chevron width must scale up (got 42.49)` | slot widths no longer scale without pinned apps / dock layout |
 | `mac_dock::tests::windows11_full_bar_center_vs_left_and_split_tray_right_pinning` | centering assertion | same |
-| `settings_ui::tests::phase2_wheel_damping_footer_cleanup_and_per_widget_isolation` | `ToggleWallpaperQuick` vs `BtnBackTaskbarThemes` | Studio page order changed |
-| `settings_ui::tests::settings_page_startup_export_import_and_header_gear` | `ToggleTbAmbientAnim` vs `TabSettings` | Studio page order changed |
 
-Recommended order: the two `settings_ui` tests should disappear only when Step 4 safely removes the Studio module. The six `mac_dock` tests still exist; remove or rewrite them only when the associated dock-only geometry code is actually removed. Do not "fix" them by restoring dock defaults.
+The two `settings_ui` test rows are omitted because their entire test module has been deleted. Re-run the suite before treating the remaining six known dock-layout failures as current.
 
 ---
 
 ## 6. Suggested working order
 
-1. Run `cargo +stable-msvc check` and `cargo +stable-msvc test` after the completed Step 3 menu-pruning edit; record the actual result.
-2. Step 4 in dependency-safe slices: wallpaper first, then updater, then smart rules, then Studio/settings UI. Refactor all `main.rs` state, window-message, timer, tray, diagnostics, shutdown and test references before deleting a module; run `cargo check` after each slice.
+1. Run fresh Windows MSVC CI for this commit and record its actual result; then run the full test suite when ready to reconcile the six known dock-layout failures.
+2. Step 4 remaining work: remove wallpaper and smart-rules functionality in dependency-safe slices, followed by desktop widgets/Rainmeter/theme assets. Refactor `main.rs` state, messages, timers, diagnostics and shutdown references before deleting modules; run `cargo check` after each slice.
 3. Finish Step 5 (wallpaper-only assets, packaging/build tooling and `.gitignore`) after confirming which artifacts are needed for the standalone distribution.
 4. Step 6: full tests and a manual smoke run on Windows — bar at top, native taskbar at bottom, menus/popovers/clock, settings live-apply, tray quit and Start-with-Windows.
 
@@ -245,7 +239,7 @@ Keep the app compiling after every slice.
 - Largest remaining tracked source files: `src/settings_ui.rs` (1.89 MB), `src/mac_dock.rs` (1.10 MB), `src/desktop_widgets.rs` (833 KB), `src/dock_themes.rs` (701 KB), `src/config.rs` (560 KB) and `src/taskbar_styler.rs` (448 KB).
 - `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
 - `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4` remain only because the wallpaper implementation/packaging still references that product path. Remove them with the wallpaper feature and packaging edits, not separately.
-- The Step 3 context-menu edit and current tray-menu edit are committed but have not been built or exercised on Windows in this session. The last known test result remains the pre-Step-3 baseline of 214 passed / 8 failed.
+- The context-menu, tray-menu, legacy installer and taskbar-hotkey changes passed Windows MSVC CI run `48591052582` (`cargo check --locked --all-targets` and `cargo test --locked --no-run`). The Studio/updater refactor in this commit requires a fresh CI run; runtime smoke testing remains outstanding.
 
 ## 9. Build verification automation
 
