@@ -1,0 +1,207 @@
+# AutumnBar — Handoff / Continuation Plan
+
+Last updated: 2026-12-10
+Status: **Steps 1–3 partially complete, Step 4–6 not started. `cargo check` is green.**
+
+---
+
+## 1. Target product
+
+**AutumnBar** — a single `.exe` that shows only the macOS-style top menu bar and leaves
+the normal Windows taskbar untouched.
+
+| Surface | Behaviour |
+|---|---|
+| Menu bar | Existing engine, unchanged rendering, menus and popovers |
+| Windows taskbar | Stays visible at the bottom (no hiding, no styling overlays) |
+| Dock | Present in code, permanently invisible / click-through |
+| Settings | New native "Menu Bar" window replaces the 1.9 MB Studio UI |
+| Removed products | Wallpaper, live wallpapers, desktop-widget UI, Rainmeter skins, updater, smart rules, onboarding |
+| Tray | Kept — Quit + open settings; Start-with-Windows handled in the new UI |
+
+---
+
+## 2. Progress at a glance
+
+| Step | Scope | State |
+|---|---|---|
+| 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
+| 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
+| 3 | Bar menu cleanup | 🟡 Label done, menu pruning **not** done |
+| 4 | Delete products + wire-out | ❌ Not started |
+| 5 | Repo / asset cleanup | ❌ Not started |
+| 6 | Verify | 🟡 `cargo check` green, runtime verification pending |
+
+All files are uncommitted at handoff time; this snapshot is the baseline.
+
+---
+
+## 3. What is already implemented
+
+### Step 1 — Menu-bar-only runtime ✅
+
+`src/config.rs`
+
+- `mac_dock_enabled: true`, `menu_bar_only: true` (defaults, ~line 7498)
+- `dock_bar_enabled: true`, `clean_top_bar_enabled: true`
+- `clean_top_bar_edge: CleanTopBarEdge::Top`, `clean_top_bar_style: CleanTopBarStyle::FullWidth`
+- `top_bar_height_px: 30`, `top_bar_opacity_pct: 55`
+- New `AppConfig::apply_menu_bar_edition()` (~line 7606) forces
+  `menu_bar_only / mac_dock_enabled / dock_bar_enabled / clean_top_bar_enabled = true`,
+  `onboarding_done = true`, and disables widgets, wallpaper, update checks and smart rules.
+  Called at startup (`src/main.rs:861`) and on settings reset (`src/main.rs:3533`).
+
+`src/main.rs` — `evaluate_mode_and_apply()` (~line 4012), macOS branch (~4029–4074):
+
+- No `hider.hide()`, `peek_hide()` or `settle_hidden()` calls remain.
+- Keeps `styler.hide_overlays()` + `styler.deactivate_tap_for_dock()` so nothing is painted
+  over the native taskbar.
+- Only `TaskbarHider::apply_dock_work_area(&dock_reserves)` resizes the work area so the
+  30 px strip is reserved and the taskbar stays put.
+
+`menu_bar_only` is honoured at every dock entry point:
+`mac_dock.rs:2591`, `mac_dock.rs:2673`, `mac_dock.rs:4269`, `main.rs:2044`, `main.rs:2420`.
+
+> Note: the dock widget groups and `mac_dock_pinned` were **not** zeroed in config defaults
+> (they still read `default_dock_pinned()` / `DockAppWidgetConfig::default()`). It does not
+> matter at runtime because `menu_bar_only` disables the whole dock, but it is a loose end if
+> configs are ever inspected or the flag is flipped.
+
+### Step 2 — Settings window ✅ (shape differs from plan)
+
+`src/menu_bar_ui.rs` — 606 lines, `MenuBarUi`, class `AutumnMenuBarSettingsWnd`,
+DWM dark title bar, live-apply (`AppConfig` mutated in place → `save_config` →
+`evaluate_mode_and_apply` + `mac_dock.sync`).
+
+Layout is **one page with five groups**, not a tab control:
+
+| Group | Controls |
+|---|---|
+| Appearance | style, theme (`TaskbarTheme::ALL` labels), position, height px, opacity %, Apply, background/text colour (`ChooseColorW`), reset colours |
+| Menu Bar Items | app menu, CC, hidden tray, sound, Wi-Fi, battery, search, clock, native Windows Quick Settings |
+| Behaviour | desktop-only hide, fullscreen-game hide, secondary monitors, 24 h, seconds, date, wallpaper tint |
+| Quick Settings Sections | all nine `qs_show_*` toggles |
+| System | Start with Windows, start minimized, open config folder, reset, quit |
+
+Wiring in `src/main.rs`:
+
+- `mod menu_bar_ui;` (line 20), `use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};` (92)
+- `AppState.menu_bar_ui` (247), constructed at 874, class registered at 838
+- Window-proc dispatch at 1391–1398, `handle_menu_bar_ui_command` at 3515
+- `WM_APP_OPEN_SETTINGS` = `WM_APP + 13` (105), handled at 1655
+- `--settings` CLI flag (747, 1102), tray entries (4378–4386)
+- `MacDockAction::OpenSettingsDock` → `menu_bar_ui.open()` (3550)
+- `IDM_DOCK_SETTINGS` in all dock menus already routes to `OpenSettingsDock`
+
+### Step 3 — partial ✅
+
+- Bar menu label already renamed: `dock_themes.rs:12101` `(CleanTopBarItem::MenuStudio, "Bar", 44.0)`.
+- `CleanTopBarItem::MenuStudio` click → `MacDockAction::OpenSettingsDock` (`mac_dock.rs:7190`).
+
+---
+
+## 4. Remaining work
+
+### Step 3 (finish) — prune `show_empty_dock_menu`
+
+`src/mac_dock.rs:8500` onward. Keep only:
+
+- Task Manager, Show Desktop, File Explorer
+- `Menu Bar Position & Style` submenu (already present, keep)
+- `Top Bar: Desktop Only (Hide in Apps)`
+- `Menu Bar Settings...`
+
+Remove: `append_dock_icon_size_submenu` (8564), `Dock Position` edge submenu (8566–8573),
+`Auto-Hide Behavior` submenu (8574–8580), the three `append_widget_customize_submenu` calls
+(8583–8585), `Reset All Widgets` (8586), `Add Dock Spacer` (8588–8590),
+`Sync Pins from Windows Taskbar` (8591), `Windows Taskbar Settings...` (8593).
+
+Also delete the now-unreachable `match cmd` arms for those IDs.
+
+Optional: `mac_dock.rs:5770` `DockSlotKind::StudioLauncher => "Studio"` and
+`mac_dock.rs:13112` `("Autumn Studio", ...)` — the dock never renders, so cosmetic only.
+
+### Step 4 — Delete products and wire them out
+
+Files to delete:
+
+```
+src/settings_ui.rs          (1.89 MB)
+src/video_wallpaper.rs      (229 KB)
+src/live_wallpaper_shaders.rs
+src/live_wallpaper_shaders_ext.rs
+src/live_wallpaper_shaders_ext2.rs
+src/live_wallpaper_bakers_hd.rs
+src/live_wallpaper_atlases.rs
+src/live_wallpaper_stellarium.rs
+src/live_wallpaper_geo_earth.rs
+src/updater.rs
+src/smart_rules.rs
+```
+
+> The plan says "live_wallpaper_* (5)" but there are **eight** such modules in the tree.
+> Check each one's dependants before deleting.
+
+Remove from `src/main.rs` (current reference counts):
+
+- `state.settings` — 66 refs; `SettingsCommand`, `handle_settings_command`, `sync_studio_live`
+- `state.wallpaper` — 61 refs; wallpaper pause/timers/WM_APP_WP_STATE_CHANGED
+- `updater::` — 10 refs; tray + `WM_APP_UPDATE_STATE`, `register_store_app_restart`
+- `smart_rules::` — 15 refs
+- `video_wallpaper::` — 4 refs
+- onboarding — 29 refs (now redirected to `menu_bar_ui`, so mostly deletable)
+- `WM_APP_PALETTE_UPDATED` handlers
+
+Tray menu cleanup (`main.rs` ~4156 `show_tray_menu`, ~4362–4390 handler):
+keep Open settings / Start with Windows / Quit; drop video-wallpaper, game-mode,
+onboarding, export-logs entries or retarget them.
+
+Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
+`desktop_widgets.rs`, `soundscapes.rs`, `suites.rs`, `rainmeter_*`, `widgets_*`,
+`horology_*`. Set all desktop-widget defaults to off. Full removal is a later refactor.
+
+### Step 5 — Repo cleanup
+
+- Delete `assets/live_scenes/`, `assets/screenshots/` (8.8 MB), `Autumn_Sanctuary_Starter.mp4`,
+  `build_starter_video.cpp` if present.
+- Trim packaging references (`package.ps1`, `package_msix.py`, `build.ps1`, `installer/`).
+- Rewrite `README.md` for AutumnBar.
+- `.gitignore`: drop wallpaper/live-scene leftovers, keep `/target/`, `*.exe`, etc.
+
+### Step 6 — Verify
+
+1. `cargo check` — currently green (2 dead-code warnings).
+2. `cargo test` — blocked in this environment (see §5).
+3. Runtime: bar at top, taskbar at bottom, popovers / clock / menus working,
+   settings applying live, tray quit, startup toggle.
+
+---
+
+## 5. Toolchain notes (this machine)
+
+- `cargo 1.100.1`, Rustup home `C:\Users\USER\.rustup`.
+- Default toolchain is **`stable-x86_64-pc-windows-gnu`**; `stable-x86_64-pc-windows-msvc`
+  is also installed. `~/.cargo/bin` is **not on PATH** — prepend it:
+  `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"`
+- `cargo check` passes on **both** toolchains.
+- `cargo test` fails on the GNU toolchain (`dlltool.exe: program not found`) and the MSVC
+  VC Tools workload (`Microsoft.VisualStudio.Component.VC.Tools.x86.x64`) is not installed.
+  To unblock:
+  ```powershell
+  winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+  rustup default stable-msvc
+  ```
+- `build.rs` links `assets/AutumnDeck.res` / `assets/AutumnWatchdog.res` when present and
+  silently skips them when absent (so `*.res` being git-ignored is not fatal).
+
+---
+
+## 6. Suggested working order
+
+1. Finish Step 3 (small, isolated in `mac_dock.rs`) → `cargo +stable-msvc check`
+2. Step 4 in slices: wallpaper first, then updater, then smart rules, then `settings_ui`
+   → check after each slice
+3. Step 5 assets / README
+4. Step 6 `cargo check` + `cargo test` + manual smoke run
+
+Keep the app compiling after every slice.
