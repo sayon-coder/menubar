@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 complete; Step 4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed from the runtime. `SoundscapeTrack` remains as a config-serialization enum only. Windows CI run `48596208399` found five E0061 errors in the boot-settle unit test after the wallpaper argument was removed; the test has been updated to the three-argument contract. Follow-up CI run `48596769287` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run`. The full test suite is not run by CI, and manual runtime smoke testing remains outstanding.
+Status: **Steps 1–4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime, soundscape playback and the desktop-widget overlay runtime have been detached from the active application lifecycle. The menu-bar Control Center/media path now owns `SystemMediaEngine` directly; WASAPI loopback remains idle until a visible VU meter requests it. `SoundscapeTrack` remains as a config-serialization enum only. Windows CI run `48596208399` found five E0061 errors in the boot-settle unit test after the wallpaper argument was removed; the test has been updated to the three-argument contract. Follow-up CI run `48596769287` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run`. The full test suite is not run by CI, and manual runtime smoke testing remains outstanding.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Studio/updater/media engines removed; desktop-widget and residual config/theme pruning pending |
+| 4 | Delete products + wire-out | 🟡 Studio/updater/wallpaper engines and desktop-widget runtime detached; shared drawing helpers and legacy config/theme graphs remain |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Pre-edit `cargo check` green; test baseline 214 pass / 8 fail; post-edit verification pending |
 
@@ -131,7 +131,7 @@ The runtime no longer constructs or owns wallpaper, smart-rule or soundscape eng
 
 Remaining dependency work:
 
-- `src/desktop_widgets.rs` and dependent widget/theme modules are still active and need a narrower menu-bar feature extraction before deletion.
+- The `DesktopWidgets` overlay is no longer constructed by `main.rs`: no transparent desktop window, render loop, telemetry polling, widget maintenance loop, host rebinding or widget animation timer is started. `src/desktop_widgets.rs` remains temporarily because `mac_dock.rs`, `widgets_extra.rs`, `widgets_phase2.rs` and `suites.rs` still import shared drawing/layout primitives from it. Next, split those helpers into `widget_primitives.rs`, then remove the overlay-only engine code.
 - `src/mac_dock.rs` remains the host for top-bar rendering, menu popovers and dock internals; keep it until unused bottom-dock code can be isolated safely.
 - Trim inert wallpaper/soundscape/smart-rule config fields and legacy INI handling only after checking migration and palette-matching behavior.
 - Review `src/theme.rs`, `src/dock_themes.rs`, `src/suites.rs`, `src/rainmeter_*`, `src/widgets_*` and `src/horology_*` after widget extraction.
@@ -154,7 +154,7 @@ Still pending:
 
 ### Step 6 — Verify
 
-- Windows MSVC CI run `48594026073` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for the Studio/updater cleanup commit. Follow-up run `48596769287` also passed those two checks after the wallpaper/media-engine removal and boot-settle test fix.
+- Windows MSVC CI runs `48594026073`, `48596769287` and `48597454120` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` through wallpaper/media-engine removal. The current desktop-widget runtime detachment is awaiting its own CI result.
 - CI currently compiles test binaries without executing the full test suite. Historical pre-refactor result was 214 passed / 8 failed; two failures belonged to the deleted Studio module and six dock-layout failures remain historical until tests are rerun.
 - Manual runtime smoke test remains outstanding: top bar rendering, native Windows taskbar untouched, menus/popovers/clock, settings live apply, tray quit and Start-with-Windows.
 
@@ -195,9 +195,10 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Windows MSVC CI has passed for the wallpaper/media-engine removal commit. Run it again after each following refactor.
-2. Extract only the Quick Settings/status-bar functionality still needed from `desktop_widgets.rs`; then remove the unused desktop-widget overlay and audit dock, Rainmeter, suites, themes, icon/font assets and inert config keys. Keep the repository compiling after each slice.
-3. Rerun `cargo test --locked` after reconciling the historical six dock-layout failures, then perform a manual Windows runtime smoke test.
+1. Run Windows MSVC CI for direct `SystemMediaEngine` ownership and DesktopWidgets runtime detachment; fix compile regressions before proceeding.
+2. Extract shared top-bar drawing/layout primitives from `desktop_widgets.rs` into `widget_primitives.rs`; keep only helpers still imported by `mac_dock.rs`, `widgets_extra.rs`, `widgets_phase2.rs` and `suites.rs`, then delete the overlay engine and unused render/telemetry code.
+3. Prune widget-only config fields, defaults, INI serialization and the residual Rainmeter/suite/theme feature graph in isolated compiling slices.
+4. Rerun `cargo test --locked` after reconciling historical dock-layout failures, then perform a manual Windows runtime smoke test.
 
 Keep the app compiling after every slice.
 

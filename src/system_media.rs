@@ -360,7 +360,8 @@ impl SystemMediaEngine {
         let viz_frame_ms = Arc::new(AtomicU32::new(crate::config::AppConfig::anim_frame_ms_for(
             crate::config::AppConfig::DEFAULT_ANIM_FPS,
         )));
-        let viz_needed = Arc::new(AtomicBool::new(true));
+        // The menu-bar edition starts audio loopback only when a visible VU meter needs it.
+        let viz_needed = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
         let hwnd_raw = notify_hwnd.0 as isize;
 
