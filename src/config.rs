@@ -4631,7 +4631,6 @@ impl StudioTheme {
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct AppConfig {
-    pub active_suite: String,
     pub mode: TaskbarMode,
     pub tb_theme: TaskbarTheme,
     pub pill_mode: PillMode,
@@ -4657,7 +4656,6 @@ pub struct AppConfig {
     pub vitals_hover_fx: TaskbarVizStyle,
     pub music_hover_fx: TaskbarVizStyle,
     pub cc_hover_fx: TaskbarVizStyle,
-    pub widgets_enabled: bool,
     pub widgets_locked: bool,
     pub widgets_monitor_idx: u8,
     pub secondary_display_enabled: bool,
@@ -4923,7 +4921,6 @@ pub struct AppConfig {
     pub w_util: DockUtilityWidgetConfig,
 
     // Phase 7: Rainmeter-Style Frameless Custom Desktop Skins
-    pub custom_skins: [RainmeterSkinConfig; RainmeterSkinId::COUNT],
 
     // Phase 8 (v2.2.1): Ambient Soundscapes, Multi-Monitor Independent Scenes/Docks & Smart Rules
     pub soundscape_track: SoundscapeTrack,
@@ -5191,731 +5188,6 @@ impl DockIdleAnim {
             Self::Off => "Off",
         }
     }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum RainmeterCategory {
-    All,
-    DateClock,
-    Music,
-    Visualizer,
-    WeatherInfo,
-    Packs,
-}
-
-impl RainmeterCategory {
-    pub const TABS: [RainmeterCategory; 6] = [
-        RainmeterCategory::All,
-        RainmeterCategory::DateClock,
-        RainmeterCategory::Music,
-        RainmeterCategory::Visualizer,
-        RainmeterCategory::WeatherInfo,
-        RainmeterCategory::Packs,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::All => "All Skins",
-            Self::DateClock => "Date & Clock",
-            Self::Music => "Music",
-            Self::Visualizer => "Visualizer",
-            Self::WeatherInfo => "Info & Sys",
-            Self::Packs => "Packs",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum RainmeterSkinId {
-    MondClock,
-    JaxEditorial,
-    AestheticScript,
-    SwissTypoBar,
-    CleartextMusic,
-    VinylMinimal,
-    VisBubbleRing,
-    LanoSpectrum,
-    WaveRibbon,
-    SonderWeather,
-    MinimalQuote,
-    CleanSysLine,
-    // Flagship Collection (appended strictly after 0..11 to preserve existing config.ini indices)
-    AstrolabeHorology,
-    FlipBoardSplit,
-    TokyoKanjiPoster,
-    CyberVisorHud,
-    CassetteDeckRetro,
-    GlassPrismPlayer,
-    HiFiTurntable,
-    NeonTapeRibbon,
-    SolarEclipseCorona,
-    AuroraSilkBorealis,
-    PrismMirrorEQ,
-    PolarRadarScope,
-    AtmosphericWeather,
-    TelemetryCockpit,
-    CalendarRibbonWeek,
-    SolarDaylightArc,
-    // Artisan Collector Collection (appended strictly after 0..27 to preserve config.ini indices)
-    TourbillonSkeleton,
-    VacuumTubeVuPlayer,
-    SapphireComplicationRings,
-    KyotoCalligraphyClock,
-    HinokiBrassWeatherFocus,
-    ArashiyamaVinylDeck,
-    OrbitalHorizonClock,
-    MissionVitalsStack,
-    OrbitalDriftSpectrum,
-    PrismaticAuroraRibbons,
-}
-
-impl RainmeterSkinId {
-    pub const COUNT: usize = 38;
-    pub const ALL: [RainmeterSkinId; Self::COUNT] = [
-        Self::MondClock,
-        Self::JaxEditorial,
-        Self::AestheticScript,
-        Self::SwissTypoBar,
-        Self::CleartextMusic,
-        Self::VinylMinimal,
-        Self::VisBubbleRing,
-        Self::LanoSpectrum,
-        Self::WaveRibbon,
-        Self::SonderWeather,
-        Self::MinimalQuote,
-        Self::CleanSysLine,
-        Self::AstrolabeHorology,
-        Self::FlipBoardSplit,
-        Self::TokyoKanjiPoster,
-        Self::CyberVisorHud,
-        Self::CassetteDeckRetro,
-        Self::GlassPrismPlayer,
-        Self::HiFiTurntable,
-        Self::NeonTapeRibbon,
-        Self::SolarEclipseCorona,
-        Self::AuroraSilkBorealis,
-        Self::PrismMirrorEQ,
-        Self::PolarRadarScope,
-        Self::AtmosphericWeather,
-        Self::TelemetryCockpit,
-        Self::CalendarRibbonWeek,
-        Self::SolarDaylightArc,
-        Self::TourbillonSkeleton,
-        Self::VacuumTubeVuPlayer,
-        Self::SapphireComplicationRings,
-        Self::KyotoCalligraphyClock,
-        Self::HinokiBrassWeatherFocus,
-        Self::ArashiyamaVinylDeck,
-        Self::OrbitalHorizonClock,
-        Self::MissionVitalsStack,
-        Self::OrbitalDriftSpectrum,
-        Self::PrismaticAuroraRibbons,
-    ];
-
-    /// Curated gallery presentation order: puts the Artisan Collector showcase skins
-    /// up front across balanced 4-card pages.
-    pub const GALLERY_ORDER: [RainmeterSkinId; Self::COUNT] = [
-        // Page 1: Artisan Collector — Tourbillon Noir & Kyoto Zen
-        Self::TourbillonSkeleton,
-        Self::VacuumTubeVuPlayer,
-        Self::SapphireComplicationRings,
-        Self::KyotoCalligraphyClock,
-        // Page 2: Artisan Collector — Kyoto Hinoki & Orbital Telemetry MK-II
-        Self::HinokiBrassWeatherFocus,
-        Self::ArashiyamaVinylDeck,
-        Self::OrbitalHorizonClock,
-        Self::MissionVitalsStack,
-        // Page 3: Artisan Collector Finale + Flagship Horology
-        Self::OrbitalDriftSpectrum,
-        Self::PrismaticAuroraRibbons,
-        Self::AstrolabeHorology,
-        Self::CassetteDeckRetro,
-        // Page 4: Flagship Eclipse & Atmospheric
-        Self::SolarEclipseCorona,
-        // Page 5: Flagship Studio & Atmospheric
-        Self::AtmosphericWeather,
-        Self::TokyoKanjiPoster,
-        Self::HiFiTurntable,
-        Self::AuroraSilkBorealis,
-        // Page 6: Flagship Flight & Split-Flap
-        Self::TelemetryCockpit,
-        Self::FlipBoardSplit,
-        Self::GlassPrismPlayer,
-        Self::PrismMirrorEQ,
-        // Page 7: Flagship Solstice, Cyber & Synthwave
-        Self::SolarDaylightArc,
-        Self::CyberVisorHud,
-        Self::NeonTapeRibbon,
-        Self::PolarRadarScope,
-        // Page 8: Calendar & Classic Rainmeter Collection
-        Self::CalendarRibbonWeek,
-        Self::MondClock,
-        Self::JaxEditorial,
-        Self::AestheticScript,
-        // Pages 9-11: Classic Rainmeter Collection
-        Self::SwissTypoBar,
-        Self::CleartextMusic,
-        Self::VinylMinimal,
-        Self::VisBubbleRing,
-        Self::LanoSpectrum,
-        Self::WaveRibbon,
-        Self::SonderWeather,
-        Self::MinimalQuote,
-        Self::CleanSysLine,
-    ];
-
-    pub const fn idx(self) -> usize {
-        self as usize
-    }
-
-    pub fn from_idx(i: usize) -> Option<Self> {
-        Self::ALL.get(i).copied()
-    }
-
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::MondClock => "Mond Display",
-            Self::JaxEditorial => "JaxCore Stacked",
-            Self::AestheticScript => "Ageo Script",
-            Self::SwissTypoBar => "Simple Epoca",
-            Self::CleartextMusic => "Cleartext Pure",
-            Self::VinylMinimal => "Vinyl Sleeve",
-            Self::VisBubbleRing => "VisBubble Rings",
-            Self::LanoSpectrum => "Fountain Bars",
-            Self::WaveRibbon => "Ocean Wave",
-            Self::SonderWeather => "Sonder Weather",
-            Self::MinimalQuote => "Origami Editorial",
-            Self::CleanSysLine => "Circuitous Rings",
-            Self::AstrolabeHorology => "Celestial Astrolabe",
-            Self::FlipBoardSplit => "Fliqlo Split-Flap",
-            Self::TokyoKanjiPoster => "Tokyo Editorial",
-            Self::CyberVisorHud => "Cyber HUD Matrix",
-            Self::CassetteDeckRetro => "Retro Cassette",
-            Self::GlassPrismPlayer => "Lyric Prism",
-            Self::HiFiTurntable => "Hi-Fi Turntable",
-            Self::NeonTapeRibbon => "Synthwave Deck",
-            Self::SolarEclipseCorona => "Eclipse Corona",
-            Self::AuroraSilkBorealis => "Aurora Borealis",
-            Self::PrismMirrorEQ => "Prism Mirror EQ",
-            Self::PolarRadarScope => "Polar Radar",
-            Self::AtmosphericWeather => "Diorama Weather",
-            Self::TelemetryCockpit => "Avionics HUD",
-            Self::CalendarRibbonWeek => "Horizon Week",
-            Self::SolarDaylightArc => "Solstice Horizon",
-            Self::TourbillonSkeleton => "Tourbillon Skeleton",
-            Self::VacuumTubeVuPlayer => "Vacuum Tube Hi-Fi",
-            Self::SapphireComplicationRings => "Sapphire Complications",
-            Self::KyotoCalligraphyClock => "Kyoto Zen Serif",
-            Self::HinokiBrassWeatherFocus => "Hinoki Brass Dial",
-            Self::ArashiyamaVinylDeck => "Arashiyama Vinyl",
-            Self::OrbitalHorizonClock => "Orbital Azimuth",
-            Self::MissionVitalsStack => "Mission Telemetry",
-            Self::OrbitalDriftSpectrum => "Orbital Drift Deck",
-            Self::PrismaticAuroraRibbons => "Prismatic Ribbons",
-        }
-    }
-
-    pub fn subtitle(self) -> &'static str {
-        match self {
-            Self::MondClock => "Wide stencil weekday & hairline date",
-            Self::JaxEditorial => "Bold + light stacked editorial clock",
-            Self::AestheticScript => "Watermark day & calligraphy script",
-            Self::SwissTypoBar => "Floating analog dial + digital clock",
-            Self::CleartextMusic => "Pure typography, hover controls",
-            Self::VinylMinimal => "Album sleeve + spinning vinyl disc",
-            Self::VisBubbleRing => "Dual-ring circular audio spectrum",
-            Self::LanoSpectrum => "Gradient bars + peak-hold reflection",
-            Self::WaveRibbon => "Layered silk harmonic wave",
-            Self::SonderWeather => "Layered sun-cloud & thin temp",
-            Self::MinimalQuote => "Diagonal accent slash & serif motto",
-            Self::CleanSysLine => "Frameless CPU • RAM • BAT arcs",
-            Self::AstrolabeHorology => "Brass orbital dial, ecliptic sun & ticks",
-            Self::FlipBoardSplit => "Mechanical split-flap tiles & metal hinge",
-            Self::TokyoKanjiPoster => "Vertical Kanji weekday & hanko seal",
-            Self::CyberVisorHud => "Tactical reticles, 60s bar & split digits",
-            Self::CassetteDeckRetro => "Crystal tape shell, spinning reels & VU",
-            Self::GlassPrismPlayer => "Ambient cover halo, waveform & glass",
-            Self::HiFiTurntable => "Strobe vinyl platter & pivoting tonearm",
-            Self::NeonTapeRibbon => "Neon horizon deck & mirrored EQ bars",
-            Self::SolarEclipseCorona => "Blazing solar flares & bass halo ring",
-            Self::AuroraSilkBorealis => "4-layer northern lights silk curtains",
-            Self::PrismMirrorEQ => "36-band LED prism blocks & reflection",
-            Self::PolarRadarScope => "Sweeping phosphor beam & polar wave",
-            Self::AtmosphericWeather => "Sculpted live sky art & giant temp",
-            Self::TelemetryCockpit => "Needle gauges & live system waveform",
-            Self::CalendarRibbonWeek => "Rolling 7-day strip & illuminated today",
-            Self::SolarDaylightArc => "Live sun/moon daylight arc & greeting",
-            Self::TourbillonSkeleton => "Rose-gold bezel, exposed gears & moonphase",
-            Self::VacuumTubeVuPlayer => "Twin glowing tubes, dual VU needles & amp",
-            Self::SapphireComplicationRings => "Triple sapphire Weather, CPU & RAM dials",
-            Self::KyotoCalligraphyClock => "Hand-drawn ink circles, serif & hanko seal",
-            Self::HinokiBrassWeatherFocus => "Washi-brass sun weather + analog focus dial",
-            Self::ArashiyamaVinylDeck => "Walnut frame, spinning LP & terracotta EQ",
-            Self::OrbitalHorizonClock => "360° aerospace azimuth dial & mission clock",
-            Self::MissionVitalsStack => "Vertical aerospace CPU, RAM, Power & Solar",
-            Self::OrbitalDriftSpectrum => "Aerospace player bar + 40-band horizon EQ",
-            Self::PrismaticAuroraRibbons => "Faceted crystal wave ribbons & beat sparks",
-        }
-    }
-
-    pub fn category(self) -> RainmeterCategory {
-        match self {
-            Self::MondClock
-            | Self::JaxEditorial
-            | Self::AestheticScript
-            | Self::SwissTypoBar
-            | Self::AstrolabeHorology
-            | Self::FlipBoardSplit
-            | Self::TokyoKanjiPoster
-            | Self::CyberVisorHud
-            | Self::TourbillonSkeleton
-            | Self::KyotoCalligraphyClock
-            | Self::OrbitalHorizonClock => RainmeterCategory::DateClock,
-            Self::CleartextMusic
-            | Self::VinylMinimal
-            | Self::CassetteDeckRetro
-            | Self::GlassPrismPlayer
-            | Self::HiFiTurntable
-            | Self::NeonTapeRibbon
-            | Self::VacuumTubeVuPlayer
-            | Self::ArashiyamaVinylDeck
-            | Self::OrbitalDriftSpectrum => RainmeterCategory::Music,
-            Self::VisBubbleRing
-            | Self::LanoSpectrum
-            | Self::WaveRibbon
-            | Self::SolarEclipseCorona
-            | Self::AuroraSilkBorealis
-            | Self::PrismMirrorEQ
-            | Self::PolarRadarScope
-            | Self::PrismaticAuroraRibbons => RainmeterCategory::Visualizer,
-            Self::SonderWeather
-            | Self::MinimalQuote
-            | Self::CleanSysLine
-            | Self::AtmosphericWeather
-            | Self::TelemetryCockpit
-            | Self::CalendarRibbonWeek
-            | Self::SolarDaylightArc
-            | Self::SapphireComplicationRings
-            | Self::HinokiBrassWeatherFocus
-            | Self::MissionVitalsStack => RainmeterCategory::WeatherInfo,
-        }
-    }
-
-    pub fn default_pos(self) -> (i32, i32) {
-        match self {
-            Self::MondClock => (390, 76),
-            Self::JaxEditorial => (72, 76),
-            Self::AestheticScript => (400, 82),
-            Self::SwissTypoBar => (72, 86),
-            Self::CleartextMusic => (68, 560),
-            Self::VinylMinimal => (68, 536),
-            Self::VisBubbleRing => (512, 240),
-            Self::LanoSpectrum => (560, 564),
-            Self::WaveRibbon => (350, 566),
-            Self::SonderWeather => (948, 82),
-            Self::MinimalQuote => (380, 348),
-            Self::CleanSysLine => (868, 558),
-            Self::AstrolabeHorology => (485, 195),
-            Self::FlipBoardSplit => (425, 110),
-            Self::TokyoKanjiPoster => (92, 92),
-            Self::CyberVisorHud => (400, 86),
-            Self::CassetteDeckRetro => (64, 510),
-            Self::GlassPrismPlayer => (64, 536),
-            Self::HiFiTurntable => (64, 514),
-            Self::NeonTapeRibbon => (64, 548),
-            Self::SolarEclipseCorona => (500, 214),
-            Self::AuroraSilkBorealis => (520, 528),
-            Self::PrismMirrorEQ => (360, 534),
-            Self::PolarRadarScope => (508, 224),
-            Self::AtmosphericWeather => (892, 76),
-            Self::TelemetryCockpit => (800, 536),
-            Self::CalendarRibbonWeek => (395, 72),
-            Self::SolarDaylightArc => (836, 520),
-            Self::TourbillonSkeleton => (430, 86),
-            Self::VacuumTubeVuPlayer => (52, 408),
-            Self::SapphireComplicationRings => (816, 78),
-            Self::KyotoCalligraphyClock => (180, 74),
-            Self::HinokiBrassWeatherFocus => (154, 338),
-            Self::ArashiyamaVinylDeck => (746, 412),
-            Self::OrbitalHorizonClock => (56, 74),
-            Self::MissionVitalsStack => (1002, 68),
-            Self::OrbitalDriftSpectrum => (420, 480),
-            Self::PrismaticAuroraRibbons => (370, 504),
-        }
-    }
-
-    pub fn logical_size(self) -> (f32, f32) {
-        match self {
-            Self::MondClock => (500.0, 146.0),
-            Self::JaxEditorial => (280.0, 176.0),
-            Self::AestheticScript => (480.0, 164.0),
-            Self::SwissTypoBar => (400.0, 134.0),
-            Self::CleartextMusic => (340.0, 96.0),
-            Self::VinylMinimal => (360.0, 120.0),
-            Self::VisBubbleRing => (256.0, 256.0),
-            Self::LanoSpectrum => (560.0, 114.0),
-            Self::WaveRibbon => (580.0, 110.0),
-            Self::SonderWeather => (268.0, 126.0),
-            Self::MinimalQuote => (520.0, 100.0),
-            Self::CleanSysLine => (348.0, 108.0),
-            Self::AstrolabeHorology => (310.0, 310.0),
-            Self::FlipBoardSplit => (430.0, 170.0),
-            Self::TokyoKanjiPoster => (330.0, 260.0),
-            Self::CyberVisorHud => (480.0, 154.0),
-            Self::CassetteDeckRetro => (404.0, 162.0),
-            Self::GlassPrismPlayer => (410.0, 134.0),
-            Self::HiFiTurntable => (390.0, 154.0),
-            Self::NeonTapeRibbon => (420.0, 122.0),
-            Self::SolarEclipseCorona => (280.0, 280.0),
-            Self::AuroraSilkBorealis => (560.0, 142.0),
-            Self::PrismMirrorEQ => (560.0, 140.0),
-            Self::PolarRadarScope => (264.0, 264.0),
-            Self::AtmosphericWeather => (330.0, 152.0),
-            Self::TelemetryCockpit => (420.0, 136.0),
-            Self::CalendarRibbonWeek => (490.0, 116.0),
-            Self::SolarDaylightArc => (390.0, 146.0),
-            Self::TourbillonSkeleton => (320.0, 320.0),
-            Self::VacuumTubeVuPlayer => (320.0, 236.0),
-            Self::SapphireComplicationRings => (410.0, 152.0),
-            Self::KyotoCalligraphyClock => (380.0, 220.0),
-            Self::HinokiBrassWeatherFocus => (380.0, 188.0),
-            Self::ArashiyamaVinylDeck => (390.0, 184.0),
-            Self::OrbitalHorizonClock => (300.0, 300.0),
-            Self::MissionVitalsStack => (228.0, 364.0),
-            Self::OrbitalDriftSpectrum => (460.0, 146.0),
-            Self::PrismaticAuroraRibbons => (540.0, 148.0),
-        }
-    }
-
-    pub fn is_audio_reactive(self) -> bool {
-        matches!(
-            self,
-            Self::VisBubbleRing
-                | Self::LanoSpectrum
-                | Self::WaveRibbon
-                | Self::VinylMinimal
-                | Self::CassetteDeckRetro
-                | Self::GlassPrismPlayer
-                | Self::HiFiTurntable
-                | Self::NeonTapeRibbon
-                | Self::SolarEclipseCorona
-                | Self::AuroraSilkBorealis
-                | Self::PrismMirrorEQ
-                | Self::PolarRadarScope
-                | Self::VacuumTubeVuPlayer
-                | Self::ArashiyamaVinylDeck
-                | Self::OrbitalDriftSpectrum
-                | Self::PrismaticAuroraRibbons
-        )
-    }
-
-    pub fn uses_media(self) -> bool {
-        self.category() == RainmeterCategory::Music
-    }
-
-    pub fn uses_cover_art(self) -> bool {
-        matches!(
-            self,
-            Self::VinylMinimal
-                | Self::CassetteDeckRetro
-                | Self::GlassPrismPlayer
-                | Self::HiFiTurntable
-                | Self::NeonTapeRibbon
-                | Self::VacuumTubeVuPlayer
-                | Self::ArashiyamaVinylDeck
-                | Self::OrbitalDriftSpectrum
-        )
-    }
-
-    pub fn uses_system_telemetry(self) -> bool {
-        matches!(
-            self,
-            Self::CleanSysLine
-                | Self::TelemetryCockpit
-                | Self::SolarDaylightArc
-                | Self::SapphireComplicationRings
-                | Self::MissionVitalsStack
-        )
-    }
-
-    /// True for mechanical horology, radar, weather diorama, and ambient skins whose gears,
-    /// balance wheels, sweeping seconds, or silk waves animate continuously on the desktop
-    /// even when no audio is playing.
-    pub fn has_continuous_motion(self) -> bool {
-        matches!(
-            self,
-            Self::TourbillonSkeleton
-                | Self::AstrolabeHorology
-                | Self::OrbitalHorizonClock
-                | Self::FlipBoardSplit
-                | Self::WaveRibbon
-                | Self::SonderWeather
-                | Self::SolarEclipseCorona
-                | Self::AuroraSilkBorealis
-                | Self::PolarRadarScope
-                | Self::AtmosphericWeather
-                | Self::TelemetryCockpit
-        )
-    }
-
-    /// True for precision mechanical horology skins whose balance wheel & escapement benefit
-    /// from smooth 60 FPS motion when Eco 24 FPS mode is off.
-    pub fn is_mechanical_horology(self) -> bool {
-        matches!(
-            self,
-            Self::TourbillonSkeleton | Self::AstrolabeHorology | Self::OrbitalHorizonClock
-        )
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum RainmeterPackId {
-    TourbillonNoirPack,
-    KyotoHinokiPack,
-    OrbitalTelemetryPack,
-    TokyoEditorialPack,
-    AnalogHiFiPack,
-    CyberFlightPack,
-    SolarEclipsePack,
-    MondMinimal,
-    EditorialStudio,
-    ZenCalligraphy,
-    VisBubbleSetup,
-}
-
-impl RainmeterPackId {
-    pub const ALL: [RainmeterPackId; 11] = [
-        Self::TourbillonNoirPack,
-        Self::KyotoHinokiPack,
-        Self::OrbitalTelemetryPack,
-        Self::TokyoEditorialPack,
-        Self::AnalogHiFiPack,
-        Self::CyberFlightPack,
-        Self::SolarEclipsePack,
-        Self::MondMinimal,
-        Self::EditorialStudio,
-        Self::ZenCalligraphy,
-        Self::VisBubbleSetup,
-    ];
-
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::TourbillonNoirPack => "Tourbillon Noir",
-            Self::KyotoHinokiPack => "Kyoto Hinoki Atelier",
-            Self::OrbitalTelemetryPack => "Orbital Telemetry MK-II",
-            Self::TokyoEditorialPack => "Tokyo Studio",
-            Self::AnalogHiFiPack => "Analog Hi-Fi",
-            Self::CyberFlightPack => "Cyber Cockpit",
-            Self::SolarEclipsePack => "Solar Eclipse",
-            Self::MondMinimal => "Mond Minimal",
-            Self::EditorialStudio => "Jax Editorial",
-            Self::ZenCalligraphy => "Sonder Zen",
-            Self::VisBubbleSetup => "VisBubble Audio",
-        }
-    }
-
-    pub fn subtitle(self) -> &'static str {
-        match self {
-            Self::TourbillonNoirPack => "Tourbillon Skeleton + Tube Hi-Fi + Sapphire Rings",
-            Self::KyotoHinokiPack => "Kyoto Zen Serif + Hinoki Brass + Arashiyama Vinyl",
-            Self::OrbitalTelemetryPack => "Orbital Azimuth + Mission Telemetry + Drift EQ",
-            Self::TokyoEditorialPack => "Tokyo Kanji + Lyric Prism + Diorama Weather",
-            Self::AnalogHiFiPack => "Fliqlo Split-Flap + Turntable + Aurora",
-            Self::CyberFlightPack => "Cyber HUD + Retro Cassette + Avionics HUD",
-            Self::SolarEclipsePack => "Horizon Week + Eclipse Corona + Solstice Arc",
-            Self::MondMinimal => "Mond Clock + Cleartext + Lano Bars",
-            Self::EditorialStudio => "Jax Clock + Floating Vinyl + System Line",
-            Self::ZenCalligraphy => "Script Clock + Sonder Weather + Ocean Wave",
-            Self::VisBubbleSetup => "Simple Epoca + VisBubble Ring + Cleartext",
-        }
-    }
-
-    pub fn skins(self) -> &'static [RainmeterSkinId] {
-        match self {
-            Self::TourbillonNoirPack => &[
-                RainmeterSkinId::TourbillonSkeleton,
-                RainmeterSkinId::VacuumTubeVuPlayer,
-                RainmeterSkinId::SapphireComplicationRings,
-            ],
-            Self::KyotoHinokiPack => &[
-                RainmeterSkinId::KyotoCalligraphyClock,
-                RainmeterSkinId::HinokiBrassWeatherFocus,
-                RainmeterSkinId::ArashiyamaVinylDeck,
-            ],
-            Self::OrbitalTelemetryPack => &[
-                RainmeterSkinId::OrbitalHorizonClock,
-                RainmeterSkinId::MissionVitalsStack,
-                RainmeterSkinId::OrbitalDriftSpectrum,
-            ],
-            Self::TokyoEditorialPack => &[
-                RainmeterSkinId::TokyoKanjiPoster,
-                RainmeterSkinId::GlassPrismPlayer,
-                RainmeterSkinId::AtmosphericWeather,
-            ],
-            Self::AnalogHiFiPack => &[
-                RainmeterSkinId::FlipBoardSplit,
-                RainmeterSkinId::HiFiTurntable,
-                RainmeterSkinId::AuroraSilkBorealis,
-            ],
-            Self::CyberFlightPack => &[
-                RainmeterSkinId::CyberVisorHud,
-                RainmeterSkinId::CassetteDeckRetro,
-                RainmeterSkinId::TelemetryCockpit,
-            ],
-            Self::SolarEclipsePack => &[
-                RainmeterSkinId::CalendarRibbonWeek,
-                RainmeterSkinId::SolarEclipseCorona,
-                RainmeterSkinId::SolarDaylightArc,
-            ],
-            Self::MondMinimal => &[
-                RainmeterSkinId::MondClock,
-                RainmeterSkinId::CleartextMusic,
-                RainmeterSkinId::LanoSpectrum,
-            ],
-            Self::EditorialStudio => &[
-                RainmeterSkinId::JaxEditorial,
-                RainmeterSkinId::VinylMinimal,
-                RainmeterSkinId::CleanSysLine,
-            ],
-            Self::ZenCalligraphy => &[
-                RainmeterSkinId::AestheticScript,
-                RainmeterSkinId::SonderWeather,
-                RainmeterSkinId::WaveRibbon,
-            ],
-            Self::VisBubbleSetup => &[
-                RainmeterSkinId::SwissTypoBar,
-                RainmeterSkinId::VisBubbleRing,
-                RainmeterSkinId::CleartextMusic,
-            ],
-        }
-    }
-}
-
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct RainmeterSkinConfig {
-    pub enabled: bool,
-    pub pos: (i32, i32),
-    pub scale_pct: u16,
-    pub opacity_pct: u8,
-    pub color_rgb: u32,
-    pub accent_rgb: u32,
-    pub use_shadow: bool,
-}
-
-impl RainmeterSkinConfig {
-    pub fn default_for(id: RainmeterSkinId) -> Self {
-        let accent_rgb = match id {
-            RainmeterSkinId::MondClock => 0xF4D084,
-            RainmeterSkinId::JaxEditorial => 0xFF8A5B,
-            RainmeterSkinId::AestheticScript => 0xF7C88B,
-            RainmeterSkinId::SwissTypoBar => 0x6BE5B4,
-            RainmeterSkinId::CleartextMusic => 0x8CD8FF,
-            RainmeterSkinId::VinylMinimal => 0xF5A642,
-            RainmeterSkinId::VisBubbleRing => 0x70E1F5,
-            RainmeterSkinId::LanoSpectrum => 0xF5B041,
-            RainmeterSkinId::WaveRibbon => 0x9B8CFF,
-            RainmeterSkinId::SonderWeather => 0xFFD166,
-            RainmeterSkinId::MinimalQuote => 0xE6C79C,
-            RainmeterSkinId::CleanSysLine => 0x62E6A6,
-            RainmeterSkinId::AstrolabeHorology => 0xF2C97D,
-            RainmeterSkinId::FlipBoardSplit => 0xFF9F5A,
-            RainmeterSkinId::TokyoKanjiPoster => 0xE84855,
-            RainmeterSkinId::CyberVisorHud => 0x00F0FF,
-            RainmeterSkinId::CassetteDeckRetro => 0xFF7A45,
-            RainmeterSkinId::GlassPrismPlayer => 0x7CE8FF,
-            RainmeterSkinId::HiFiTurntable => 0xF5B959,
-            RainmeterSkinId::NeonTapeRibbon => 0xFF4FD8,
-            RainmeterSkinId::SolarEclipseCorona => 0xFF9E44,
-            RainmeterSkinId::AuroraSilkBorealis => 0x4CF2C8,
-            RainmeterSkinId::PrismMirrorEQ => 0x72C6FF,
-            RainmeterSkinId::PolarRadarScope => 0x3EF29B,
-            RainmeterSkinId::AtmosphericWeather => 0xFFD269,
-            RainmeterSkinId::TelemetryCockpit => 0x5AE8C8,
-            RainmeterSkinId::CalendarRibbonWeek => 0xF4B860,
-            RainmeterSkinId::SolarDaylightArc => 0xFFAE52,
-            RainmeterSkinId::TourbillonSkeleton => 0xD8A77A,
-            RainmeterSkinId::VacuumTubeVuPlayer => 0xFFAE42,
-            RainmeterSkinId::SapphireComplicationRings => 0xD9B57C,
-            RainmeterSkinId::KyotoCalligraphyClock => 0xC84B31,
-            RainmeterSkinId::HinokiBrassWeatherFocus => 0xC68B59,
-            RainmeterSkinId::ArashiyamaVinylDeck => 0xC4775A,
-            RainmeterSkinId::OrbitalHorizonClock => 0x56DCFF,
-            RainmeterSkinId::MissionVitalsStack => 0x52D8FF,
-            RainmeterSkinId::OrbitalDriftSpectrum => 0x5EE0FF,
-            RainmeterSkinId::PrismaticAuroraRibbons => 0x8CE8FF,
-        };
-        let color_rgb = match id {
-            RainmeterSkinId::HinokiBrassWeatherFocus | RainmeterSkinId::ArashiyamaVinylDeck => {
-                0x24201C
-            }
-            RainmeterSkinId::KyotoCalligraphyClock => 0xF7F1E3,
-            _ => 0xFFFFFF,
-        };
-        Self {
-            enabled: false,
-            pos: id.default_pos(),
-            scale_pct: 100,
-            opacity_pct: 96,
-            color_rgb,
-            accent_rgb,
-            use_shadow: true,
-        }
-    }
-
-    pub fn to_csv(&self) -> String {
-        format!(
-            "{},{},{},{},{},0x{:06X},0x{:06X},{}",
-            if self.enabled { 1 } else { 0 },
-            self.pos.0,
-            self.pos.1,
-            self.scale_pct.clamp(60, 180),
-            self.opacity_pct.clamp(25, 100),
-            self.color_rgb & 0x00FF_FFFF,
-            self.accent_rgb & 0x00FF_FFFF,
-            if self.use_shadow { 1 } else { 0 },
-        )
-    }
-
-    pub fn from_csv(id: RainmeterSkinId, s: &str) -> Self {
-        let mut out = Self::default_for(id);
-        let parts: Vec<&str> = s.split(',').collect();
-        if let Some(v) = parts.first() {
-            out.enabled = parse_bool(v);
-        }
-        if let (Some(xs), Some(ys)) = (parts.get(1), parts.get(2)) {
-            if let (Ok(x), Ok(y)) = (xs.trim().parse::<i32>(), ys.trim().parse::<i32>()) {
-                out.pos = (x.clamp(-300, 1500), y.clamp(-200, 950));
-            }
-        }
-        if let Some(v) = parts.get(3) {
-            if let Ok(sc) = v.trim().parse::<u16>() {
-                out.scale_pct = sc.clamp(60, 180);
-            }
-        }
-        if let Some(v) = parts.get(4) {
-            if let Ok(op) = v.trim().parse::<u8>() {
-                out.opacity_pct = op.clamp(25, 100);
-            }
-        }
-        if let Some(v) = parts.get(5) {
-            if let Some(rgb) = parse_hex_rgb(v) {
-                out.color_rgb = rgb;
-            }
-        }
-        if let Some(v) = parts.get(6) {
-            if let Some(rgb) = parse_hex_rgb(v) {
-                out.accent_rgb = rgb;
-            }
-        }
-        if let Some(v) = parts.get(7) {
-            out.use_shadow = parse_bool(v);
-        }
-        out
-    }
-}
-
-pub fn default_custom_skins() -> [RainmeterSkinConfig; RainmeterSkinId::COUNT] {
-    std::array::from_fn(|i| RainmeterSkinConfig::default_for(RainmeterSkinId::ALL[i]))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -7273,7 +6545,6 @@ impl DockUtilityWidgetConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            active_suite: String::new(),
             mode: TaskbarMode::AlwaysVisible,
             tb_theme: TaskbarTheme::LiquidGlassClear,
             pill_mode: PillMode::SplitPills,
@@ -7299,7 +6570,6 @@ impl Default for AppConfig {
             vitals_hover_fx: TaskbarVizStyle::Off,
             music_hover_fx: TaskbarVizStyle::Off,
             cc_hover_fx: TaskbarVizStyle::Off,
-            widgets_enabled: true,
             widgets_locked: false,
             widgets_monitor_idx: 0,
             secondary_display_enabled: true,
@@ -7532,8 +6802,6 @@ impl Default for AppConfig {
             w_hud: DockHudWidgetConfig::default(),
             w_util: DockUtilityWidgetConfig::default(),
 
-            custom_skins: default_custom_skins(),
-
             soundscape_track: SoundscapeTrack::Off,
             soundscape_volume_pct: 35,
             soundscape_pause_on_media: true,
@@ -7589,7 +6857,6 @@ impl AppConfig {
         self.dock_bar_enabled = true;
         self.clean_top_bar_enabled = true;
         self.onboarding_done = true;
-        self.widgets_enabled = false;
         self.wallpaper_enabled = false;
         self.tb_match_wallpaper = false;
         self.auto_check_updates = false;
@@ -7655,35 +6922,6 @@ impl AppConfig {
                     | TaskbarTheme::OneUiLightChips
                     | TaskbarTheme::OneUiDarkChips
             ),
-        }
-    }
-
-    pub fn any_custom_skin_enabled(&self) -> bool {
-        self.custom_skins.iter().any(|s| s.enabled)
-    }
-
-    pub fn any_continuous_custom_skin_enabled(&self) -> bool {
-        RainmeterSkinId::ALL
-            .iter()
-            .any(|&id| id.has_continuous_motion() && self.custom_skins[id.idx()].enabled)
-    }
-
-    pub fn any_mechanical_horology_skin_enabled(&self) -> bool {
-        RainmeterSkinId::ALL
-            .iter()
-            .any(|&id| id.is_mechanical_horology() && self.custom_skins[id.idx()].enabled)
-    }
-
-    pub fn apply_custom_skin_pack(&mut self, pack: RainmeterPackId) {
-        // Custom Skin Packs are full desktop layouts rendered independently of standard widgets;
-        // turning standard widgets off ensures zero overlap between a Pack and prior suite widgets.
-        self.widgets_enabled = false;
-        for (i, skin) in self.custom_skins.iter_mut().enumerate() {
-            let id = RainmeterSkinId::ALL[i];
-            skin.enabled = pack.skins().contains(&id);
-            if skin.enabled {
-                skin.pos = id.default_pos();
-            }
         }
     }
 
@@ -9857,7 +9095,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
             let key = k.trim();
             let val = v.trim();
             match key {
-                "active_suite" => cfg.active_suite = val.to_string(),
                 "mode" => cfg.mode = TaskbarMode::from_str(val),
                 "pill_mode" => cfg.pill_mode = PillMode::from_str(val),
                 "surface_mode" => cfg.surface_mode = SurfaceMode::from_str(val),
@@ -9912,7 +9149,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "vitals_hover_fx" => cfg.vitals_hover_fx = TaskbarVizStyle::from_str(val),
                 "music_hover_fx" => cfg.music_hover_fx = TaskbarVizStyle::from_str(val),
                 "cc_hover_fx" => cfg.cc_hover_fx = TaskbarVizStyle::from_str(val),
-                "widgets_enabled" => cfg.widgets_enabled = parse_bool(val),
                 "widgets_locked" => cfg.widgets_locked = parse_bool(val),
                 "widgets_monitor_idx" | "dt_monitor_idx" => {
                     if let Ok(v) = val.parse::<u8>() {
@@ -10488,12 +9724,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                                 }
                             }
                         }
-                    } else if let Some(idx_s) = key.strip_prefix("custom_skin_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            if let Some(id) = RainmeterSkinId::from_idx(idx) {
-                                cfg.custom_skins[idx] = RainmeterSkinConfig::from_csv(id, val);
-                            }
-                        }
                     }
                 }
             }
@@ -10686,7 +9916,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     let clean = |s: &str| s.replace(['\r', '\n'], " ");
     let mut out = String::new();
     out.push_str("[AutumnStudioV5]\n");
-    out.push_str(&format!("active_suite={}\n", clean(&cfg.active_suite)));
     out.push_str(&format!("mode={}\n", cfg.mode.as_str()));
     out.push_str(&format!("tb_theme={}\n", cfg.tb_theme.as_str()));
     out.push_str(&format!("pill_mode={}\n", cfg.pill_mode.as_str()));
@@ -10714,7 +9943,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("vitals_hover_fx={}\n", cfg.vitals_hover_fx.as_str()));
     out.push_str(&format!("music_hover_fx={}\n", cfg.music_hover_fx.as_str()));
     out.push_str(&format!("cc_hover_fx={}\n", cfg.cc_hover_fx.as_str()));
-    out.push_str(&format!("widgets_enabled={}\n", b(cfg.widgets_enabled)));
     out.push_str(&format!("widgets_locked={}\n", b(cfg.widgets_locked)));
     out.push_str(&format!("widgets_monitor_idx={}\n", cfg.widgets_monitor_idx));
     out.push_str(&format!(
@@ -11023,9 +10251,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("dock_hover_anim={}\n", cfg.dock_hover_anim.as_str()));
     out.push_str(&format!("dock_click_anim={}\n", cfg.dock_click_anim.as_str()));
     out.push_str(&format!("dock_idle_anim={}\n", cfg.dock_idle_anim.as_str()));
-    for (i, skin) in cfg.custom_skins.iter().enumerate() {
-        out.push_str(&format!("custom_skin_{}={}\n", i, skin.to_csv()));
-    }
     out.push_str(&format!("dock_sync_win_pins={}\n", b(cfg.dock_sync_win_pins)));
     let dcnt = cfg.mac_dock_pinned.len().min(MAX_PINNED_APPS);
     out.push_str(&format!("dock_pin_count={}\n", dcnt));
@@ -12036,7 +11261,6 @@ world_clock_cities=obsolete
         fs::write(&fake_local_wp, b"PNG").unwrap();
 
         let mut exported = AppConfig::default();
-        exported.active_suite = "slate_monochrome".to_string();
         exported.tb_theme = TaskbarTheme::KatanaGlassDock;
         exported.mac_dock_enabled = true;
         exported.widgets_24h = true;
@@ -12055,7 +11279,6 @@ world_clock_cities=obsolete
 
         let imported = import_setup_from_path(&setup_file, &current)
             .expect("import_setup_from_path must succeed");
-        assert_eq!(imported.active_suite, "slate_monochrome");
         assert_eq!(imported.tb_theme, TaskbarTheme::KatanaGlassDock);
         assert!(imported.mac_dock_enabled);
         assert!(imported.widgets_24h);

@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; obsolete widget/Rainmeter/Horology drawing engines and extended-desktop-widget preference schema are removed from the active build.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; CI for the Horology extraction is pending. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced; obsolete widget/Rainmeter/Horology renderers, extended-widget preferences and Rainmeter skin-pack preferences are removed from the active build.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay, widget/Rainmeter/Horology renderers and extended-widget preferences removed; dock configuration still needs extraction |
+| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay, widget/Rainmeter/Horology renderers and all desktop-suite preference schemas removed; dock configuration still needs extraction |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Latest Windows MSVC all-target check + test-binary compilation passed; full suite execution and runtime smoke test pending |
 
@@ -216,7 +216,7 @@ The two `settings_ui` test rows are omitted because their entire test module has
 ## 6. Suggested working order
 
 1. Run Windows MSVC CI for the Horology data-only schema extraction and renderer deletion.
-2. Continue trimming inactive `config.rs` widget/Rainmeter/suite/Horology preference schemas, preserving only fields used by the top bar, Quick Settings and shared menu-bar renderer.
+2. Continue trimming remaining inactive wallpaper/soundscape/smart-rule and old Studio configuration fields, while preserving top-bar visualizer, current-Windows-wallpaper color sampling and Quick Settings preferences.
 3. Inspect `mac_dock.rs` and `dock_themes.rs` to separate active top-bar/popover functionality from invisible bottom-dock and dock-only theme logic.
 4. Audit remaining fonts/icons and keep only assets loaded or embedded by the menu bar and tray.
 5. Run `cargo test --locked` and complete a manual Windows runtime smoke test for top bar, native taskbar, Quick Settings, Wi-Fi/Bluetooth, battery, clock, media controls, settings and tray quit.
@@ -229,7 +229,7 @@ Keep the app compiling after every slice.
 - Current tracked content: approximately 6.93 MiB (GitHub tree blob-size sum; not checkout size or release binary size).
 - Compared with baseline commit `97659ba`, 42 tracked files totalling 15,002,698 bytes (~14.31 MiB) have been removed. Baseline tree: 93 files / ~21.20 MiB; current tree: 55 files / ~6.93 MiB.
 - `README.md`, `assets/screenshots/`, `assets/live_scenes/`, and starter wallpaper media are intentionally absent. Do not recreate a README unless explicitly requested.
-- `src/desktop_widgets.rs`, Studio/updater/wallpaper/smart-rule/soundscape modules and legacy installers are removed. `src/widget_config.rs` remains for existing config compatibility; `src/widget_primitives.rs` is a narrowed presentation helper module.
+- `src/desktop_widgets.rs`, Studio/updater/wallpaper/smart-rule/soundscape modules, `src/widget_config.rs` and legacy installers are removed. `src/widget_primitives.rs` remains only for shared top-bar rendering primitives.
 - `AutumnWatchdog.exe` remains needed for crash/recovery and taskbar restoration.
 
 
@@ -248,3 +248,12 @@ Added `.github/workflows/autumnbar-ci.yml` to compile on `windows-latest` with t
 ### CI repair note
 
 The initial Windows CI run for this commit (`48613923249`) exposed one missing closing brace in `parse_config_body`: deleting the obsolete notes/world-clock parser branch had also removed the close for the final `custom_skin_*` fallback branch. This follow-up restores the missing delimiter; Windows CI is required to confirm the repair.
+
+### Latest Rainmeter preference cleanup — this commit
+
+- Deleted the `RainmeterCategory`, `RainmeterSkinId`, `RainmeterPackId` and `RainmeterSkinConfig` catalogue/configuration types (38 skin entries and 11 packs).
+- Removed `AppConfig.custom_skins`, its defaults, dead custom-skin helper methods, and the `custom_skin_*` INI reader/writer. Legacy keys are ignored on load.
+- Removed `active_suite` and `widgets_enabled` fields plus their INI persistence. The old active-suite diagnostic label was removed.
+- Simplified the display-change gate in `main.rs`: only the active `game_mode_pause` behavior remains; the deleted desktop-widget/Rainmeter overlay flags no longer gate it.
+- No menu-bar renderer or shared dock/bar configuration was intentionally removed in this slice.
+- Windows CI for preceding parser fix `e1f1e4b` passed all-target `cargo check` and test-binary compilation. CI for this commit is pending; full unit-test execution and interactive runtime smoke testing are still outstanding.

@@ -859,8 +859,7 @@ fn main() {
     diagnostics::record_event(
         "BOOT",
         &format!(
-            "suite={} dock={} game_safe={} minimized_cli={} start_min={}",
-            boxed.config.active_suite,
+            "dock={} game_safe={} minimized_cli={} start_min={}",
             boxed.config.mac_dock_enabled,
             boxed.config.game_mode_pause,
             minimized_on_start,
@@ -1826,10 +1825,7 @@ unsafe extern "system" fn global_wnd_proc(
                             schedule_pill_rechecks(state.hidden_hwnd);
                         }
                     } else {
-                        if state.config.widgets_enabled
-                            || state.config.any_custom_skin_enabled()
-                            || state.config.game_mode_pause
-                        {
+                        if state.config.game_mode_pause {
                             let game_fs = state.config.game_mode_pause
                                 && is_fullscreen_game_or_app_active();
                             state.game_mode_active = game_fs;
