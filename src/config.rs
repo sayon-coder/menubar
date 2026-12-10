@@ -22,8 +22,8 @@ use windows::Win32::System::Registry::{
     REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
 };
 use windows::Win32::UI::Controls::Dialogs::{
-    ChooseColorW, GetOpenFileNameW, GetSaveFileNameW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW,
-    OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+    ChooseColorW, GetOpenFileNameW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW,
+    OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OPENFILENAMEW,
 };
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::PropertiesSystem::{
@@ -5332,110 +5332,6 @@ pub fn load_config() -> AppConfig {
     load_config_from_path(&config_path())
 }
 
-/// Exports the active `AppConfig` to a portable `.autumn` / `.ini` file atomically.
-#[allow(dead_code)]
-pub fn export_setup_to_path(cfg: &AppConfig, dest: &Path) -> Result<(), String> {
-    let mut portable = cfg.clone();
-    let body = serialize_config_ini(&portable);
-    write_atomic_synced(dest, &body).map_err(|e| format!("Failed to write setup: {e}"))
-}
-
-/// Saves a safety backup (`config.pre_import.bak`) of the live config before importing a setup.
-#[allow(dead_code)]
-pub fn backup_config_before_import(current: &AppConfig) {
-    let bak = config_sibling_path(&config_path(), ".pre_import.bak");
-    let _ = write_atomic_synced(&bak, &serialize_config_ini(current));
-}
-
-/// Imports and validates a `.autumn` / `.ini` setup file while preserving local startup/review state.
-#[allow(dead_code)]
-pub fn import_setup_from_path(src: &Path) -> Result<AppConfig, String> {
-    let text = fs::read_to_string(src).map_err(|e| format!("Could not read setup file: {e}"))?;
-    if !has_valid_config_header(&text) {
-        return Err("Not a valid AutumnDeck setup file (missing [AutumnStudioV5] header).".to_string());
-    }
-    let is_v5 = text.contains("[AutumnStudioV5]");
-    let (mut imported, _, saw_dock_sync_flag) = parse_config_body(&text, is_v5);
-    if imported.tb_theme.uses_virtual_dock() {
-        imported.mac_dock_enabled = true;
-    } else if !imported.tb_theme.supports_super_dock() {
-        imported.mac_dock_enabled = false;
-    }
-
-    if !saw_dock_sync_flag || imported.dock_sync_win_pins {
-        let win_pins = read_windows_taskbar_pins();
-        if !win_pins.is_empty() {
-            imported.mac_dock_pinned = win_pins;
-            imported.dock_sync_win_pins = true;
-        }
-    }
-
-    Ok(imported)
-}
-
-/// Opens a native Windows Save dialog for exporting a `.autumn` setup file.
-#[allow(dead_code)]
-pub fn pick_export_setup_file(owner: HWND) -> Option<PathBuf> {
-    let mut buf = vec![0u16; 520];
-    let def_name = to_wide("AutumnDeck-Setup.autumn");
-    let copy_len = def_name.len().min(buf.len());
-    buf[..copy_len].copy_from_slice(&def_name[..copy_len]);
-    let filter = to_wide(
-        "AutumnDeck Setup (*.autumn;*.ini)\0*.autumn;*.ini\0All Files (*.*)\0*.*\0",
-    );
-    let title = to_wide("Export AutumnDeck Setup");
-    let def_ext = to_wide("autumn");
-    let mut ofn = OPENFILENAMEW {
-        lStructSize: size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: owner,
-        lpstrFilter: PCWSTR(filter.as_ptr()),
-        lpstrFile: PWSTR(buf.as_mut_ptr()),
-        nMaxFile: buf.len() as u32,
-        lpstrTitle: PCWSTR(title.as_ptr()),
-        lpstrDefExt: PCWSTR(def_ext.as_ptr()),
-        Flags: OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
-        ..Default::default()
-    };
-    let ok = unsafe { GetSaveFileNameW(&mut ofn).as_bool() };
-    if ok {
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        let s = String::from_utf16_lossy(&buf[..end]).trim().to_string();
-        if !s.is_empty() {
-            return Some(PathBuf::from(s));
-        }
-    }
-    None
-}
-
-/// Opens a native Windows Open dialog for importing a `.autumn` / `.ini` setup file.
-#[allow(dead_code)]
-pub fn pick_import_setup_file(owner: HWND) -> Option<PathBuf> {
-    let mut buf = vec![0u16; 520];
-    let filter = to_wide(
-        "AutumnDeck Setup (*.autumn;*.ini)\0*.autumn;*.ini\0All Files (*.*)\0*.*\0",
-    );
-    let title = to_wide("Import AutumnDeck Setup");
-    let mut ofn = OPENFILENAMEW {
-        lStructSize: size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: owner,
-        lpstrFilter: PCWSTR(filter.as_ptr()),
-        lpstrFile: PWSTR(buf.as_mut_ptr()),
-        nMaxFile: buf.len() as u32,
-        lpstrTitle: PCWSTR(title.as_ptr()),
-        Flags: OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR,
-        ..Default::default()
-    };
-    let ok = unsafe { GetOpenFileNameW(&mut ofn).as_bool() };
-    if ok {
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        let s = String::from_utf16_lossy(&buf[..end]).trim().to_string();
-        if !s.is_empty() {
-            return Some(PathBuf::from(s));
-        }
-    }
-    None
-}
-
 /// Opens a native Windows Open dialog for picking a custom dock icon (`.ico`, `.png`, `.jpg`, `.bmp`, `.webp`, `.exe`).
 pub fn pick_dock_icon_file(owner: HWND) -> Option<PathBuf> {
     let mut buf = vec![0u16; 520];
@@ -6962,35 +6858,6 @@ mod tests {
         let parsed_legacy = parse_config_body(legacy, true).0;
         assert_eq!(parsed_legacy.anim_fps, 60);
         assert_eq!(parsed_legacy.dock_anim_fps(), 60);
-    }
-
-    #[test]
-    fn export_and_import_setup_roundtrip_validation() {
-        let dir = std::env::temp_dir().join(format!(
-            "autumn_setup_export_import_{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let setup_file = dir.join("my_setup.autumn");
-        let mut exported = AppConfig::default();
-        exported.tb_theme = TaskbarTheme::KatanaGlassDock;
-        exported.mac_dock_enabled = true;
-        exported.widgets_24h = true;
-        exported.set_anim_fps(60);
-        exported.game_mode_pause = false;
-        export_setup_to_path(&exported, &setup_file).expect("export must succeed");
-        assert!(setup_file.is_file());
-        let imported = import_setup_from_path(&setup_file).expect("import must succeed");
-        assert_eq!(imported.tb_theme, TaskbarTheme::KatanaGlassDock);
-        assert!(imported.mac_dock_enabled);
-        assert!(imported.widgets_24h);
-        assert_eq!(imported.anim_fps, 60);
-        assert!(!imported.game_mode_pause);
-        let bad_file = dir.join("not_a_setup.txt");
-        fs::write(&bad_file, "hello world\nnot an autumn setup\n").unwrap();
-        assert!(import_setup_from_path(&bad_file).is_err());
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
