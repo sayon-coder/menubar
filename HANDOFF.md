@@ -373,3 +373,9 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - `src/mac_dock.rs` now imports the menu-bar palette module directly; palette resolution no longer depends on the taskbar overlay module.
 - The extracted module keeps wallpaper-matched palette and custom accent behavior. The old taskbar-styler visualizer and overlay drawing code remain separate and are not copied into the new module.
 - This is a preparatory refactor for deleting `taskbar_styler.rs`; fresh Windows CI is required.
+### Remove legacy bottom-dock FFT visualizer state
+
+- Removed `MacDockEngine::dock_viz`, its 12-band audio copy, per-frame hover physics and the bottom-dock `draw_taskbar_viz_in_rect_themed` rendering call.
+- `sync_audio_bands` still updates the top/menu-bar tray animation state; the independent popover/media surfaces remain. Only the old bottom-dock VU/particle/ripple visualizer was removed.
+- The top-bar palette functions are now in `menu_bar_palette.rs`, so `mac_dock.rs` no longer needs any `VizSnapshot`/`TaskbarStyler` types for this renderer.
+- Fresh Windows CI is required before treating the cleanup as verified.

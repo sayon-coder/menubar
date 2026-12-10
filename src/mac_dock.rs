@@ -2073,8 +2073,6 @@ pub struct MacDockEngine {
     active_menu_target: (HWND, RECT),
 
     dock_anim_phase: f32,
-    dock_viz: crate::taskbar_styler::VizSnapshot,
-    dock_audio_bands: [f32; 12],
     menu_open: bool,
 
     trash_items: i64,
@@ -2450,8 +2448,6 @@ impl MacDockEngine {
                 RECT { left: 0, top: 0, right: 1920, bottom: 1200 },
             ),
             dock_anim_phase: 0.0,
-            dock_viz: crate::taskbar_styler::VizSnapshot::default(),
-            dock_audio_bands: [0.0; 12],
             menu_open: false,
             trash_items: 0,
             trash_items_async: Arc::new(AtomicI64::new(0)),
@@ -3033,8 +3029,7 @@ impl MacDockEngine {
     }
 
     pub fn sync_audio_bands(&mut self, raw_bands: &[f32; 12]) {
-        self.dock_audio_bands = *raw_bands;
-        let had = self.tray_anim.has_audio_vu_energy() || self.dock_viz.has_energy();
+        let had = self.tray_anim.has_audio_vu_energy();
         let raw_active = raw_bands.iter().any(|&v| v.is_finite() && v > 0.008);
         self.tray_anim.update_audio_vu(raw_bands);
         if had || raw_active || self.tray_anim.has_audio_vu_energy() {
@@ -3268,8 +3263,7 @@ impl MacDockEngine {
             || dwell_waiting
             || (any_shown
                 && cfg.tb_show_fx
-                && cfg.tb_viz_style != crate::config::TaskbarVizStyle::Off
-                && self.dock_viz.has_energy());
+                && cfg.tb_viz_style != crate::config::TaskbarVizStyle::Off);
         let mut slow_33 = false;
         let ambient_live = is_ambient_animated_cfg(cfg);
         let ambient_idle = any_shown && (ambient_live || !self.flashing_hwnds.is_empty());
@@ -4160,50 +4154,6 @@ impl MacDockEngine {
         let has_flashes = !self.flashing_hwnds.is_empty();
         let any_hover = cfg.tb_hover_react && self.panes.iter().any(|p| p.hover_mix > 0.01);
         let ambient_live = is_ambient_animated_cfg(cfg);
-        let dock_fx_enabled = cfg.tb_show_fx
-            && cfg.tb_viz_style != crate::config::TaskbarVizStyle::Off;
-        if dock_fx_enabled {
-            let allow_amb = cfg.tb_ambient_anim && cfg.tb_viz_style.is_ambient_live();
-            self.dock_viz
-                .update_from_raw(&self.dock_audio_bands, dt, allow_amb);
-            let (hx, hy, hin, bw, bh) = self
-                .panes
-                .iter()
-                .find(|p| p.window_shown && p.hover_mix > 0.01)
-                .map(|p| {
-                    let w = (p.shelf_rect.right - p.shelf_rect.left).max(40) as f32;
-                    let h = (p.shelf_rect.bottom - p.shelf_rect.top).max(24) as f32;
-                    (p.cursor_axis_norm, 0.5f32, p.cursor_in_dock, w, h)
-                })
-                .unwrap_or((0.5, 0.5, false, 640.0, 56.0));
-            self.dock_viz.step_hover_physics(
-                cfg.tb_viz_style,
-                dt,
-                hx,
-                hy,
-                hin,
-                cfg.tb_hover_react,
-                bw,
-                bh,
-            );
-            if self.dock_viz.has_energy() || allow_amb {
-                let min_gap = Duration::from_millis(
-                    AppConfig::anim_frame_ms_for(cfg.dock_anim_fps())
-                        .saturating_sub(2)
-                        .max(6) as u64,
-                );
-                if now.duration_since(self.last_ambient_paint) >= min_gap {
-                    self.last_ambient_paint = now;
-                    for pane in &mut self.panes {
-                        if pane.window_shown && pane.slide_t > 0.25 {
-                            pane.dirty_paint = true;
-                        }
-                    }
-                }
-            }
-        } else if self.dock_viz.has_energy() {
-            self.dock_viz = crate::taskbar_styler::VizSnapshot::default();
-        }
         if any_hover || ambient_live || has_flashes {
             self.dock_anim_phase = (self.dock_anim_phase + dt * 1.45) % 628.3185;
             if ambient_live || has_flashes {
@@ -11445,10 +11395,6 @@ impl MacDockEngine {
                 && pane.island_rects_local.len() >= 2
                 && cfg.w_tray.card_style == DockSlotCardStyle::InheritTheme
                 && cfg.w_tray.custom_bg_rgb.is_some();
-            let dock_fx_enabled = cfg.tb_show_fx
-                && cfg.tb_viz_style != crate::config::TaskbarVizStyle::Off;
-            let vu_tricolor = crate::taskbar_styler::is_vu_tricolor_active(cfg);
-            let anchor_min = matches!(cfg.mac_dock_edge, MacDockEdge::Top | MacDockEdge::Left);
             for (island_idx, &island_r) in pane.island_rects_local.iter().enumerate() {
                 if multi_island_tray_tinted && island_idx + 1 == pane.island_rects_local.len() {
                     let mut tray_cfg = cfg.clone();
@@ -11485,45 +11431,7 @@ impl MacDockEngine {
                         click_ripple,
                     );
                 }
-                if dock_fx_enabled {
-                    let iw = (island_r.right - island_r.left).max(1.0);
-                    let ih = (island_r.bottom - island_r.top).max(1.0);
-                    let fx_rad = if spec.layout == DockLayoutKind::FullEdgeTaskbar {
-                        0.0
-                    } else {
-                        match spec.shape {
-                            DockShelfShape::Pill => {
-                                (cfg.corner_radius as f32 * u)
-                                    .clamp(0.0, 32.0 * u)
-                                    .min(iw.min(ih) * 0.48)
-                            }
-                            DockShelfShape::Tile => (cfg.corner_radius as f32 * u)
-                                .clamp(2.0 * u, 12.0 * u)
-                                .min(iw.min(ih) * 0.34),
-                            DockShelfShape::Chamfer => 6.0 * u,
-                            DockShelfShape::FloatingZero => 0.0,
-                        }
-                    };
-                    crate::taskbar_styler::draw_taskbar_viz_in_rect_themed(
-                        rt,
-                        self.d2d.as_ref(),
-                        island_r.left,
-                        island_r.top,
-                        island_r.right,
-                        island_r.bottom,
-                        (island_r.left, island_r.top, iw, ih),
-                        fx_rad,
-                        u,
-                        is_vertical,
-                        anchor_min,
-                        cfg.tb_viz_style,
-                        cfg.tb_viz_opacity,
-                        cfg.tb_viz_mirror,
-                        vu_tricolor,
-                        pal,
-                        &self.dock_viz,
-                    );
-                }
+
             }
 
             // Render ONE unified photorealistic floating tray+clock capsule for barless Clean & Minimal docks
