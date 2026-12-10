@@ -28,6 +28,7 @@ mod system_media;
 mod taskbar_hide;
 mod taskbar_styler;
 mod theme;
+mod updater; // UI data types remain referenced by the legacy, non-visible SettingsController.
 mod video_wallpaper;
 mod widgets_extra;
 mod widgets_phase2;
