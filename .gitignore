@@ -1,6 +1,11 @@
-# Build outputs & installers
+# Rust build outputs
 /target/
 /dist/
+
+# Local portable-mode application data
+/Data/
+
+# Native build and packaged artifacts
 *.exe
 *.dll
 *.old.*
@@ -11,17 +16,6 @@
 *.pdb
 *.res
 
-# Scratch & local test artifacts
+# Local diagnostics
+*.log
 panic.txt
-GEMINI_HANDOFF_PROMPT*.txt
-BUGS_AND_FIXES_PLAN.md
-BUG_FIXING_DISCUSSION.md
-AUTUMN_DECK_PLAN*.md
-verify_modular_widgets.*
-modular_verify_*.png
-Themes/
-Plus/
-Data/
-github recovery code/
-scratch/
-generate_screenshots.py
