@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 partially complete, Step 4–6 not started. `cargo check` is green.**
+Status: **Steps 1–3 complete; Steps 4–6 not started. Step 3 was committed on `work/autumnbar-menu-bar-only-2026-12`; verification is pending.**
 
 ---
 
@@ -27,12 +27,12 @@ the normal Windows taskbar untouched.
 |---|---|---|
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
-| 3 | Bar menu cleanup | 🟡 Label done, menu pruning **not** done |
+| 3 | Bar menu cleanup | ✅ Done — the empty-bar context menu is now menu-bar-only |
 | 4 | Delete products + wire-out | ❌ Not started |
 | 5 | Repo / asset cleanup | ❌ Not started |
 | 6 | Verify | 🟡 `cargo check` green; `cargo test` = 214 pass / 8 fail (see §7) |
 
-All files are uncommitted at handoff time; this snapshot is the baseline.
+The original main-branch snapshot was the baseline; the Step 3 cleanup is committed on the working branch named above.
 
 ---
 
@@ -102,24 +102,19 @@ Wiring in `src/main.rs`:
 
 ## 4. Remaining work
 
-### Step 3 (finish) — prune `show_empty_dock_menu`
+### Step 3 — completed ✅
 
-`src/mac_dock.rs:8500` onward. Keep only:
+`src/mac_dock.rs` — `show_empty_dock_menu` is now menu-bar-only. It retains only:
 
 - Task Manager, Show Desktop, File Explorer
-- `Menu Bar Position & Style` submenu (already present, keep)
+- `Menu Bar Position & Style` submenu
 - `Top Bar: Desktop Only (Hide in Apps)`
 - `Menu Bar Settings...`
 
-Remove: `append_dock_icon_size_submenu` (8564), `Dock Position` edge submenu (8566–8573),
-`Auto-Hide Behavior` submenu (8574–8580), the three `append_widget_customize_submenu` calls
-(8583–8585), `Reset All Widgets` (8586), `Add Dock Spacer` (8588–8590),
-`Sync Pins from Windows Taskbar` (8591), `Windows Taskbar Settings...` (8593).
-
-Also delete the now-unreachable `match cmd` arms for those IDs.
-
-Optional: `mac_dock.rs:5770` `DockSlotKind::StudioLauncher => "Studio"` and
-`mac_dock.rs:13112` `("Autumn Studio", ...)` — the dock never renders, so cosmetic only.
+Removed from this menu: dock icon sizing, Dock Position, Auto-Hide Behavior, widget customization/reset,
+dock spacers, Windows taskbar pin syncing, and Windows Taskbar Settings. The matching unreachable
+command arms and command IDs used only by this menu were also removed. Shared dock helpers and
+other context menus were left intact.
 
 ### Step 4 — Delete products and wire them out
 
