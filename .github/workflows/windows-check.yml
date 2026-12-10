@@ -1,0 +1,27 @@
+name: Windows build check
+
+on:
+  push:
+    branches:
+      - main
+      - "extract/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-check:
+    name: Cargo check (Windows MSVC)
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check application
+        run: cargo check --locked
