@@ -38,11 +38,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_SETTINGCHANGE,
 };
 
-use crate::soundscapes::SoundscapeTrack;
-use crate::widgets_extra::{
-    default_ext_widgets, default_notes_items, default_world_clock_cities, ExtWidgetConfig,
-    ExtWidgetId, EXT_WIDGET_COUNT,
-};
 
 const ABM_GETSTATE_CMD: u32 = 4;
 const ABS_AUTOHIDE_FLAG: isize = 1;
@@ -3718,7 +3713,6 @@ pub enum WidgetCanvasTarget {
     Music,
     ControlCenter,
     Apps,
-    Ext(ExtWidgetId),
 }
 
 impl WidgetCanvasTarget {
@@ -3727,8 +3721,7 @@ impl WidgetCanvasTarget {
             WidgetCanvasTarget::DateTime => 8,
             WidgetCanvasTarget::Vitals
             | WidgetCanvasTarget::Music
-            | WidgetCanvasTarget::ControlCenter
-            | WidgetCanvasTarget::Ext(_) => 6,
+            | WidgetCanvasTarget::ControlCenter => 6,
             WidgetCanvasTarget::Apps => 5,
         }
     }
@@ -3738,8 +3731,7 @@ impl WidgetCanvasTarget {
             WidgetCanvasTarget::DateTime => idx == ClockElemId::Card.idx(),
             WidgetCanvasTarget::Vitals
             | WidgetCanvasTarget::Music
-            | WidgetCanvasTarget::ControlCenter
-            | WidgetCanvasTarget::Ext(_) => idx == 5,
+            | WidgetCanvasTarget::ControlCenter => idx == 5,
             WidgetCanvasTarget::Apps => idx == 4,
         }
     }
@@ -3754,7 +3746,6 @@ impl WidgetCanvasTarget {
             WidgetCanvasTarget::Vitals => matches!(idx, 3 | 4),
             WidgetCanvasTarget::Music => matches!(idx, 0 | 3 | 4),
             WidgetCanvasTarget::ControlCenter => matches!(idx, 0 | 3 | 4),
-            WidgetCanvasTarget::Ext(_) => matches!(idx, 3 | 4),
         }
     }
 
@@ -3780,25 +3771,6 @@ impl WidgetCanvasTarget {
                 .get(idx)
                 .copied()
                 .unwrap_or("Elem"),
-            WidgetCanvasTarget::Ext(id) => {
-                let labels: [&str; 6] = match id {
-                    ExtWidgetId::Weather => ["City/Hdr", "Temp", "Details", "Icon/Pills", "Divider", "Card"],
-                    ExtWidgetId::SearchBar => ["Engine", "Query", "Hint", "Action", "Focus", "Card"],
-                    ExtWidgetId::Greeting => ["Greeting", "Quote", "Author", "Icon/Btns", "Divider", "Card"],
-                    ExtWidgetId::Network => ["Header", "Speed", "Stats", "Sparkline", "Divider", "Card"],
-                    ExtWidgetId::Gpu => ["Header", "Load", "Stats", "Bars", "Divider", "Card"],
-                    ExtWidgetId::AudioSwitcher => ["Header", "Volume", "Devices", "Controls", "Meter", "Card"],
-                    ExtWidgetId::Notes => ["Header", "Tasks", "Checks", "Buttons", "Divider", "Card"],
-                    ExtWidgetId::Calendar => ["Month", "Weekdays", "Days", "Today/Btn", "Agenda", "Card"],
-                    ExtWidgetId::Pomodoro => ["Header", "Timer", "Streak", "Ring/Btns", "Badge", "Card"],
-                    ExtWidgetId::WorldClock => ["Header", "Cities", "Times", "Buttons", "Dials", "Card"],
-                    ExtWidgetId::Clipboard => ["Header", "Snippets", "Length", "Rows/Btn", "Divider", "Card"],
-                    ExtWidgetId::Drives => ["Header", "Percent", "Space", "Rings/Bar", "Divider", "Card"],
-                    ExtWidgetId::Processes => ["Header", "App Name", "Memory", "Kill/Bars", "Divider", "Card"],
-                    ExtWidgetId::RecycleBin => ["Header", "Items", "Size", "Ring/Icon", "Buttons", "Card"],
-                };
-                labels.get(idx).copied().unwrap_or("Elem")
-            }
         }
     }
 
@@ -3809,7 +3781,6 @@ impl WidgetCanvasTarget {
             WidgetCanvasTarget::Music => "Music Canvas Editor".to_string(),
             WidgetCanvasTarget::ControlCenter => "Control Center Canvas Editor".to_string(),
             WidgetCanvasTarget::Apps => "Apps Dock Canvas Editor".to_string(),
-            WidgetCanvasTarget::Ext(id) => format!("{} Canvas Editor", id.short_title()),
         }
     }
 }
@@ -4640,7 +4611,6 @@ impl StudioTheme {
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct AppConfig {
-    pub active_suite: String,
     pub mode: TaskbarMode,
     pub tb_theme: TaskbarTheme,
     pub pill_mode: PillMode,
@@ -4850,12 +4820,6 @@ pub struct AppConfig {
     pub store_review_dismissed: bool,
     pub auto_check_updates: bool,
     pub last_update_check_epoch: u64,
-
-    // Phase 4: Extended Desktop Widgets Suite (14 widgets + Sticky Notes checklist + World Clock cities)
-    pub ext_widgets: [ExtWidgetConfig; EXT_WIDGET_COUNT],
-    pub notes_title: String,
-    pub notes_items: Vec<(bool, String)>,
-    pub world_clock_cities: [String; 4],
 
     // Phase 5: Virtual Mac Dock Engine (Pure Win32 Shell Hook + Direct2D)
     pub mac_dock_enabled: bool,
@@ -7288,8 +7252,7 @@ impl DockUtilityWidgetConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            active_suite: String::new(),
-            mode: TaskbarMode::AlwaysVisible,
+                    mode: TaskbarMode::AlwaysVisible,
             tb_theme: TaskbarTheme::LiquidGlassClear,
             pill_mode: PillMode::SplitPills,
             surface_mode: SurfaceMode::ClearTint,
@@ -7489,11 +7452,6 @@ impl Default for AppConfig {
             store_review_dismissed: false,
             auto_check_updates: true,
             last_update_check_epoch: 0,
-
-            ext_widgets: default_ext_widgets(),
-            notes_title: "NOTES & TO-DO".to_string(),
-            notes_items: default_notes_items(),
-            world_clock_cities: default_world_clock_cities(),
 
             mac_dock_enabled: true,
             menu_bar_only: true,
@@ -7953,10 +7911,6 @@ impl AppConfig {
             WidgetCanvasTarget::Music => *self.music_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
             WidgetCanvasTarget::ControlCenter => *self.cc_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
             WidgetCanvasTarget::Apps => *self.apps_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
-            WidgetCanvasTarget::Ext(id) => *self.ext_widgets[id.idx()]
-                .elem_transforms
-                .get(idx)
-                .unwrap_or(&ClockElemTransform::default()),
         }
     }
 
@@ -7969,7 +7923,6 @@ impl AppConfig {
             WidgetCanvasTarget::Music => &mut self.music_elem_transforms[i],
             WidgetCanvasTarget::ControlCenter => &mut self.cc_elem_transforms[i],
             WidgetCanvasTarget::Apps => &mut self.apps_elem_transforms[i],
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].elem_transforms[i],
         }
     }
 
@@ -7982,7 +7935,6 @@ impl AppConfig {
             WidgetCanvasTarget::Music => &self.music_elem_fonts[i],
             WidgetCanvasTarget::ControlCenter => &self.cc_elem_fonts[i],
             WidgetCanvasTarget::Apps => &self.apps_elem_fonts[i],
-            WidgetCanvasTarget::Ext(id) => &self.ext_widgets[id.idx()].elem_fonts[i],
         }
     }
 
@@ -7995,7 +7947,6 @@ impl AppConfig {
             WidgetCanvasTarget::Music => &mut self.music_elem_fonts[i],
             WidgetCanvasTarget::ControlCenter => &mut self.cc_elem_fonts[i],
             WidgetCanvasTarget::Apps => &mut self.apps_elem_fonts[i],
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].elem_fonts[i],
         }
     }
 
@@ -8017,7 +7968,6 @@ impl AppConfig {
             WidgetCanvasTarget::Vitals => self.vitals_horology,
             WidgetCanvasTarget::Music => self.music_horology,
             WidgetCanvasTarget::ControlCenter => self.cc_horology,
-            WidgetCanvasTarget::Ext(id) => self.ext_widgets[id.idx()].horology,
         }
     }
 
@@ -8031,7 +7981,6 @@ impl AppConfig {
             WidgetCanvasTarget::Vitals => &mut self.vitals_horology,
             WidgetCanvasTarget::Music => &mut self.music_horology,
             WidgetCanvasTarget::ControlCenter => &mut self.cc_horology,
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].horology,
         }
     }
 
@@ -8045,7 +7994,6 @@ impl AppConfig {
             WidgetCanvasTarget::Vitals => vitals_style_horology(self.vitals_style),
             WidgetCanvasTarget::ControlCenter => cc_style_horology(self.cc_tile_style),
             WidgetCanvasTarget::Apps => apps_style_horology(self.apps_tile_shape),
-            WidgetCanvasTarget::Ext(id) => self.ext_widgets[id.idx()].theme.horology_theme(),
         }
     }
 
@@ -8152,10 +8100,6 @@ impl AppConfig {
                     self.cc_glass_alpha = card_glass;
                     self.cc_corner_radius = card_rad;
                 }
-                WidgetCanvasTarget::Ext(id) => {
-                    self.ext_widgets[id.idx()].glass_alpha = card_glass;
-                    self.ext_widgets[id.idx()].corner_radius = card_rad;
-                }
             }
         } else if !is_box {
             *self.canvas_elem_font_mut(target, idx) = font_name.to_string();
@@ -8168,9 +8112,6 @@ impl AppConfig {
         self.vitals_hover_fx = fx;
         self.music_hover_fx = fx;
         self.cc_hover_fx = fx;
-        for w in &mut self.ext_widgets {
-            w.hover_fx = fx;
-        }
     }
 
     #[inline]
@@ -8246,7 +8187,7 @@ impl AppConfig {
             || self.vitals_match_wallpaper
             || self.music_match_wallpaper
             || self.cc_match_wallpaper
-            || self.ext_widgets.iter().any(|w| w.match_wallpaper)
+
     }
 
     pub fn apply_taskbar_theme_preset(&mut self, theme: TaskbarTheme) {
