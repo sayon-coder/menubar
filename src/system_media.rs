@@ -47,7 +47,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::{
-    eCommunications, eConsole, eMultimedia, eRender, ERole,
+    eCapture, eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive, ERole,
     IAudioSessionControl2, IAudioSessionManager2, IDeviceTopology, IMMDeviceEnumerator,
     MMDeviceEnumerator, DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATE_UNPLUGGED,
 };
