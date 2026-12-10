@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-11
-Status: **Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer, old app-list persistence, dormant watchdog update staging, the old Taskbar Styler renderer and TAP DLL build have been removed. `taskbar_styler.rs` is a 52-line inert compatibility shell; `legacy_restore.rs` preserves cleanup/recovery for old TAP/taskbar states. Current Windows desktop-wallpaper sampling remains only for translucent bar surfaces. Windows CI run `48642892317` compiled all targets but failed one watchdog test because the extracted WindowsApps path matcher over-escaped separators. The matcher is corrected here and the stale TAP-log diagnostic is removed. Fresh CI is pending. Interactive Windows smoke testing remains outstanding.**
+Status: **Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer, old app-list persistence, dormant watchdog update staging, the old Taskbar Styler renderer and TAP DLL build have been removed. `taskbar_styler.rs` is a 52-line inert compatibility shell; `legacy_restore.rs` preserves cleanup/recovery for old TAP/taskbar states. Current Windows desktop-wallpaper sampling remains only for translucent bar surfaces. Windows MSVC CI run `48643367835` passed `cargo check --locked --all-targets` and all 101 unit tests after correcting the shared WindowsApps path check and removing the stale TAP-log diagnostic. This commit removes the final 52-line TaskbarStyler compatibility shell and its dead controller/TAP/pill timer paths; a fresh Windows CI run is required. Interactive Windows smoke testing remains outstanding. Interactive Windows smoke testing remains outstanding.**
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Legacy products and heavyweight taskbar styler/TAP renderer removed; inert compatibility façade and old-install recovery retained |
+| 4 | Delete products + wire-out | 🟡 Legacy products, taskbar styler/TAP renderer, compatibility shell and dead controller paths removed; old-install recovery retained |
 | 5 | Repo / asset cleanup | 🟡 Partial — README/showcase assets, duplicate utilities, installer scripts, unused fonts and TAP C++ source/build stage removed; privacy disclosure updated |
 | 6 | Verify | 🟡 Windows MSVC compile passed on `728fc25`; 110 tests passed / 2 failed due dock slots still being built in menu-bar-only mode; fresh run pending |
 
@@ -402,3 +402,11 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Corrected the helper to detect the `windowsapps` path segment case-insensitively. The main test already exercises a normal WindowsApps path and should now pass.
 - Removed the remaining `[TapDiagLogTail]` diagnostic section that looked for the obsolete `%TEMP%\\autumn_tap_diag.log` emitted by the retired TAP renderer.
 - Fresh Windows MSVC CI for this corrective commit is required before treating the extraction as verified.
+### Remove the final TaskbarStyler compatibility layer — current commit
+
+- Removed `TaskbarStyler` from `AppState`, startup construction, imports and `main.rs`; deleted `src/taskbar_styler.rs` rather than retaining a no-op façade.
+- Removed dead `WM_APP_PILLS_READY` / `WM_APP_TAP_READY` handlers, five-second taskbar pill sync timer, three pill remeasure timers, UIA tray-pill reorder/location tracking and associated helper functions.
+- Removed old overlay/glass window hit-test/paint handling, obsolete bottom taskbar overlay/VU visualizer tick state and no-op styling calls from mode evaluation, display/preferences changes, edge peek and shutdown. The active bar renderer (`mac_dock.rs` + `menu_bar_palette.rs`) and its live VU meter remain.
+- Simplified boot settling to check only the native Windows taskbar. `update_viz_timer` schedules animation only for the top bar's live tray VU meter; elemental menu-bar effects continue to use `TaskbarVizStyle` through `menu_bar_palette.rs`.
+- Preserved `TaskbarHider` for required top-bar work-area reservation and restoration of native taskbar state left damaged by older installs or an abnormal exit. Preserved `legacy_restore.rs` and `AutumnWatchdog.exe` for recovery.
+- Previous Windows MSVC CI run `48643367835` passed `cargo check --locked --all-targets` and 101 unit tests on parent `bdc99af`. This controller cleanup requires a fresh Windows CI run and manual Windows runtime testing.
