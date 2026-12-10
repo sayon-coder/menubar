@@ -782,7 +782,6 @@ impl DockThumbPopup {
         }
         self.icon_cache.clear();
         if let Some(ref rt) = self.dc_rt {
-            crate::realistic_pbr::evict_rt(rt);
             crate::dock_themes::evict_luxury_hud_rt(rt);
         }
         self.dc_rt = None;
@@ -1277,8 +1276,7 @@ impl DockThumbPopup {
                 let _ = BitBlt(hdc_win, 0, 0, cw, ch, Some(self.surface.mem_dc), 0, 0, SRCCOPY);
             } else {
                 if let Some(ref rt) = self.dc_rt {
-                    crate::realistic_pbr::evict_rt(rt);
-                    crate::dock_themes::evict_luxury_hud_rt(rt);
+                            crate::dock_themes::evict_luxury_hud_rt(rt);
                 }
                 self.dc_rt = None;
                 self.icon_cache.clear();
@@ -3499,7 +3497,6 @@ impl MacDockEngine {
         self.proc_cache.clear();
         self.solid_brush = None;
         if let Some(ref rt) = self.dc_rt {
-            crate::realistic_pbr::evict_rt(rt);
             crate::dock_themes::evict_luxury_hud_rt(rt);
         }
         self.dc_rt = None;
@@ -11114,8 +11111,7 @@ impl MacDockEngine {
         };
         if !ok {
             if let Some(ref rt) = self.dc_rt {
-                crate::realistic_pbr::evict_rt(rt);
-                crate::dock_themes::evict_luxury_hud_rt(rt);
+                    crate::dock_themes::evict_luxury_hud_rt(rt);
             }
             pane.backdrop_bmp = None;
             self.solid_brush = None;

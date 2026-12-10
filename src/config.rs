@@ -3015,33 +3015,6 @@ impl DockArtLayer {
         DockArtLayer::StarfieldWarp,
     ];
 
-    pub fn pbr_material(self) -> Option<crate::realistic_pbr::PbrMaterial> {
-        use crate::realistic_pbr::PbrMaterial;
-        match self {
-            DockArtLayer::CrystalWater | DockArtLayer::OceanTideFoam | DockArtLayer::TranquilKoiPond => {
-                Some(PbrMaterial::CalmOceanLagoon)
-            }
-            DockArtLayer::RainWindowGlass => Some(PbrMaterial::RainyWindowpane),
-            DockArtLayer::BrushedTitanium | DockArtLayer::VacuumTubeHiFi | DockArtLayer::CassetteDeck1984 => {
-                Some(PbrMaterial::BrushedTitanium)
-            }
-            DockArtLayer::OiledWalnutWood | DockArtLayer::SwissGuilloche => {
-                Some(PbrMaterial::VintageWalnutBrass)
-            }
-            DockArtLayer::AbyssalTrench => Some(PbrMaterial::DeepAbyssalTrench),
-            DockArtLayer::GlacierCrystalIce => Some(PbrMaterial::NordicGlacialIce),
-            DockArtLayer::SaddleLeather => Some(PbrMaterial::ExecutiveLeatherLinen),
-            DockArtLayer::ForestSunbeams | DockArtLayer::ZenCalmMist => {
-                Some(PbrMaterial::AlpineForestMist)
-            }
-            DockArtLayer::CarbonWeave => Some(PbrMaterial::IndustrialCarbonSteel),
-            DockArtLayer::GoldenHourHorizon => Some(PbrMaterial::GoldenHourHorizon),
-            DockArtLayer::CarraraMarble => Some(PbrMaterial::CarraraMarbleGold),
-            DockArtLayer::WarmLinenDusk => Some(PbrMaterial::WovenLinenCalm),
-            _ => None,
-        }
-    }
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockArtLayer::Quartz => "quartz",

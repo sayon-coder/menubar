@@ -794,25 +794,6 @@ impl ThemePalette {
         Some(p)
     }
 
-    fn for_pbr_material(mat: crate::realistic_pbr::PbrMaterial) -> Option<Self> {
-        use crate::realistic_pbr::PbrMaterial;
-        let key = match mat {
-            PbrMaterial::CalmOceanLagoon => "calm_ocean_lagoon",
-            PbrMaterial::RainyWindowpane => "rainy_windowpane",
-            PbrMaterial::BrushedTitanium => "brushed_titanium_hifi",
-            PbrMaterial::VintageWalnutBrass => "vintage_walnut_brass",
-            PbrMaterial::DeepAbyssalTrench => "deep_abyssal_trench",
-            PbrMaterial::NordicGlacialIce => "nordic_glacial_ice",
-            PbrMaterial::ExecutiveLeatherLinen
-            | PbrMaterial::CarraraMarbleGold
-            | PbrMaterial::WovenLinenCalm => "studio_executive_leather",
-            PbrMaterial::AlpineForestMist => "alpine_forest_mist",
-            PbrMaterial::IndustrialCarbonSteel => "industrial_carbon_steel",
-            PbrMaterial::GoldenHourHorizon => "golden_hour_horizon",
-        };
-        Self::for_realistic_theme(key)
-    }
-
     /// Curated artistic native palette for each Date & Time widget style (replacing flat monochrome amber).
     /// Curated artistic native palette for each Music Bar widget style (including PBR material alignment).
     pub fn from_accent_rgb(rgb_u32: u32) -> Self {

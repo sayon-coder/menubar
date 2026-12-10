@@ -4751,8 +4751,7 @@ impl TrayOverlayState {
                 break;
             }
             if let Some(ref rt) = *dc_rt_slot {
-                crate::realistic_pbr::evict_rt(rt);
-            }
+                    }
             *dc_rt_slot = None;
             if attempt == 1 {
                 return;

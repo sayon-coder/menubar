@@ -359,3 +359,11 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Added `menu_bar_mode_constructor_allocates_no_taskbar_resources` to `src/taskbar_styler.rs`.
 - It asserts the AutumnBar constructor creates no glass/blur HWNDs, no shared-memory TAP map/view, no secondary overlay states, no D2D factory/render target, and reports no taskbar TAP connection or visualizer energy.
 - Verified runtime-isolation commit `67b99a1` with Windows MSVC CI run `48634918947`: `cargo check --locked --all-targets` succeeded; `cargo test --locked` passed 112 AutumnDeck tests and 1 watchdog test. This new regression test requires one additional CI run.
+### Remove heavyweight PBR renderer from the menu-bar build
+
+- Removed `src/realistic_pbr.rs` (approximately 99 KB of CPU texture baking, Direct2D PBR surfaces, bevels and interactive surface physics).
+- Removed the PBR material branch from `draw_dock_shelf_and_art_with_ripple`; the legacy bottom-dock renderer now uses its existing generic shelf/art rendering path instead of allocating PBR material textures. This path is not used by the AutumnBar top menu bar.
+- Removed `DockArtLayer::pbr_material`, the now-unused `ThemePalette::for_pbr_material` bridge and all PBR cache eviction calls from the controller, dock engine and legacy taskbar styler.
+- Kept `ThemePalette::for_realistic_theme` and its string-keyed palette definitions because `dock_themes.rs::dock_palette` still uses those colors for theme palette presentation. This does not require the PBR bitmap/Direct2D renderer.
+- The top menu bar renderer and Control Center/clock popover code were not modified by this PBR removal.
+- Windows CI is required to verify compilation/tests after this extraction. Manual top-bar, theme and popover smoke tests remain required on the user's Windows PC.
