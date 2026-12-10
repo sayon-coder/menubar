@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 complete; Step 4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed from the runtime. `SoundscapeTrack` remains as a config-serialization enum only. Windows CI run `48596208399` found five E0061 errors in the boot-settle unit test after the wallpaper argument was removed; the test has been updated to the three-argument contract in the current commit. Re-run Windows MSVC CI before continuing. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–3 complete; Step 4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed from the runtime. `SoundscapeTrack` remains as a config-serialization enum only. Windows CI run `48596208399` found five E0061 errors in the boot-settle unit test after the wallpaper argument was removed; the test has been updated to the three-argument contract. Follow-up CI run `48596769287` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run`. The full test suite is not run by CI, and manual runtime smoke testing remains outstanding.
 
 ---
 
@@ -154,7 +154,7 @@ Still pending:
 
 ### Step 6 — Verify
 
-- Windows MSVC CI run `48594026073` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for the Studio/updater cleanup commit. This media-engine removal requires a new CI run.
+- Windows MSVC CI run `48594026073` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for the Studio/updater cleanup commit. Follow-up run `48596769287` also passed those two checks after the wallpaper/media-engine removal and boot-settle test fix.
 - CI currently compiles test binaries without executing the full test suite. Historical pre-refactor result was 214 passed / 8 failed; two failures belonged to the deleted Studio module and six dock-layout failures remain historical until tests are rerun.
 - Manual runtime smoke test remains outstanding: top bar rendering, native Windows taskbar untouched, menus/popovers/clock, settings live apply, tray quit and Start-with-Windows.
 
@@ -195,16 +195,16 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Run Windows MSVC CI for the current media-engine removal commit and fix all compile errors before continuing.
-2. Extract only the Quick Settings/status-bar functionality still needed from `desktop_widgets.rs`; then audit the dock, Rainmeter, suites, themes, icon/font assets and unused config keys. Keep the repository compiling after each slice.
+1. Windows MSVC CI has passed for the wallpaper/media-engine removal commit. Run it again after each following refactor.
+2. Extract only the Quick Settings/status-bar functionality still needed from `desktop_widgets.rs`; then remove the unused desktop-widget overlay and audit dock, Rainmeter, suites, themes, icon/font assets and inert config keys. Keep the repository compiling after each slice.
 3. Rerun `cargo test --locked` after reconciling the historical six dock-layout failures, then perform a manual Windows runtime smoke test.
 
 Keep the app compiling after every slice.
 
 ## 8. Repository snapshot after cleanup (2026-12-10)
 
-- Tracked files after the media-engine deletion: 53.
-- Tracked content after the media-engine deletion: approximately 7.64 MiB (GitHub blob-size sum; not checkout size or executable size).
+- Tracked files after the media-engine deletion and test fix: 53.
+- Tracked content: approximately 7.64 MiB (GitHub blob-size sum; not checkout size or executable size).
 - Compared with the original baseline tree, 36 tracked files totalling approximately 13 MiB have been removed so far; refresh exact totals if another cleanup commit is made.
 - `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
 - Wallpaper runtime modules and bundled media have been removed; old config keys remain inert for backwards-compatible parsing.
