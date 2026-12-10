@@ -7611,6 +7611,7 @@ impl AppConfig {
         self.onboarding_done = true;
         self.widgets_enabled = false;
         self.wallpaper_enabled = false;
+        self.tb_match_wallpaper = false;
         self.auto_check_updates = false;
         self.smart_rules_enabled = false;
         if self.mac_dock_hide == MacDockHideMode::StealthHide {

@@ -113,7 +113,7 @@ Wiring in `src/main.rs`:
 
 Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, widget customization, Reset All Widgets, Add Dock Spacer, Sync Pins from Windows Taskbar and Windows Taskbar Settings. Removed the corresponding now-unreachable command handlers for dock positioning/hide modes, spacer/pin sync and dock exit.
 
-The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. No runtime or test claim is made from these source-only edits: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating them as verified.
+The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. The new Menu Bar settings panel no longer exposes desktop-wallpaper tint, and `apply_menu_bar_edition()` explicitly disables that wallpaper-dependent option. No runtime or test claim is made from these source-only edits: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating them as verified.
 
 ### Step 4 audit — dependency map (product removals not yet started)
 
