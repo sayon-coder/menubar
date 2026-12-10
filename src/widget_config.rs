@@ -1409,7 +1409,7 @@ pub fn search_engine_name(mode_idx: u8) -> &'static str {
     SEARCH_ENGINES[idx].0
 }
 
-fn encode_search_query(q: &str) -> String {
+pub fn encode_search_query(q: &str) -> String {
     let mut out = String::with_capacity(q.len() * 2);
     for b in q.as_bytes() {
         match *b {

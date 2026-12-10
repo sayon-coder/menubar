@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced.** Wallpaper, Studio, updater and soundscape runtimes are removed; the desktop overlay is detached from startup. Serializable extended-widget IDs/themes/configuration, font style, notes and world-clock data have been extracted into `widget_config.rs`. A generated import-list error was found and corrected in this follow-up commit; Windows CI for the corrected config split is pending. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced; config extraction is under CI repair.** Wallpaper, Studio, updater and soundscape runtimes are removed; the desktop overlay is detached from startup. Serializable extended-widget data now lives in `widget_config.rs`. Windows CI run `48606546107` exposed one missing `encode_search_query` import and three legacy module-path visibility errors; this follow-up makes the helper public and restores compatibility re-exports. Re-run CI before proceeding.
 
 ---
 
@@ -116,6 +116,8 @@ Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, wid
 The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. The new Menu Bar settings panel no longer exposes desktop-wallpaper tint, and `apply_menu_bar_edition()` explicitly disables that wallpaper-dependent option. No runtime or test claim is made from these source-only edits: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating them as verified.
 
 ### Step 4 — Legacy product runtime removal (partial) ✅
+
+**CI follow-up (run `48606546107`, failed).** `cargo check --locked --all-targets` reported one missing `encode_search_query` import and visibility errors because `ExtWidgetTheme` and `ExtWidgetConfig` were moved away from the legacy `widgets_extra` module path. The current follow-up exports those two types from the legacy path and imports/exports the query encoder from `widget_config.rs`. Re-run Windows MSVC CI before proceeding.
 
 Removed from `src/main.rs` and the repository:
 

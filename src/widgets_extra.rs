@@ -48,11 +48,11 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows_numerics::Vector2;
 
 use crate::config::{AppConfig, ClockAlign, ClockElemTransform, TaskbarVizStyle};
+pub use crate::widget_config::{ExtWidgetConfig, ExtWidgetTheme};
 use crate::widget_config::{
-    ExtWidgetId, ExtWidgetTheme, ExtFontStyle, WORLD_CLOCK_CITIES,
-    world_clock_preset_cities, resolve_world_clock_city, resolve_world_clock_slots,
-    format_utc_offset, ExtWidgetConfig, SEARCH_ENGINES, search_engine_name,
-    widget_feature_spec,
+    ExtWidgetId, ExtFontStyle, WORLD_CLOCK_CITIES, world_clock_preset_cities,
+    resolve_world_clock_city, resolve_world_clock_slots, format_utc_offset,
+    SEARCH_ENGINES, search_engine_name, widget_feature_spec, encode_search_query,
 };
 use crate::desktop_widgets::{
     begin_elem_xf_slot, chrono_local, create_linear_grad, draw_shadowed_text, end_elem_xf_slot,
