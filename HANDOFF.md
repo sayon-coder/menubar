@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-11
-Status: **Current Windows MSVC CI compiles all targets. Commit `4f263b9` added the required `menu_bar_only` guard in `MacDockEngine::rebuild_slots()`, preserving foreground-app state and top-bar monitor panes while suppressing bottom-dock slot construction. Its full test run then reached 106 passed / 6 failed because six legacy bottom-dock test fixtures still inherited the new menu-bar-only default; those fixtures are now explicitly opting into the legacy dock mode. Fresh CI is pending.** Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer and old app-list persistence have been removed. Current Windows desktop-wallpaper sampling remains for translucent bar surfaces. Full test execution and interactive Windows smoke testing remain outstanding. Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains dock-widget preference structs used by the shared dock/top-bar renderer. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored on legacy INI import and are no longer written. The last known green CI compile was `48625098351`; full test execution is now enabled.
+Status: **Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer and old app-list persistence have been removed. Current Windows desktop-wallpaper sampling remains for translucent bar surfaces. Windows MSVC CI run `48634918947` passed `cargo check --locked --all-targets` and the full suite after TaskbarStyler runtime isolation (112 AutumnDeck tests + 1 watchdog test). The additional constructor regression test in this commit needs a fresh CI run. Interactive Windows smoke testing remains outstanding.**
 
 ---
 
@@ -354,3 +354,8 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - `main.rs` no longer registers old taskbar overlay window classes. The old `--repair-acl` CLI entry remains as a compatibility no-op.
 - A one-time legacy surface/TAP detach runs at startup to clean up any Explorer state left by an older AutumnDeck installation; Explorer is restarted only when that detach explicitly reports it is required.
 - This is runtime isolation, not the final source deletion. `taskbar_styler.rs`, TAP C++ sources, watchdog TAP compatibility code and build steps still need a later extraction/removal pass. Fresh Windows MSVC CI is required before considering this change validated.
+### TaskbarStyler no-resource constructor regression test
+
+- Added `menu_bar_mode_constructor_allocates_no_taskbar_resources` to `src/taskbar_styler.rs`.
+- It asserts the AutumnBar constructor creates no glass/blur HWNDs, no shared-memory TAP map/view, no secondary overlay states, no D2D factory/render target, and reports no taskbar TAP connection or visualizer energy.
+- Verified runtime-isolation commit `67b99a1` with Windows MSVC CI run `48634918947`: `cargo check --locked --all-targets` succeeded; `cargo test --locked` passed 112 AutumnDeck tests and 1 watchdog test. This new regression test requires one additional CI run.

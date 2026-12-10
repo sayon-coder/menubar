@@ -10547,6 +10547,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn menu_bar_mode_constructor_allocates_no_taskbar_resources() {
+        let styler = TaskbarStyler::new_menu_bar_mode(HINSTANCE::default());
+
+        assert!(styler.menu_bar_mode);
+        assert!(styler.primary.glass_hwnd.0.is_null());
+        assert!(styler.primary.blur_hwnds.is_empty());
+        assert!(styler.primary.last_tray_hwnd.0.is_null());
+        assert!(styler.tap.h_map.0.is_null());
+        assert!(styler.tap.view.Value.is_null());
+        assert!(styler.secondaries.is_empty());
+        assert!(styler.d2d_factory.is_none());
+        assert!(styler.dc_rt.is_none());
+        assert!(!styler.tap_connected);
+
+        assert!(!styler.is_tap_connecting());
+        assert!(styler.is_settled(&AppConfig::default()));
+        assert!(!styler.is_tap_fallback_active(&AppConfig::default()));
+        assert_eq!(styler.is_glass_or_blur_hwnd(HWND::default()), (false, false));
+        assert!(styler.tracked_tray_hwnd().0.is_null());
+        assert!(!styler.has_viz_decay());
+    }
+
+    #[test]
     fn ensure_app_package_rx_acl_heals_and_is_idempotent() {
         let tmp = std::env::temp_dir().join(format!(
             "autumn_acl_test_{}.tmp",
