@@ -1394,7 +1394,6 @@ unsafe extern "system" fn global_wnd_proc(
                 let suppress = should_suppress_duplicate_popup(
                     false,
                     false,
-                    false,
                     state.config.start_minimized,
                     state.started_silent_or_logon,
                     elapsed,
