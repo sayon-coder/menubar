@@ -265,7 +265,7 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Preserved menu-bar settings: `widgets_24h`, secondary-display support, top-bar wallpaper palette matching, the `apps` pinned-shortcut vector, Quick Settings, shared `w_*` presentation options and Taskbar Music Visualizer themes.
 - `any_match_wallpaper()` now refers only to the active top-bar wallpaper palette preference. Legacy `dynamic_accent_enabled` migrates only to that top-bar preference.
 - Removed desktop Clock/Music theme-file generation and legacy Canvas slot migration. Legacy overlay INI keys are ignored and are not re-emitted; a regression test checks that menu-bar clock and app-pin settings still round-trip.
-- Latest known Windows MSVC CI pass is for `380f5172`; this commit requires a fresh CI run. Full `cargo test --locked` execution and a manual runtime smoke test remain pending.
+- Windows MSVC CI passed on the immediate parent repair commit `38f81db`: `cargo check --locked --all-targets` and `cargo test --locked --no-run` both succeeded. The Horology-deletion commit itself still requires its own CI run. Full `cargo test --locked` execution and a manual runtime smoke test remain pending.
 
 ### CI repair — stale `viz_eco_fps` references
 
@@ -280,3 +280,9 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Removed `mod horology_config;` from `main.rs` and the dead `ThemePalette::for_horology` adapter from `theme.rs`.
 - Kept the distinct `TaskbarTheme::SwissHorologyDock`, `SkeletonHorologyCalibre` and shared `realistic_pbr` taskbar theme materials; those still feed the visible menu-bar/taskbar theme system and are not the removed per-widget Horology catalogue.
 - CI status for the preceding FPS-compatibility repair is still pending at commit preparation time; this deletion is dependency-audited and will be validated by the next Windows CI run.
+
+### Windows CI confirmation — `38f81db`
+
+- The `viz_eco_fps` follow-up fix passed Windows MSVC CI run `48618271094`.
+- Successful steps: `cargo check --locked --all-targets` and `cargo test --locked --no-run` (test binaries compiled; tests were not executed).
+- Current HEAD at the time this note was written is the separate Horology catalogue deletion `90dba50`; its own CI is still pending.
