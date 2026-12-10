@@ -41,9 +41,12 @@ use crate::taskbar_styler::{paint_widget_elemental_fx, VizSnapshot};
 use crate::theme::resolve_palette_for;
 use crate::widgets_extra::{
     audio_switcher_layout, days_in_month_pub, first_weekday_of_month_pub, format_speed_pub,
-    format_utc_offset, month_name_to_num_pub, month_num_to_name_pub, pomodoro_button_layout,
-    quote_for_category, resolve_world_clock_slots, search_engine_name, ExtFontStyle,
-    ExtRuntimeState, ExtWidgetConfig, ExtWidgetId,
+    month_name_to_num_pub, month_num_to_name_pub, pomodoro_button_layout, quote_for_category,
+    ExtRuntimeState,
+};
+use crate::widget_config::{
+    format_utc_offset, resolve_world_clock_slots, search_engine_name, ExtFontStyle,
+    ExtWidgetConfig, ExtWidgetId,
 };
 
 const PT_TO_PX: f32 = 96.0 / 72.0;

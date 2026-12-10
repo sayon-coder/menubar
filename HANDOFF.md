@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 partially complete.** Studio, updater, animated wallpaper playback, live shader modules, smart-rule runtime and soundscape playback have been removed. The desktop-widget overlay is detached from startup, event handling, timers and shutdown. The menu-bar Control Center/media path owns `SystemMediaEngine` directly; WASAPI loopback stays idle until visible VU is requested. Windows MSVC CI run `48603476469` passed all-target checking and test-binary compilation for commit `729e667`; the first helper-module commit exposed an extra colon in generated grouped imports; the corrected follow-up is awaiting CI. CI compiles tests but does not execute the full suite; manual runtime smoke testing remains outstanding.
+Status: **Steps 1–4 advanced.** Wallpaper, Studio, updater and soundscape runtimes are removed; the desktop overlay is detached from startup. Serializable extended-widget IDs/themes/configuration, font style, notes and world-clock data have been separated into `widget_config.rs`, away from the rendering/runtime module. The Windows MSVC CI pass for the previous icon-support extraction is recorded; CI for this config split is pending. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -131,7 +131,7 @@ The runtime no longer constructs or owns wallpaper, smart-rule or soundscape eng
 
 Remaining dependency work:
 
-- The `DesktopWidgets` overlay is no longer constructed by `main.rs`: no transparent desktop window, render loop, telemetry polling, widget maintenance loop, host rebinding or widget animation timer is started. The five Win32/WIC/D2D app-launch and icon functions required by `mac_dock.rs` have moved to `src/bar_render_support.rs`; `mac_dock.rs` now imports this focused module directly. `desktop_widgets.rs` re-exports the helpers for its remaining `AppIconPool`/`AppIconCache` and legacy renderer consumers. The overlay source remains because `widgets_extra.rs`, `widgets_phase2.rs` and `suites.rs` import drawing/layout primitives. Next isolate data-only widget configuration types, then remove the dead overlay/rendering graph.
+- The `DesktopWidgets` overlay is no longer constructed by `main.rs`: no transparent desktop window, render loop, telemetry polling, widget maintenance loop, host rebinding or widget animation timer is started. The five Win32/WIC/D2D app-launch and icon functions required by `mac_dock.rs` live in `src/bar_render_support.rs`; `mac_dock.rs` imports this focused module directly. The serializable data-only extended-widget models and defaults (`ExtWidgetId`, `ExtWidgetTheme`, `ExtWidgetConfig`, `ExtFontStyle`, notes and world-clock cities) now live in `src/widget_config.rs`. `config.rs`, `suites.rs`, `horology_widgets.rs` and the remaining desktop/extra-widget code reference the new data module. `desktop_widgets.rs` and `widgets_extra.rs` still contain legacy drawing/runtime code; the next step is to move the remaining shared presentation helpers out and delete the uninstantiated desktop overlay.
 - `src/mac_dock.rs` remains the host for top-bar rendering, menu popovers and dock internals; keep it until unused bottom-dock code can be isolated safely.
 - Trim inert wallpaper/soundscape/smart-rule config fields and legacy INI handling only after checking migration and palette-matching behavior.
 - Review `src/theme.rs`, `src/dock_themes.rs`, `src/suites.rs`, `src/rainmeter_*`, `src/widgets_*` and `src/horology_*` after widget extraction.
@@ -195,8 +195,8 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Run Windows MSVC CI for the new `bar_render_support.rs` extraction; the previous runtime-detachment commit `729e667` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run`.
-2. Isolate data-only `ExtWidgetId`, `ExtWidgetTheme`, `ExtWidgetConfig`, font-style, notes and world-clock defaults away from drawing/runtime code in `widgets_extra.rs`; update config and suite consumers.
+1. Run Windows MSVC CI for the data-only widget config split in this commit; the previous icon-support extraction `093b9bd` passed its Windows compile/test-build workflow.
+2. Move the remaining shared layout helpers (`dt_logical_size`, clock transforms and music layout) into narrow presentation-support modules; update consumers, then remove the desktop overlay and unused renderer code in a Windows-CI-verified slice.
 3. Move remaining shared layout helpers (`dt_logical_size`, clock transforms and music layout) to narrow presentation-support modules, then delete the uninstantiated desktop overlay and legacy widget renderers when imports reach zero.
 4. Prune widget-only config fields/defaults/INI serialization and residual suite, Rainmeter and theme dependencies in compiling slices.
 5. Rerun `cargo test --locked` and perform a manual Windows runtime smoke test.

@@ -8,7 +8,7 @@ use crate::config::{
     TaskbarVizStyle, TrayAudioMeterStyle, TrayBatteryMeterStyle, TrayNetMeterStyle,
 };
 use crate::desktop_widgets::dt_logical_size;
-use crate::widgets_extra::{ExtFontStyle, ExtWidgetId, ExtWidgetTheme};
+use crate::widget_config::{ExtFontStyle, ExtWidgetId, ExtWidgetTheme};
 use crate::widgets_phase2::music_logical_size;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

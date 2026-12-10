@@ -19,6 +19,7 @@ mod system_media;
 mod taskbar_hide;
 mod taskbar_styler;
 mod theme;
+mod widget_config;
 mod widgets_extra;
 mod widgets_phase2;
 

@@ -105,8 +105,9 @@ use crate::theme::{
 };
 use crate::widgets_extra::{
     audio_switcher_layout, draw_ext_widget_with_viz_cached, hit_test_ext_widget_with_audio,
-    ExtRuntimeState, ExtWidgetId, EXT_WIDGET_COUNT,
+    ExtRuntimeState,
 };
+use crate::widget_config::{ExtWidgetId, EXT_WIDGET_COUNT};
 use crate::widgets_phase2::{
     cc_tile_pos, draw_control_center_widget_live_with_viz_cached,
     draw_music_widget_with_viz_cached, music_logical_size, music_transport_rects,

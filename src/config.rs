@@ -38,7 +38,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_SETTINGCHANGE,
 };
 
-use crate::widgets_extra::{
+use crate::widget_config::{
     default_ext_widgets, default_notes_items, default_world_clock_cities, ExtWidgetConfig,
     ExtWidgetId, EXT_WIDGET_COUNT,
 };
