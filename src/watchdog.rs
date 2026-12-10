@@ -12,7 +12,6 @@ use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, InvalidateRect, RedrawWindow, SetWindowRgn, HDC,
     HMONITOR, MONITORINFO, RDW_ALLCHILDREN, RDW_FRAME, RDW_INVALIDATE,
 };
-use windows::Win32::Storage::FileSystem::DeleteFileW;
 use windows::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Memory::{MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, FILE_MAP_WRITE};
 use windows::Win32::System::Threading::{
