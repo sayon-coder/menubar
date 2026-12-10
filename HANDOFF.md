@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-11
-Status: **Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer and old app-list persistence have been removed. Current Windows desktop-wallpaper sampling remains for translucent bar surfaces. Windows MSVC CI run `48634918947` passed `cargo check --locked --all-targets` and the full suite after TaskbarStyler runtime isolation (112 AutumnDeck tests + 1 watchdog test). The additional constructor regression test in this commit needs a fresh CI run. Interactive Windows smoke testing remains outstanding.**
+Status: **Legacy wallpaper playback, desktop-widget products, Studio, app updater, smart rules, Horology renderer, old app-list persistence and dormant portable-update staging in the watchdog have been removed. Current Windows desktop-wallpaper sampling remains only for translucent bar surfaces. Latest Windows MSVC CI run `48637239293` passed on `c408242` after the bottom-dock visualizer removal; the workflow now executes the full suite. Interactive Windows smoke testing and the remaining taskbar-styler source extraction are still outstanding.**
 
 ---
 
@@ -315,7 +315,7 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 
 - Removed `AppConfig.apps` and `default_apps`; these only served legacy `app_count` / `app_N_*` INI parsing, portable localization and serialization. The active bar launcher pins remain `mac_dock_pinned`.
 - Old `app_count`, `app_N_*` and `app1_*` keys are ignored. Updated regression tests verify that `dock_pin_count` and `dock_pin_N_*` still load and round-trip.
-- Removed inactive Store-rating fields, their first-run startup write gate, and obsolete auto-update preference fields/INI persistence. The updater runtime/UI had already been removed.
+- Removed inactive Store-rating fields, their first-run startup write gate, and obsolete auto-update preference fields/INI persistence. The updater runtime/UI and the watchdog's orphaned portable-update staging path have now both been removed.
 - Removed unreferenced Store rating/product/update URLs, developer tip URLs, generic shell/browser helpers and their tests. Preserved MSIX package identity and Windows startup-registration helpers because Start with Windows still depends on them.
 - `dock_custom_icons` and their helpers remain because active launcher icon customization still consumes them.
 - Fresh Windows MSVC CI is required for this source change. The workflow compiles all targets and the test binary but does not execute unit tests. Manual Windows runtime verification remains outstanding.
@@ -379,3 +379,10 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - `sync_audio_bands` still updates the top/menu-bar tray animation state; the independent popover/media surfaces remain. Only the old bottom-dock VU/particle/ripple visualizer was removed.
 - The top-bar palette functions are now in `menu_bar_palette.rs`, so `mac_dock.rs` no longer needs any `VizSnapshot`/`TaskbarStyler` types for this renderer.
 - Fresh Windows CI is required before treating the cleanup as verified.
+
+### Watchdog portable-update helper removal — current commit
+
+- Removed `strip_zone_identifier`, `replace_file_with_old_fallback`, `apply_staged_portable_files` and `run_apply_portable_update` from `src/watchdog.rs`.
+- Removed the obsolete `--apply-portable-update` CLI branch and its only unit test. The main `--watchdog` path, parent-process wait, clean-exit event handling, legacy taskbar/TAP recovery and work-area recovery are retained.
+- The removed update code had copied `AutumnDeck.exe`, `AutumnWatchdog.exe`, `AutumnXamlTap.dll`, `AutumnDeck.ico`, README and starter wallpaper assets into a portable install. The corresponding updater runtime and UI were already deleted, so no supported caller remained.
+- Current commit needs fresh Windows MSVC CI. Previous successful run `48637239293` was on parent `c408242`.
