@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 complete; Steps 4–6 remain. Menu-pruning changes are committed on `extract/autumnbar-menu-only`; branch build verification is pending.**
+Status: **Steps 1–3 complete; Step 4 is partial; Step 5 is partial; Step 6 verification is in progress. All edits are isolated on `extract/autumnbar-menu-only`.**
 
 ---
 
@@ -29,7 +29,7 @@ the normal Windows taskbar untouched.
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — empty-space menu is limited to menu-bar actions and basic Windows shortcuts |
 | 4 | Delete products + wire-out | 🟡 Tray menu pruned; module wire-out not started |
-| 5 | Repo / asset cleanup | ❌ Not started |
+| 5 | Repo / asset cleanup | 🟡 Legacy README removed; asset/package cleanup remains |
 | 6 | Verify | 🟡 `cargo check` green; `cargo test` = 214 pass / 8 fail (see §7) |
 
 Branch baseline: `main` at `97659ba`. This working branch contains the menu-pruning commits and README removal listed below.
@@ -120,7 +120,7 @@ src/live_wallpaper_bakers_hd.rs
 src/live_wallpaper_atlases.rs
 src/live_wallpaper_stellarium.rs
 src/live_wallpaper_geo_earth.rs
-src/updater.rs
+src/updater.rs (remove after `settings_ui.rs` no longer imports updater display types)
 src/smart_rules.rs
 ```
 
@@ -139,7 +139,9 @@ Remove from `src/main.rs` (current reference counts):
 
 Tray menu cleanup is complete in `src/main.rs`: it now contains only Menu Bar Settings, Start with Windows, and Quit. Removed the taskbar-mode, taskbar-shape, widgets, video-wallpaper, game-mode, onboarding, diagnostics/export, and taskbar-now controls and their tray dispatch code.
 
-A Windows MSVC `cargo check --locked` GitHub Actions workflow was added at `.github/workflows/windows-check.yml` so this branch can be compiled on a Windows runner.
+Updater runtime wiring has also been removed from `main.rs`: no `UpdateManager` is instantiated; the periodic update timer, update-message handler, Store restart hooks, and automatic checks on settings/tray open are gone. `mod updater` and `src/updater.rs` must remain temporarily because `settings_ui.rs` still imports its `UpdateChannel`, `UpdateStage`, `UpdateSnapshot`, and `detect_current_channel` display types. Remove both only after the legacy `settings_ui.rs` module and its state are removed.
+
+A Windows MSVC `cargo check --locked` GitHub Actions workflow was added at `.github/workflows/windows-check.yml`. The menu/tray-only source state passed the first Windows check; a new check is running for the updater-runtime removal.
 
 Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 `desktop_widgets.rs`, `soundscapes.rs`, `suites.rs`, `rainmeter_*`, `widgets_*`,
