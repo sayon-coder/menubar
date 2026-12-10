@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; desktop overlay deletion and primitive extraction are Windows-CI verified.** `desktop_widgets.rs` is deleted, and shared Direct2D/DirectWrite, transform/cache/layout, Dynamic Island media and time support is in `widget_primitives.rs`. CI run `48608033316` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for commit `4172c41`. This follow-up removes app enumeration/icon caches and overlay-only helpers; CI for this cleanup is pending. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced; desktop overlay removal and helper cleanup are Windows-CI verified.** `desktop_widgets.rs` is deleted; persisted widget schemas are separated into `widget_config.rs`; remaining shared render/time helpers are in `widget_primitives.rs`. Windows MSVC run `48608033316` passed the overlay extraction and run `48608568230` passed the unused-helper cleanup (`cargo check --locked --all-targets` + `cargo test --locked --no-run`). Full test execution and manual Windows runtime smoke testing remain outstanding.
 
 ---
 
@@ -30,7 +30,7 @@ the normal Windows taskbar untouched.
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
 | 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape runtimes and desktop overlay removed; shared drawing helpers extracted; residual theme/config cleanup remains |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
-| 6 | Verify | 🟡 Pre-edit `cargo check` green; test baseline 214 pass / 8 fail; post-edit verification pending |
+| 6 | Verify | 🟡 Latest Windows MSVC all-target check + test-binary compilation passed; full suite execution and runtime smoke test pending |
 
 GitHub changes are committed snapshots. No uncommitted local working-tree state is required to continue in a new session.
 
@@ -113,11 +113,12 @@ Wiring in `src/main.rs`:
 
 Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, widget customization, Reset All Widgets, Add Dock Spacer, Sync Pins from Windows Taskbar and Windows Taskbar Settings. Removed the corresponding now-unreachable command handlers for dock positioning/hide modes, spacer/pin sync and dock exit.
 
-The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. The new Menu Bar settings panel no longer exposes desktop-wallpaper tint, and `apply_menu_bar_edition()` explicitly disables that wallpaper-dependent option. No runtime or test claim is made from these source-only edits: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating them as verified.
+The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. The new Menu Bar settings panel no longer exposes desktop-wallpaper tint, and `apply_menu_bar_edition()` explicitly disables that wallpaper-dependent option. Later Windows MSVC CI runs `48603476469`, `48605402298`, `48607286883`, `48608033316` and `48608568230` passed all-target checking and test-binary compilation for successive cleanup stages; full tests and a manual Windows runtime check have not yet been executed.
 
 ### Step 4 — Legacy product runtime removal (partial) ✅
 
 - Windows MSVC run `48608033316` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for the overlay-removal/helper-extraction commit `4172c41`. This workflow compiles test binaries but does not execute the full test suite.
+- Windows MSVC run `48608568230` passed the follow-up cleanup commit `dc3143a` after removing obsolete installed-app enumeration/icon-cache classes, the overlay bitmap-cache wrapper and overlay-only clip/ambient/sun-orb helpers. Both all-target checking and test-binary compilation succeeded.
 
 **CI follow-up (run `48606546107`, failed; corrected).** The schema split initially missed `encode_search_query` and broke the legacy `ExtWidgetTheme`/`ExtWidgetConfig` paths. Commit `ed1d135` made the encoder crate-visible and restored type compatibility exports. The duplicate test attribute was removed in `cc29a93`. Windows MSVC run `48607286883` passed all-target checking and test-binary compilation for `cc29a93`.
 
@@ -161,7 +162,7 @@ Still pending:
 
 ### Step 6 — Verify
 
-- Windows MSVC CI runs `48594026073`, `48596769287`, `48597454120`, `48603476469`, `48605402298` and `48607286883` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for the successive runtime-detachment, icon-helper extraction and widget-config schema changes. The current main head is checked through commit `cc29a93`.
+- Windows MSVC CI runs `48594026073`, `48596769287`, `48597454120`, `48603476469`, `48605402298`, `48607286883`, `48608033316` and `48608568230` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for successive runtime-detachment, icon-helper extraction, widget-config schema, desktop-overlay deletion and dead-helper cleanup commits. The latest verified code commit is `dc3143a`.
 - CI currently compiles test binaries without executing the full test suite. Historical pre-refactor result was 214 passed / 8 failed; two failures belonged to the deleted Studio module and six dock-layout failures remain historical until tests are rerun.
 - Manual runtime smoke test remains outstanding: top bar rendering, native Windows taskbar untouched, menus/popovers/clock, settings live apply, tray quit and Start-with-Windows.
 
@@ -202,21 +203,23 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Confirm Windows MSVC CI passes for `widget_primitives.rs` extraction and deletion of `desktop_widgets.rs`.
-2. Prune unused font/cache/drawing helpers from `widget_primitives.rs` and legacy render/runtime sections from `widgets_extra.rs` using actual call-site references. Preserve clock, music/Control Center, Rainmeter and suite rendering paths still used by the menu bar.
-3. Remove inactive suite, Rainmeter and horology theme graphs, embedded assets and stale config fields in small compiling slices. Preserve legacy `config.ini` compatibility unless a migration is deliberately added.
-4. Run `cargo test --locked`, reconcile historical dock-layout failures, and complete a manual Windows smoke test for menu bar, native taskbar, clock, popovers, media controls, settings and tray quit.
+1. Windows MSVC CI has passed for `widget_config.rs`, `widget_primitives.rs`, `desktop_widgets.rs` removal and the first dead-helper pruning; latest checked code commit is `dc3143a`.
+2. Audit `config.rs` and `main.rs` for remaining data-only widget, suite, Rainmeter and horology model dependencies. Extract legacy INI compatibility parsing from rendering/runtime code so dormant visual products can be removed without breaking existing config files.
+3. Determine whether the unused suite, Rainmeter and horology renderers and their font/theme dependencies can be removed as a complete graph. Preserve any menu-bar clock/media/control-center paths that are demonstrably still active.
+4. Inspect the 1.1 MB `mac_dock.rs` and 701 KB `dock_themes.rs` to isolate invisible bottom-dock code from the active top-bar engine; avoid deleting shared Quick Settings/popover/rendering paths.
+5. Run `cargo test --locked`, reconcile historical dock-layout failures, and complete a manual Windows smoke test for menu bar, native taskbar, clock, popovers, media controls, settings and tray quit.
 
 Keep the app compiling after every slice.
 
 ## 8. Repository snapshot after cleanup (2026-12-10)
 
-- Tracked files after the media-engine deletion and test fix: 53.
-- Tracked content: approximately 7.64 MiB (GitHub blob-size sum; not checkout size or executable size).
-- Compared with the original baseline tree, 36 tracked files totalling approximately 13 MiB have been removed so far; refresh exact totals if another cleanup commit is made.
-- `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
-- Wallpaper runtime modules and bundled media have been removed; old config keys remain inert for backwards-compatible parsing.
+- Current tracked files: 55.
+- Current tracked content: approximately 6.93 MiB (GitHub tree blob-size sum; not checkout size or release binary size).
+- Compared with baseline commit `97659ba`, 42 tracked files totalling 15,002,698 bytes (~14.31 MiB) have been removed. Baseline tree: 93 files / ~21.20 MiB; current tree: 55 files / ~6.93 MiB.
+- `README.md`, `assets/screenshots/`, `assets/live_scenes/`, and starter wallpaper media are intentionally absent. Do not recreate a README unless explicitly requested.
+- `src/desktop_widgets.rs`, Studio/updater/wallpaper/smart-rule/soundscape modules and legacy installers are removed. `src/widget_config.rs` remains for existing config compatibility; `src/widget_primitives.rs` is a narrowed presentation helper module.
 - `AutumnWatchdog.exe` remains needed for crash/recovery and taskbar restoration.
+
 
 ## 9. Build verification automation
 
