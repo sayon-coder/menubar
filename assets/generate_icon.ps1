@@ -109,7 +109,7 @@ function Render-AutumnIcon {
     $winRimPen.Dispose()
     $winPath.Dispose()
 
-    # 3. Signature Floating Autumn Glass Dock / Taskbar Pill at bottom
+    # 3. Signature AutumnBar glass surface motif
     $pillX = 36.0 * $s
     $pillY = 158.0 * $s
     $pillW = 184.0 * $s
