@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 partially complete, Step 4–6 not started. `cargo check` is green.**
+Status: **Steps 1–3 complete, Step 4–6 not started. `cargo check` is green; baseline tests are 214 pass / 8 fail.**
 
 ---
 
@@ -27,12 +27,12 @@ the normal Windows taskbar untouched.
 |---|---|---|
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
-| 3 | Bar menu cleanup | 🟡 Label done, menu pruning **not** done |
+| 3 | Bar menu cleanup | ✅ Empty-space menu pruned; Bar label retained |
 | 4 | Delete products + wire-out | ❌ Not started |
 | 5 | Repo / asset cleanup | ❌ Not started |
 | 6 | Verify | 🟡 `cargo check` green; `cargo test` = 214 pass / 8 fail (see §7) |
 
-All files are uncommitted at handoff time; this snapshot is the baseline.
+The baseline implementation is on `main`. Follow-up work is being made on `autumnbar/extraction-continuation` so the original branch remains untouched.
 
 ---
 
@@ -102,21 +102,19 @@ Wiring in `src/main.rs`:
 
 ## 4. Remaining work
 
-### Step 3 (finish) — prune `show_empty_dock_menu`
+### Step 3 — Bar menu cleanup ✅
 
-`src/mac_dock.rs:8500` onward. Keep only:
+`src/mac_dock.rs::show_empty_dock_menu` now retains only:
 
 - Task Manager, Show Desktop, File Explorer
-- `Menu Bar Position & Style` submenu (already present, keep)
+- `Menu Bar Position & Style` submenu
 - `Top Bar: Desktop Only (Hide in Apps)`
 - `Menu Bar Settings...`
 
-Remove: `append_dock_icon_size_submenu` (8564), `Dock Position` edge submenu (8566–8573),
-`Auto-Hide Behavior` submenu (8574–8580), the three `append_widget_customize_submenu` calls
-(8583–8585), `Reset All Widgets` (8586), `Add Dock Spacer` (8588–8590),
-`Sync Pins from Windows Taskbar` (8591), `Windows Taskbar Settings...` (8593).
-
-Also delete the now-unreachable `match cmd` arms for those IDs.
+Removed from this empty-space menu: dock icon-size submenu, Dock Position, Auto-Hide Behavior,
+widget customization/reset, Add Dock Spacer, pin syncing, Windows Taskbar Settings, and the
+corresponding unreachable command handlers. Other dock-related code remains in the source tree
+and is part of the later legacy-code cleanup; it is not treated as deleted globally.
 
 Optional: `mac_dock.rs:5770` `DockSlotKind::StudioLauncher => "Studio"` and
 `mac_dock.rs:13112` `("Autumn Studio", ...)` — the dock never renders, so cosmetic only.
@@ -165,7 +163,7 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 - Delete `assets/live_scenes/`, `assets/screenshots/` (8.8 MB), `Autumn_Sanctuary_Starter.mp4`,
   `build_starter_video.cpp` if present.
 - Trim packaging references (`package.ps1`, `package_msix.py`, `build.ps1`, `installer/`).
-- Rewrite `README.md` for AutumnBar.
+- `README.md` removed as explicitly requested. Keep `HANDOFF.md` as the technical continuation record.
 - `.gitignore`: drop wallpaper/live-scene leftovers, keep `/target/`, `*.exe`, etc.
 
 ### Step 6 — Verify
