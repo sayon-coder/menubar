@@ -28,8 +28,8 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Dependency audit complete; module removal/refactor not started |
-| 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets and duplicate icon/build utilities removed |
+| 4 | Delete products + wire-out | 🟡 Dependency audit complete; tray menu reduced to menu-bar actions; module removal/refactor not started |
+| 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Pre-edit `cargo check` green; test baseline 214 pass / 8 fail; post-edit verification pending |
 
 GitHub changes are committed snapshots. No uncommitted local working-tree state is required to continue in a new session.
@@ -172,14 +172,16 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 
 Completed in the current pass:
 - Delete `README.md` as explicitly requested.
-- Delete the documentation/showcase-only `assets/screenshots/` directory (demo video and screenshots). These assets were only used by the removed README and are not runtime menu-bar resources.
-- Delete the duplicate, unused `assets/AutumnTaskbar.ico` and `assets/AutumnTaskbar_256.png`; the `.ico` blob was byte-identical to `assets/AutumnDeck.ico`, and source/build scripts use the latter.
-- Delete `assets/generate_icon.ps1` (it generated only those redundant taskbar icon outputs) and the unreferenced `assets/build_starter_video.cpp` utility.
+- Delete `assets/screenshots/` (12 showcase/demo assets).
+- Delete duplicate taskbar icon outputs and their generation utilities.
+- Delete the legacy `package.ps1`, `package_msix.py` and `installer/AutumnDeck.iss` scripts; these describe the old multi-product AutumnDeck setup/MSIX distribution and package the wallpaper media. The source build path remains `build.ps1` + `build.rs`.
+- Remove the obsolete `generate_screenshots.py` ignore entry.
 
 Still pending:
-- Delete `assets/live_scenes/`, `Autumn_Sanctuary_Starter.mp4` and `build_starter_video.cpp` only after the wallpaper modules and their references are removed.
-- Audit and trim packaging references (`package.ps1`, `package_msix.py`, `build.ps1`, `installer/`) after deciding the supported standalone distribution path.
-- Review `.gitignore` for stale wallpaper/live-scene entries while retaining `/target/`, `*.exe` and build outputs. The obsolete `generate_screenshots.py` ignore entry has now been removed.
+- Remove `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4) together with the wallpaper modules after all dependants are unwired.
+- Review icon/font assets after desktop-widget and legacy Studio modules are removed.
+- Keep `PRIVACY.md` for now; it needs a factual AutumnBar rewrite once network-facing legacy features (especially updater) are removed.
+
 
 ### Step 6 — Verify
 
@@ -243,7 +245,7 @@ Keep the app compiling after every slice.
 - Largest remaining tracked source files: `src/settings_ui.rs` (1.89 MB), `src/mac_dock.rs` (1.10 MB), `src/desktop_widgets.rs` (833 KB), `src/dock_themes.rs` (701 KB), `src/config.rs` (560 KB) and `src/taskbar_styler.rs` (448 KB).
 - `README.md` and `assets/screenshots/` are intentionally absent. Do not recreate a README unless explicitly requested.
 - `assets/live_scenes/` and `assets/Autumn_Sanctuary_Starter.mp4` remain only because the wallpaper implementation/packaging still references that product path. Remove them with the wallpaper feature and packaging edits, not separately.
-- The Step 3 code edit is committed but has not been built or exercised on Windows in this session. The last known test result remains the pre-Step-3 baseline of 214 passed / 8 failed.
+- The Step 3 context-menu edit and current tray-menu edit are committed but have not been built or exercised on Windows in this session. The last known test result remains the pre-Step-3 baseline of 214 passed / 8 failed.
 
 ## 9. Build verification automation
 

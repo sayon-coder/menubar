@@ -154,26 +154,7 @@ const HOTKEY_TOGGLE_ID: i32 = 1;
 const VK_T: u32 = 0x54;
 
 const TRAY_ICON_ID: u32 = 1001;
-const IDM_TRAY_TOGGLE_NOW: usize = 3001;
-const IDM_TRAY_MODE_SMART: usize = 3002;
-const IDM_TRAY_MODE_HOVER: usize = 3003;
-const IDM_TRAY_MODE_STEALTH: usize = 3004;
-const IDM_TRAY_MODE_ALWAYS: usize = 3005;
-const IDM_TRAY_PILL_SPLIT: usize = 3010;
-const IDM_TRAY_PILL_UNIFIED: usize = 3011;
-const IDM_TRAY_PILL_FULL: usize = 3012;
-const IDM_TRAY_PILL_NATIVE: usize = 3013;
-const IDM_TRAY_AMBER_RIM: usize = 3014;
-const IDM_TRAY_DESKTOP_WIDGETS: usize = 3015;
-const IDM_TRAY_WIDGETS_LOCK: usize = 3016;
-const IDM_TRAY_SHOW_MUSIC: usize = 3017;
-const IDM_TRAY_SHOW_CC: usize = 3018;
-const IDM_TRAY_VIDEO_WALLPAPER: usize = 3019;
-const IDM_TRAY_GAME_MODE: usize = 3020;
-const IDM_TRAY_EXPORT_LOGS: usize = 3021;
-const IDM_TRAY_ONBOARDING: usize = 3022;
-const IDM_TRAY_APP_SETTINGS: usize = 3023;
-const IDM_TRAY_WIDGETS_MON_BASE: usize = 3060;
+const IDM_TRAY_STARTUP: usize = 3006;
 const IDM_TRAY_SETTINGS: usize = 3008;
 const IDM_TRAY_QUIT: usize = 3009;
 
@@ -4158,110 +4139,24 @@ fn show_tray_menu(state: &mut AppState) {
         let Ok(hmenu) = CreatePopupMenu() else {
             return;
         };
-        let toggle_lbl = if state.hider.is_hidden {
-            w!("Show Windows Taskbar Now (Ctrl+Alt+T)")
-        } else {
-            w!("Hide Windows Taskbar Now (Ctrl+Alt+T)")
-        };
-        let _ = AppendMenuW(hmenu, MF_STRING, IDM_TRAY_TOGGLE_NOW, toggle_lbl);
-        let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
-
-        for (id, mode) in [
-            (IDM_TRAY_MODE_SMART, TaskbarMode::SmartMaximize),
-            (IDM_TRAY_MODE_HOVER, TaskbarMode::HoverReveal),
-            (IDM_TRAY_MODE_STEALTH, TaskbarMode::StealthHide),
-            (IDM_TRAY_MODE_ALWAYS, TaskbarMode::AlwaysVisible),
-        ] {
-            add_check_item(hmenu, id, mode.label(), state.config.mode == mode);
-        }
-
-        let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
-        add_check_item(
-            hmenu,
-            IDM_TRAY_PILL_SPLIT,
-            "Shape: Crystal Split Pills",
-            state.config.pill_mode == PillMode::SplitPills,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_PILL_UNIFIED,
-            "Shape: Crystal Unified Capsule",
-            state.config.pill_mode == PillMode::UnifiedPill,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_PILL_FULL,
-            "Shape: Full Crystal Bar",
-            state.config.pill_mode == PillMode::FullBar,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_PILL_NATIVE,
-            "Shape: Windows Default",
-            state.config.pill_mode == PillMode::NativeDefault,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_AMBER_RIM,
-            "Amber Crystal Glow Rim (#F5A642)",
-            state.config.amber_border,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_DESKTOP_WIDGETS,
-            "Desktop Widgets Engine",
-            state.widgets.is_visible(),
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_SHOW_MUSIC,
-            "  NowPlaying Music Bar",
-            state.config.show_music,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_SHOW_CC,
-            "  Quick Control Center",
-            state.config.show_cc,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_WIDGETS_LOCK,
-            "Lock Desktop Widget Positions",
-            state.config.widgets_locked,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_WIDGETS_MON_BASE,
-            "Extend to Secondary Display",
-            state.config.secondary_display_enabled,
-        );
-        add_check_item(
-            hmenu,
-            IDM_TRAY_GAME_MODE,
-            "Fullscreen Game Safe Mode (Auto-Pause)",
-            state.config.game_mode_pause,
-        );
-
-        let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
         let _ = AppendMenuW(
             hmenu,
             MF_STRING,
             IDM_TRAY_SETTINGS,
             w!("Menu Bar Settings..."),
         );
-        let _ = AppendMenuW(
+        add_check_item(
             hmenu,
-            MF_STRING,
-            IDM_TRAY_EXPORT_LOGS,
-            w!("Export Support Bundle (Diagnostics)..."),
+            IDM_TRAY_STARTUP,
+            "Start with Windows",
+            config::is_startup_enabled(),
         );
         let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
         let _ = AppendMenuW(
             hmenu,
             MF_STRING,
             IDM_TRAY_QUIT,
-            w!("Restore Default Taskbar && Exit"),
+            w!("Quit AutumnBar"),
         );
 
         let mut pt = POINT::default();
@@ -4278,114 +4173,22 @@ fn show_tray_menu(state: &mut AppState) {
         );
         let _ = DestroyMenu(hmenu);
 
-        let prev_pill = state.config.pill_mode;
         match picked.0 as usize {
-            IDM_TRAY_TOGGLE_NOW => toggle_taskbar_manual(state),
-            IDM_TRAY_MODE_SMART => handle_settings_command(
-                state,
-                SettingsCommand::ModeChanged(TaskbarMode::SmartMaximize),
-                prev_pill,
-            ),
-            IDM_TRAY_MODE_HOVER => handle_settings_command(
-                state,
-                SettingsCommand::ModeChanged(TaskbarMode::HoverReveal),
-                prev_pill,
-            ),
-            IDM_TRAY_MODE_STEALTH => handle_settings_command(
-                state,
-                SettingsCommand::ModeChanged(TaskbarMode::StealthHide),
-                prev_pill,
-            ),
-            IDM_TRAY_MODE_ALWAYS => handle_settings_command(
-                state,
-                SettingsCommand::ModeChanged(TaskbarMode::AlwaysVisible),
-                prev_pill,
-            ),
-            IDM_TRAY_PILL_SPLIT => {
-                state.config.pill_mode = PillMode::SplitPills;
-                handle_settings_command(state, SettingsCommand::StyleUpdated, prev_pill);
-            }
-            IDM_TRAY_PILL_UNIFIED => {
-                state.config.pill_mode = PillMode::UnifiedPill;
-                handle_settings_command(state, SettingsCommand::StyleUpdated, prev_pill);
-            }
-            IDM_TRAY_PILL_FULL => {
-                state.config.pill_mode = PillMode::FullBar;
-                handle_settings_command(state, SettingsCommand::StyleUpdated, prev_pill);
-            }
-            IDM_TRAY_PILL_NATIVE => {
-                state.config.pill_mode = PillMode::NativeDefault;
-                handle_settings_command(state, SettingsCommand::StyleUpdated, prev_pill);
-            }
-            IDM_TRAY_AMBER_RIM => {
-                state.config.amber_border = !state.config.amber_border;
-                handle_settings_command(state, SettingsCommand::StyleUpdated, prev_pill);
-            }
-            IDM_TRAY_DESKTOP_WIDGETS => {
-                let vis = !state.widgets.is_visible();
-                state.config.widgets_enabled = vis;
-                schedule_config_save(state);
-                state.widgets.apply_config(&state.config);
-                state.settings.sync_from_config(&state.config);
-            }
-            IDM_TRAY_SHOW_MUSIC => {
-                state.config.show_music = !state.config.show_music;
-                schedule_config_save(state);
-                state.widgets.apply_config(&state.config);
-                state.settings.sync_from_config(&state.config);
-            }
-            IDM_TRAY_SHOW_CC => {
-                state.config.show_cc = !state.config.show_cc;
-                schedule_config_save(state);
-                state.widgets.apply_config(&state.config);
-                state.settings.sync_from_config(&state.config);
-            }
-            IDM_TRAY_WIDGETS_LOCK => {
-                state.config.widgets_locked = !state.config.widgets_locked;
-                schedule_config_save(state);
-                state.widgets.apply_config(&state.config);
-                state.settings.sync_from_config(&state.config);
-            }
-            IDM_TRAY_WIDGETS_MON_BASE => {
-                state.config.secondary_display_enabled = !state.config.secondary_display_enabled;
-                schedule_config_save(state);
-                let _ = state
-                    .hider
-                    .set_include_secondary(state.config.secondary_display_enabled);
-                state.styler.invalidate_cache();
-                evaluate_mode_and_apply(state, true);
-                state.wallpaper.apply_config(&state.config);
-                state.widgets.apply_config(&state.config);
-                refresh_widget_cover_state(state);
-                state.settings.sync_from_config(&state.config);
-            }
-            IDM_TRAY_VIDEO_WALLPAPER => {
-                state.config.wallpaper_enabled = !state.config.wallpaper_enabled;
-                if state.config.wallpaper_enabled
-                    && state.config.wallpaper_theme == config::LiveWallpaperTheme::None
-                    && state.config.wallpaper_path.is_empty()
-                {
-                    state.config.wallpaper_theme = config::LiveWallpaperTheme::AutumnShrinePond;
+            IDM_TRAY_SETTINGS => state.menu_bar_ui.open(&state.config),
+            IDM_TRAY_STARTUP => {
+                let enable = !config::is_startup_enabled();
+                match config::set_startup_enabled_checked(enable) {
+                    Ok(()) => {
+                        diagnostics::record_event(
+                            "STARTUP",
+                            if enable { "enabled_from_tray" } else { "disabled_from_tray" },
+                        );
+                    }
+                    Err(err) => {
+                        diagnostics::record_event("STARTUP", &format!("tray_toggle_failed: {err}"));
+                    }
                 }
-                handle_settings_command(state, SettingsCommand::WallpaperConfigUpdated, prev_pill);
-                state.settings.sync_from_config(&state.config);
-            }
-            IDM_TRAY_GAME_MODE => {
-                state.config.game_mode_pause = !state.config.game_mode_pause;
-                handle_settings_command(state, SettingsCommand::GameModeUpdated, prev_pill);
-                state.settings.sync_from_config(&state.config);
-            }
-            IDM_TRAY_SETTINGS => {
-                state.menu_bar_ui.open(&state.config);
-            }
-            IDM_TRAY_APP_SETTINGS => {
-                state.menu_bar_ui.open(&state.config);
-            }
-            IDM_TRAY_ONBOARDING => {
-                state.menu_bar_ui.open(&state.config);
-            }
-            IDM_TRAY_EXPORT_LOGS => {
-                handle_settings_command(state, SettingsCommand::ExportDiagnostics, prev_pill);
+                state.menu_bar_ui.sync_from_config(&state.config);
             }
             IDM_TRAY_QUIT => shutdown_app(state),
             _ => {}
