@@ -1342,6 +1342,9 @@ unsafe fn load_png_file_pixels(wic: &IWICImagingFactory, path: &Path) -> Option<
 }
 
 unsafe fn load_png_bytes_pixels(wic: &IWICImagingFactory, bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    if bytes.is_empty() {
+        return None;
+    }
     let stream = SHCreateMemStream(Some(bytes))?;
     let decoder = wic
         .CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
