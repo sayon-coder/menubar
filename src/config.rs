@@ -2427,1384 +2427,6 @@ impl TaskbarTheme {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ClockThemeFolder {
-    All,
-    Horology,
-    Realistic,
-    SignatureSerif,
-    MinimalIsland,
-    CyberPoster,
-}
-
-impl ClockThemeFolder {
-    #[allow(dead_code)]
-    pub const ALL: [ClockThemeFolder; 6] = [
-        ClockThemeFolder::All,
-        ClockThemeFolder::Horology,
-        ClockThemeFolder::Realistic,
-        ClockThemeFolder::SignatureSerif,
-        ClockThemeFolder::MinimalIsland,
-        ClockThemeFolder::CyberPoster,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            ClockThemeFolder::All => "All Clocks (40)",
-            ClockThemeFolder::Horology => "Photorealistic Horology (10)",
-            ClockThemeFolder::Realistic => "Realistic & Calm (12)",
-            ClockThemeFolder::SignatureSerif => "Signature & Art (6)",
-            ClockThemeFolder::MinimalIsland => "Analog & Orbital (6)",
-            ClockThemeFolder::CyberPoster => "Flip, Nixie & Tech (6)",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ClockStyle {
-    Signature,
-    Minimal,
-    Editorial,
-    Cyber,
-    SplitStack,
-    Island,
-    TypoWatermark,
-    BauhausGeo,
-    JapaneseZen,
-    ArtDecoGilded,
-    GlassRibbon,
-    ChronoDial,
-    OrbitalEclipse,
-    SunDialHorizon,
-    FlipMech,
-    NixieTube,
-    RetroCasio,
-    MatrixBinary,
-    // Realistic & Calm Materials (12 True Realism PBR clocks)
-    SwissChronometer,
-    BraunIndustrial,
-    WaterCausticsClock,
-    ZenMistClock,
-    LeatherFieldClock,
-    WalnutDeskClock,
-    RainWindowClock,
-    AbyssalTrenchClock,
-    GlacierIceClock,
-    CarbonSteelClock,
-    GoldenHourClock,
-    AlpineMistClock,
-    // Photorealistic Haute Horlogerie Collection (10 bespoke mechanical timepieces)
-    HoroRoyalOak,
-    HoroPatekMoon,
-    HoroTourbillonGold,
-    HoroDaytonaCeramic,
-    HoroSubmarinerEmerald,
-    HoroIwcTitanium,
-    HoroBreguetPorcelain,
-    HoroForgedCarbon,
-    HoroWalnutRegulator,
-    HoroSapphireObsidian,
-}
-
-impl ClockStyle {
-    pub const ALL: [ClockStyle; 40] = [
-        ClockStyle::HoroRoyalOak,
-        ClockStyle::HoroPatekMoon,
-        ClockStyle::HoroTourbillonGold,
-        ClockStyle::HoroDaytonaCeramic,
-        ClockStyle::HoroSubmarinerEmerald,
-        ClockStyle::HoroIwcTitanium,
-        ClockStyle::HoroBreguetPorcelain,
-        ClockStyle::HoroForgedCarbon,
-        ClockStyle::HoroWalnutRegulator,
-        ClockStyle::HoroSapphireObsidian,
-        ClockStyle::WaterCausticsClock,
-        ClockStyle::RainWindowClock,
-        ClockStyle::BraunIndustrial,
-        ClockStyle::WalnutDeskClock,
-        ClockStyle::AbyssalTrenchClock,
-        ClockStyle::GlacierIceClock,
-        ClockStyle::LeatherFieldClock,
-        ClockStyle::AlpineMistClock,
-        ClockStyle::CarbonSteelClock,
-        ClockStyle::GoldenHourClock,
-        ClockStyle::SwissChronometer,
-        ClockStyle::ZenMistClock,
-        ClockStyle::Signature,
-        ClockStyle::ChronoDial,
-        ClockStyle::FlipMech,
-        ClockStyle::GlassRibbon,
-        ClockStyle::ArtDecoGilded,
-        ClockStyle::NixieTube,
-        ClockStyle::OrbitalEclipse,
-        ClockStyle::JapaneseZen,
-        ClockStyle::RetroCasio,
-        ClockStyle::BauhausGeo,
-        ClockStyle::SunDialHorizon,
-        ClockStyle::MatrixBinary,
-        ClockStyle::TypoWatermark,
-        ClockStyle::Editorial,
-        ClockStyle::Minimal,
-        ClockStyle::Island,
-        ClockStyle::SplitStack,
-        ClockStyle::Cyber,
-    ];
-
-    pub const HOROLOGY_FOLDER: [ClockStyle; 10] = [
-        ClockStyle::HoroRoyalOak,
-        ClockStyle::HoroPatekMoon,
-        ClockStyle::HoroTourbillonGold,
-        ClockStyle::HoroDaytonaCeramic,
-        ClockStyle::HoroSubmarinerEmerald,
-        ClockStyle::HoroIwcTitanium,
-        ClockStyle::HoroBreguetPorcelain,
-        ClockStyle::HoroForgedCarbon,
-        ClockStyle::HoroWalnutRegulator,
-        ClockStyle::HoroSapphireObsidian,
-    ];
-
-    pub const REALISTIC_FOLDER: [ClockStyle; 12] = [
-        ClockStyle::WaterCausticsClock,
-        ClockStyle::RainWindowClock,
-        ClockStyle::BraunIndustrial,
-        ClockStyle::WalnutDeskClock,
-        ClockStyle::AbyssalTrenchClock,
-        ClockStyle::GlacierIceClock,
-        ClockStyle::LeatherFieldClock,
-        ClockStyle::AlpineMistClock,
-        ClockStyle::CarbonSteelClock,
-        ClockStyle::GoldenHourClock,
-        ClockStyle::SwissChronometer,
-        ClockStyle::ZenMistClock,
-    ];
-
-    pub fn horology_theme(self) -> Option<crate::horology_config::HorologyTheme> {
-        use crate::horology_config::HorologyTheme;
-        match self {
-            ClockStyle::HoroRoyalOak => Some(HorologyTheme::RoyalOakSteel),
-            ClockStyle::HoroPatekMoon => Some(HorologyTheme::PatekMoonphase),
-            ClockStyle::HoroTourbillonGold => Some(HorologyTheme::TourbillonGold),
-            ClockStyle::HoroDaytonaCeramic => Some(HorologyTheme::DaytonaCeramic),
-            ClockStyle::HoroSubmarinerEmerald => Some(HorologyTheme::SubmarinerEmerald),
-            ClockStyle::HoroIwcTitanium => Some(HorologyTheme::IwcPilotTitanium),
-            ClockStyle::HoroBreguetPorcelain => Some(HorologyTheme::BreguetPorcelain),
-            ClockStyle::HoroForgedCarbon => Some(HorologyTheme::ForgedCarbonMoto),
-            ClockStyle::HoroWalnutRegulator => Some(HorologyTheme::WalnutRegulator),
-            ClockStyle::HoroSapphireObsidian => Some(HorologyTheme::SapphireObsidian),
-            _ => None,
-        }
-    }
-
-    pub fn pbr_material(self) -> Option<crate::realistic_pbr::PbrMaterial> {
-        use crate::realistic_pbr::PbrMaterial;
-        match self {
-            ClockStyle::WaterCausticsClock => Some(PbrMaterial::CalmOceanLagoon),
-            ClockStyle::RainWindowClock => Some(PbrMaterial::RainyWindowpane),
-            ClockStyle::BraunIndustrial => Some(PbrMaterial::BrushedTitanium),
-            ClockStyle::WalnutDeskClock | ClockStyle::SwissChronometer => {
-                Some(PbrMaterial::VintageWalnutBrass)
-            }
-            ClockStyle::AbyssalTrenchClock => Some(PbrMaterial::DeepAbyssalTrench),
-            ClockStyle::GlacierIceClock => Some(PbrMaterial::NordicGlacialIce),
-            ClockStyle::LeatherFieldClock => Some(PbrMaterial::ExecutiveLeatherLinen),
-            ClockStyle::AlpineMistClock | ClockStyle::ZenMistClock => {
-                Some(PbrMaterial::AlpineForestMist)
-            }
-            ClockStyle::CarbonSteelClock => Some(PbrMaterial::IndustrialCarbonSteel),
-            ClockStyle::GoldenHourClock => Some(PbrMaterial::GoldenHourHorizon),
-            _ => None,
-        }
-    }
-
-    pub fn is_realistic_interactive(self) -> bool {
-        self.horology_theme().is_some() || self.pbr_material().is_some()
-    }
-
-    pub fn has_idle_motion(self) -> bool {
-        self.horology_theme()
-            .map(|h| h.has_idle_motion())
-            .unwrap_or(false)
-            || self
-                .pbr_material()
-                .map(|m| m.has_ambient_idle_motion())
-                .unwrap_or(false)
-    }
-
-    pub const SIG_SERIF_FOLDER: [ClockStyle; 6] = [
-        ClockStyle::Signature,
-        ClockStyle::Editorial,
-        ClockStyle::TypoWatermark,
-        ClockStyle::BauhausGeo,
-        ClockStyle::JapaneseZen,
-        ClockStyle::ArtDecoGilded,
-    ];
-    pub const MIN_ISLAND_FOLDER: [ClockStyle; 6] = [
-        ClockStyle::Minimal,
-        ClockStyle::Island,
-        ClockStyle::GlassRibbon,
-        ClockStyle::ChronoDial,
-        ClockStyle::OrbitalEclipse,
-        ClockStyle::SunDialHorizon,
-    ];
-    pub const CYBER_POSTER_FOLDER: [ClockStyle; 6] = [
-        ClockStyle::FlipMech,
-        ClockStyle::NixieTube,
-        ClockStyle::RetroCasio,
-        ClockStyle::MatrixBinary,
-        ClockStyle::SplitStack,
-        ClockStyle::Cyber,
-    ];
-
-    pub fn in_folder(folder: ClockThemeFolder) -> &'static [ClockStyle] {
-        match folder {
-            ClockThemeFolder::All => &Self::ALL,
-            ClockThemeFolder::Horology => &Self::HOROLOGY_FOLDER,
-            ClockThemeFolder::Realistic => &Self::REALISTIC_FOLDER,
-            ClockThemeFolder::SignatureSerif => &Self::SIG_SERIF_FOLDER,
-            ClockThemeFolder::MinimalIsland => &Self::MIN_ISLAND_FOLDER,
-            ClockThemeFolder::CyberPoster => &Self::CYBER_POSTER_FOLDER,
-        }
-    }
-
-    pub fn folder_badge(self) -> &'static str {
-        if let Some(ht) = self.horology_theme() {
-            return ht.badge();
-        }
-        match self {
-            ClockStyle::SwissChronometer
-            | ClockStyle::BraunIndustrial
-            | ClockStyle::WaterCausticsClock
-            | ClockStyle::ZenMistClock
-            | ClockStyle::LeatherFieldClock
-            | ClockStyle::WalnutDeskClock
-            | ClockStyle::RainWindowClock
-            | ClockStyle::AbyssalTrenchClock
-            | ClockStyle::GlacierIceClock
-            | ClockStyle::CarbonSteelClock
-            | ClockStyle::GoldenHourClock
-            | ClockStyle::AlpineMistClock => "Realistic",
-            ClockStyle::Signature
-            | ClockStyle::Editorial
-            | ClockStyle::TypoWatermark
-            | ClockStyle::BauhausGeo
-            | ClockStyle::JapaneseZen
-            | ClockStyle::ArtDecoGilded => "Fine Art",
-            ClockStyle::Minimal
-            | ClockStyle::Island
-            | ClockStyle::GlassRibbon
-            | ClockStyle::ChronoDial
-            | ClockStyle::OrbitalEclipse
-            | ClockStyle::SunDialHorizon => "Analog & Glass",
-            ClockStyle::FlipMech
-            | ClockStyle::NixieTube
-            | ClockStyle::RetroCasio
-            | ClockStyle::MatrixBinary
-            | ClockStyle::Cyber
-            | ClockStyle::SplitStack => "Mech & Tech",
-            _ => "Horology",
-        }
-    }
-
-    pub fn uses_standard_plate(self) -> bool {
-        matches!(
-            self,
-            ClockStyle::Signature
-                | ClockStyle::Minimal
-                | ClockStyle::Editorial
-                | ClockStyle::Cyber
-                | ClockStyle::SplitStack
-                | ClockStyle::Island
-                | ClockStyle::TypoWatermark
-                | ClockStyle::JapaneseZen
-        )
-    }
-
-    pub fn as_str(self) -> &'static str {
-        if let Some(ht) = self.horology_theme() {
-            return ht.as_str();
-        }
-        match self {
-            ClockStyle::Signature => "signature",
-            ClockStyle::Minimal => "minimal",
-            ClockStyle::Editorial => "editorial",
-            ClockStyle::Cyber => "cyber",
-            ClockStyle::SplitStack => "split_stack",
-            ClockStyle::Island => "island",
-            ClockStyle::TypoWatermark => "typo_watermark",
-            ClockStyle::BauhausGeo => "bauhaus_geo",
-            ClockStyle::JapaneseZen => "japanese_zen",
-            ClockStyle::ArtDecoGilded => "art_deco_gilded",
-            ClockStyle::GlassRibbon => "glass_ribbon",
-            ClockStyle::ChronoDial => "chrono_dial",
-            ClockStyle::OrbitalEclipse => "orbital_eclipse",
-            ClockStyle::SunDialHorizon => "sundial_horizon",
-            ClockStyle::FlipMech => "flip_mech",
-            ClockStyle::NixieTube => "nixie_tube",
-            ClockStyle::RetroCasio => "retro_casio",
-            ClockStyle::MatrixBinary => "matrix_binary",
-            ClockStyle::SwissChronometer => "swiss_chronometer",
-            ClockStyle::BraunIndustrial => "braun_industrial",
-            ClockStyle::WaterCausticsClock => "water_caustics",
-            ClockStyle::ZenMistClock => "zen_mist_clock",
-            ClockStyle::LeatherFieldClock => "leather_field",
-            ClockStyle::WalnutDeskClock => "walnut_desk",
-            ClockStyle::RainWindowClock => "rain_window_clock",
-            ClockStyle::AbyssalTrenchClock => "abyssal_trench_clock",
-            ClockStyle::GlacierIceClock => "glacier_ice_clock",
-            ClockStyle::CarbonSteelClock => "carbon_steel_clock",
-            ClockStyle::GoldenHourClock => "golden_hour_clock",
-            ClockStyle::AlpineMistClock => "alpine_mist_clock",
-            _ => "horo_royal_oak",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        if let Some(ht) = self.horology_theme() {
-            return ht.label();
-        }
-        match self {
-            ClockStyle::Signature => "Autumn Signature",
-            ClockStyle::Minimal => "Nordic Minimal",
-            ClockStyle::Editorial => "Editorial Serif",
-            ClockStyle::Cyber => "Cyber HUD Deck",
-            ClockStyle::SplitStack => "Big Typo Stack",
-            ClockStyle::Island => "Floating Island",
-            ClockStyle::TypoWatermark => "Ghost Watermark",
-            ClockStyle::BauhausGeo => "Bauhaus Geometry",
-            ClockStyle::JapaneseZen => "Hanko Zen Seal",
-            ClockStyle::ArtDecoGilded => "Gatsby Deco Arch",
-            ClockStyle::GlassRibbon => "Dual Medallion",
-            ClockStyle::ChronoDial => "Chronograph Watch",
-            ClockStyle::OrbitalEclipse => "Eclipse Orrery",
-            ClockStyle::SunDialHorizon => "Solar Meridian Arc",
-            ClockStyle::FlipMech => "Split-Flap Board",
-            ClockStyle::NixieTube => "Nixie Tube Bank",
-            ClockStyle::RetroCasio => "1984 Quartz LCD",
-            ClockStyle::MatrixBinary => "Binary BCD Matrix",
-            ClockStyle::SwissChronometer => "Swiss Horology Dial",
-            ClockStyle::BraunIndustrial => "Brushed Titanium Hi-Fi",
-            ClockStyle::WaterCausticsClock => "Calm Ocean Lagoon",
-            ClockStyle::ZenMistClock => "Zen Morning Mist",
-            ClockStyle::LeatherFieldClock => "Executive Leather & Linen",
-            ClockStyle::WalnutDeskClock => "Vintage Walnut & Brass",
-            ClockStyle::RainWindowClock => "Rainy Windowpane",
-            ClockStyle::AbyssalTrenchClock => "Deep Abyssal Trench",
-            ClockStyle::GlacierIceClock => "Nordic Glacial Ice",
-            ClockStyle::CarbonSteelClock => "Matte Carbon & Steel",
-            ClockStyle::GoldenHourClock => "Golden Hour Horizon",
-            ClockStyle::AlpineMistClock => "Alpine Forest Mist",
-            _ => "Royal Oak Guilloché Steel",
-        }
-    }
-
-    pub fn subtitle(self) -> &'static str {
-        if let Some(ht) = self.horology_theme() {
-            return ht.subtitle();
-        }
-        match self {
-            ClockStyle::Signature => "Bold day • Script • Spine",
-            ClockStyle::Minimal => "Swiss clean horizontal",
-            ClockStyle::Editorial => "Classic serif & calligraphy",
-            ClockStyle::Cyber => "Tech segmented • HUD ticks",
-            ClockStyle::SplitStack => "Stacked poster numerals",
-            ClockStyle::Island => "Ultra-slim glass capsule",
-            ClockStyle::TypoWatermark => "Colossal ghost day • Sharp time",
-            ClockStyle::BauhausGeo => "Sun orb • Crosshair studio grid",
-            ClockStyle::JapaneseZen => "Vermilion stamp • Ink underline",
-            ClockStyle::ArtDecoGilded => "Stepped brass arch • Sunburst",
-            ClockStyle::GlassRibbon => "Detached 60s ring + pill deck",
-            ClockStyle::ChronoDial => "Live swept dial + sapphire readout",
-            ClockStyle::OrbitalEclipse => "Planetary rings • Live moon orbit",
-            ClockStyle::SunDialHorizon => "180° golden solar horizon gauge",
-            ClockStyle::FlipMech => "3D hinged split-flap tiles",
-            ClockStyle::NixieTube => "Warm cathode tubes on mahogany",
-            ClockStyle::RetroCasio => "Octagonal watch bezel • LCD ghost",
-            ClockStyle::MatrixBinary => "Live 6x4 BCD binary LED deck",
-            ClockStyle::SwissChronometer => "Sunburst guilloché • Sapphire AR & blued hands",
-            ClockStyle::BraunIndustrial => "Anisotropic titanium • Torx bolts & cursor glare",
-            ClockStyle::WaterCausticsClock => "Voronoi water caustics • Live click/hover ripples",
-            ClockStyle::ZenMistClock => "Serene sage mist • Breathing calm horizon",
-            ClockStyle::LeatherFieldClock => "Pebble leather • Stitched ivory linen & rivets",
-            ClockStyle::WalnutDeskClock => "Cathedral walnut grain • Slotted brass screws",
-            ClockStyle::RainWindowClock => "Wet twilight glass • Interactive wiper & droplets",
-            ClockStyle::AbyssalTrenchClock => "Bioluminescent plankton • Sonar click ripples",
-            ClockStyle::GlacierIceClock => "Faceted glacial crystal • 45° chromatic prism",
-            ClockStyle::CarbonSteelClock => "2x2 twill carbon weave • Hex steel & orange HUD",
-            ClockStyle::GoldenHourClock => "Coastal dusk glare • Solar water shimmer track",
-            ClockStyle::AlpineMistClock => "Volumetric pine mist • Sunbeams & drifting pollen",
-            _ => "Octagonal 316L steel • 8 hex screws & tapisserie waffle dial",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        if let Some(ht) = crate::horology_config::HorologyTheme::from_str(s) {
-            return Self::HOROLOGY_FOLDER[ht.idx()];
-        }
-        match s.trim().to_ascii_lowercase().as_str() {
-            "minimal" | "nordic" => ClockStyle::Minimal,
-            "editorial" | "serif" => ClockStyle::Editorial,
-            "cyber" | "hud" => ClockStyle::Cyber,
-            "split_stack" | "stack" | "poster" => ClockStyle::SplitStack,
-            "island" | "pill" => ClockStyle::Island,
-            "typo_watermark" | "watermark" => ClockStyle::TypoWatermark,
-            "bauhaus_geo" | "bauhaus" => ClockStyle::BauhausGeo,
-            "japanese_zen" | "zen" | "hanko" => ClockStyle::JapaneseZen,
-            "art_deco_gilded" | "deco" | "gatsby" => ClockStyle::ArtDecoGilded,
-            "glass_ribbon" | "medallion" | "ribbon" => ClockStyle::GlassRibbon,
-            "chrono_dial" | "chrono" | "watch" => ClockStyle::ChronoDial,
-            "orbital_eclipse" | "orbital" | "eclipse" => ClockStyle::OrbitalEclipse,
-            "sundial_horizon" | "sundial" | "horizon" => ClockStyle::SunDialHorizon,
-            "flip_mech" | "flip" => ClockStyle::FlipMech,
-            "nixie_tube" | "nixie" => ClockStyle::NixieTube,
-            "retro_casio" | "casio" | "lcd" => ClockStyle::RetroCasio,
-            "matrix_binary" | "binary" | "bcd" => ClockStyle::MatrixBinary,
-            "swiss_chronometer" | "swiss_chrono" => ClockStyle::SwissChronometer,
-            "braun_industrial" | "braun" | "titanium_clock" => ClockStyle::BraunIndustrial,
-            "water_caustics" | "water_clock" => ClockStyle::WaterCausticsClock,
-            "zen_mist_clock" | "zen_mist" | "calm_clock" => ClockStyle::ZenMistClock,
-            "leather_field" | "leather_clock" => ClockStyle::LeatherFieldClock,
-            "walnut_desk" | "walnut_clock" => ClockStyle::WalnutDeskClock,
-            "rain_window_clock" | "rain_clock" => ClockStyle::RainWindowClock,
-            "abyssal_trench_clock" | "abyssal_clock" => ClockStyle::AbyssalTrenchClock,
-            "glacier_ice_clock" | "glacier_clock" => ClockStyle::GlacierIceClock,
-            "carbon_steel_clock" | "carbon_clock" => ClockStyle::CarbonSteelClock,
-            "golden_hour_clock" | "golden_clock" => ClockStyle::GoldenHourClock,
-            "alpine_mist_clock" | "alpine_clock" => ClockStyle::AlpineMistClock,
-            _ => ClockStyle::Signature,
-        }
-    }
-
-    pub fn default_fonts(self) -> (&'static str, &'static str, &'static str, &'static str) {
-        if let Some(ht) = self.horology_theme() {
-            return ht.default_fonts();
-        }
-        match self {
-            ClockStyle::Signature => ("Morganite Bold", "Tuesday Night", "SF Pro Display", "SF Pro Display"),
-            ClockStyle::Minimal => ("SF Pro Display", "SF Pro Display", "Segoe UI Light", "SF Pro Display"),
-            ClockStyle::Editorial => ("Bodoni MT", "Edwardian Script ITC", "Georgia", "Palatino Linotype"),
-            ClockStyle::Cyber => ("Cascadia Mono", "Cascadia Code", "Digital-7 Mono", "Consolas"),
-            ClockStyle::SplitStack => ("Morganite Bold", "Tuesday Night", "Metropolis Extra Bold", "SF Pro Display"),
-            ClockStyle::Island => ("SF Pro Display", "Tuesday Night", "SF Pro Display", "SF Pro Display"),
-            ClockStyle::TypoWatermark => ("Bahnschrift SemiBold", "Tuesday Night", "Segoe UI Light", "SF Pro Display"),
-            ClockStyle::BauhausGeo => ("Bahnschrift Bold", "Bahnschrift SemiBold", "Bahnschrift Bold", "Cascadia Mono"),
-            ClockStyle::JapaneseZen => ("Georgia", "Tuesday Night", "Segoe UI Light", "SF Pro Display"),
-            ClockStyle::ArtDecoGilded => ("Bodoni MT", "Edwardian Script ITC", "Georgia", "Palatino Linotype"),
-            ClockStyle::GlassRibbon => ("Bahnschrift Bold", "Tuesday Night", "SF Pro Display", "SF Pro Display"),
-            ClockStyle::ChronoDial => ("Bahnschrift Bold", "SF Pro Display", "Bahnschrift SemiBold", "Cascadia Mono"),
-            ClockStyle::OrbitalEclipse => ("Bahnschrift Light", "Tuesday Night", "Segoe UI Light", "SF Pro Display"),
-            ClockStyle::SunDialHorizon => ("Georgia", "Tuesday Night", "Segoe UI Light", "SF Pro Display"),
-            ClockStyle::FlipMech => ("Bahnschrift Bold", "SF Pro Display", "Bahnschrift Bold", "Cascadia Mono"),
-            ClockStyle::NixieTube => ("Bahnschrift Light", "Tuesday Night", "Segoe UI Light", "Cascadia Mono"),
-            ClockStyle::RetroCasio => ("Cascadia Mono", "Cascadia Mono", "Cascadia Mono", "Consolas"),
-            ClockStyle::MatrixBinary => ("Cascadia Mono", "Cascadia Code", "Cascadia Mono", "Consolas"),
-            ClockStyle::SwissChronometer => ("Bodoni MT", "Georgia", "Bahnschrift SemiBold", "Palatino Linotype"),
-            ClockStyle::BraunIndustrial => ("Bahnschrift SemiBold", "Bahnschrift Light", "Bahnschrift Bold", "Cascadia Mono"),
-            ClockStyle::WaterCausticsClock => ("Segoe UI Light", "Tuesday Night", "SF Pro Display", "Segoe UI"),
-            ClockStyle::ZenMistClock => ("Georgia", "Tuesday Night", "Segoe UI Light", "Segoe UI"),
-            ClockStyle::LeatherFieldClock => ("Georgia", "Edwardian Script ITC", "Palatino Linotype", "Bahnschrift SemiBold"),
-            ClockStyle::WalnutDeskClock => ("Bodoni MT", "Georgia", "Segoe UI Semibold", "Palatino Linotype"),
-            ClockStyle::RainWindowClock => ("Segoe UI Light", "Tuesday Night", "SF Pro Display", "Segoe UI"),
-            ClockStyle::AbyssalTrenchClock => ("Bahnschrift Light", "Segoe UI Light", "SF Pro Display", "Cascadia Mono"),
-            ClockStyle::GlacierIceClock => ("Segoe UI Light", "Georgia", "SF Pro Display", "Segoe UI"),
-            ClockStyle::CarbonSteelClock => ("Bahnschrift SemiBold", "Cascadia Mono", "Bahnschrift Bold", "Cascadia Mono"),
-            ClockStyle::GoldenHourClock => ("Georgia", "Tuesday Night", "SF Pro Display", "Palatino Linotype"),
-            ClockStyle::AlpineMistClock => ("Georgia", "Tuesday Night", "Segoe UI Light", "Segoe UI"),
-            _ => ("Bahnschrift SemiBold", "Georgia", "Bahnschrift Bold", "SF Pro Display"),
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum MusicThemeFolder {
-    All,
-    Horology,
-    Realistic,
-    GlassVinyl,
-    SpectrumEq,
-    AnalogHardware,
-}
-
-impl MusicThemeFolder {
-    #[allow(dead_code)]
-    pub const ALL: [MusicThemeFolder; 6] = [
-        MusicThemeFolder::All,
-        MusicThemeFolder::Horology,
-        MusicThemeFolder::Realistic,
-        MusicThemeFolder::GlassVinyl,
-        MusicThemeFolder::SpectrumEq,
-        MusicThemeFolder::AnalogHardware,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            MusicThemeFolder::All => "All Music (39)",
-            MusicThemeFolder::Horology => "Photorealistic Horology (10)",
-            MusicThemeFolder::Realistic => "Realistic & Calm (10)",
-            MusicThemeFolder::GlassVinyl => "Vinyl & Art (7)",
-            MusicThemeFolder::SpectrumEq => "Waves & Rings (6)",
-            MusicThemeFolder::AnalogHardware => "Retro & Hi-Fi (6)",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum MusicStyle {
-    Sanctuary,
-    VinylDeck,
-    MinimalPill,
-    SpectrumDeck,
-    NeonWave,
-    CyberHud,
-    TurntablePro,
-    DualFloatOrb,
-    EditorialSleeve,
-    RadialHalo,
-    OscilloscopeCrt,
-    RibbonFlow,
-    EclipsePlayer,
-    CassetteDeck,
-    AnalogVuMeter,
-    HifiAmplifier,
-    WinampRack,
-    FlipJukebox,
-    // Realistic & Calm Materials (10 True Realism PBR audio decks)
-    VacuumTubeAmp,
-    BrushedTitaniumDeck,
-    RainWindowPlayer,
-    CalmWaterRipple,
-    LeatherFieldAudio,
-    WalnutHiFiConsole,
-    AbyssalTrenchAudio,
-    GlacierIceAudio,
-    CarbonSteelDeck,
-    GoldenHourAudio,
-    DynamicIslandCapsule,
-    // Photorealistic Haute Horlogerie Collection (10 bespoke horology turntable/VU decks)
-    HoroRoyalOakDeck,
-    HoroPatekMoonDeck,
-    HoroTourbillonDeck,
-    HoroDaytonaDeck,
-    HoroSubmarinerDeck,
-    HoroIwcTitaniumDeck,
-    HoroBreguetDeck,
-    HoroForgedCarbonDeck,
-    HoroWalnutRegulatorDeck,
-    HoroSapphireObsidianDeck,
-}
-
-impl MusicStyle {
-    pub const ALL: [MusicStyle; 39] = [
-        MusicStyle::HoroRoyalOakDeck,
-        MusicStyle::HoroPatekMoonDeck,
-        MusicStyle::HoroTourbillonDeck,
-        MusicStyle::HoroDaytonaDeck,
-        MusicStyle::HoroSubmarinerDeck,
-        MusicStyle::HoroIwcTitaniumDeck,
-        MusicStyle::HoroBreguetDeck,
-        MusicStyle::HoroForgedCarbonDeck,
-        MusicStyle::HoroWalnutRegulatorDeck,
-        MusicStyle::HoroSapphireObsidianDeck,
-        MusicStyle::CalmWaterRipple,
-        MusicStyle::RainWindowPlayer,
-        MusicStyle::BrushedTitaniumDeck,
-        MusicStyle::WalnutHiFiConsole,
-        MusicStyle::AbyssalTrenchAudio,
-        MusicStyle::GlacierIceAudio,
-        MusicStyle::LeatherFieldAudio,
-        MusicStyle::CarbonSteelDeck,
-        MusicStyle::GoldenHourAudio,
-        MusicStyle::VacuumTubeAmp,
-        MusicStyle::DynamicIslandCapsule,
-        MusicStyle::Sanctuary,
-        MusicStyle::TurntablePro,
-        MusicStyle::CassetteDeck,
-        MusicStyle::DualFloatOrb,
-        MusicStyle::EclipsePlayer,
-        MusicStyle::AnalogVuMeter,
-        MusicStyle::EditorialSleeve,
-        MusicStyle::RadialHalo,
-        MusicStyle::FlipJukebox,
-        MusicStyle::OscilloscopeCrt,
-        MusicStyle::RibbonFlow,
-        MusicStyle::HifiAmplifier,
-        MusicStyle::WinampRack,
-        MusicStyle::VinylDeck,
-        MusicStyle::MinimalPill,
-        MusicStyle::SpectrumDeck,
-        MusicStyle::NeonWave,
-        MusicStyle::CyberHud,
-    ];
-
-    pub const HOROLOGY_FOLDER: [MusicStyle; 10] = [
-        MusicStyle::HoroRoyalOakDeck,
-        MusicStyle::HoroPatekMoonDeck,
-        MusicStyle::HoroTourbillonDeck,
-        MusicStyle::HoroDaytonaDeck,
-        MusicStyle::HoroSubmarinerDeck,
-        MusicStyle::HoroIwcTitaniumDeck,
-        MusicStyle::HoroBreguetDeck,
-        MusicStyle::HoroForgedCarbonDeck,
-        MusicStyle::HoroWalnutRegulatorDeck,
-        MusicStyle::HoroSapphireObsidianDeck,
-    ];
-
-    pub const REALISTIC_FOLDER: [MusicStyle; 10] = [
-        MusicStyle::CalmWaterRipple,
-        MusicStyle::RainWindowPlayer,
-        MusicStyle::BrushedTitaniumDeck,
-        MusicStyle::WalnutHiFiConsole,
-        MusicStyle::AbyssalTrenchAudio,
-        MusicStyle::GlacierIceAudio,
-        MusicStyle::LeatherFieldAudio,
-        MusicStyle::CarbonSteelDeck,
-        MusicStyle::GoldenHourAudio,
-        MusicStyle::VacuumTubeAmp,
-    ];
-
-    pub fn horology_theme(self) -> Option<crate::horology_config::HorologyTheme> {
-        use crate::horology_config::HorologyTheme;
-        match self {
-            MusicStyle::HoroRoyalOakDeck => Some(HorologyTheme::RoyalOakSteel),
-            MusicStyle::HoroPatekMoonDeck => Some(HorologyTheme::PatekMoonphase),
-            MusicStyle::HoroTourbillonDeck => Some(HorologyTheme::TourbillonGold),
-            MusicStyle::HoroDaytonaDeck => Some(HorologyTheme::DaytonaCeramic),
-            MusicStyle::HoroSubmarinerDeck => Some(HorologyTheme::SubmarinerEmerald),
-            MusicStyle::HoroIwcTitaniumDeck => Some(HorologyTheme::IwcPilotTitanium),
-            MusicStyle::HoroBreguetDeck => Some(HorologyTheme::BreguetPorcelain),
-            MusicStyle::HoroForgedCarbonDeck => Some(HorologyTheme::ForgedCarbonMoto),
-            MusicStyle::HoroWalnutRegulatorDeck => Some(HorologyTheme::WalnutRegulator),
-            MusicStyle::HoroSapphireObsidianDeck => Some(HorologyTheme::SapphireObsidian),
-            _ => None,
-        }
-    }
-
-    pub fn pbr_material(self) -> Option<crate::realistic_pbr::PbrMaterial> {
-        use crate::realistic_pbr::PbrMaterial;
-        match self {
-            MusicStyle::CalmWaterRipple => Some(PbrMaterial::CalmOceanLagoon),
-            MusicStyle::RainWindowPlayer => Some(PbrMaterial::RainyWindowpane),
-            MusicStyle::BrushedTitaniumDeck | MusicStyle::VacuumTubeAmp => {
-                Some(PbrMaterial::BrushedTitanium)
-            }
-            MusicStyle::WalnutHiFiConsole => Some(PbrMaterial::VintageWalnutBrass),
-            MusicStyle::AbyssalTrenchAudio => Some(PbrMaterial::DeepAbyssalTrench),
-            MusicStyle::GlacierIceAudio => Some(PbrMaterial::NordicGlacialIce),
-            MusicStyle::LeatherFieldAudio => Some(PbrMaterial::ExecutiveLeatherLinen),
-            MusicStyle::CarbonSteelDeck => Some(PbrMaterial::IndustrialCarbonSteel),
-            MusicStyle::GoldenHourAudio => Some(PbrMaterial::GoldenHourHorizon),
-            _ => None,
-        }
-    }
-
-    pub fn is_realistic_interactive(self) -> bool {
-        self.horology_theme().is_some() || self.pbr_material().is_some()
-    }
-
-    pub fn has_idle_motion(self) -> bool {
-        self.horology_theme()
-            .map(|h| h.has_idle_motion())
-            .unwrap_or(false)
-            || self
-                .pbr_material()
-                .map(|m| m.has_ambient_idle_motion())
-                .unwrap_or(false)
-    }
-
-    pub const GLASS_VINYL_FOLDER: [MusicStyle; 7] = [
-        MusicStyle::DynamicIslandCapsule,
-        MusicStyle::Sanctuary,
-        MusicStyle::VinylDeck,
-        MusicStyle::MinimalPill,
-        MusicStyle::TurntablePro,
-        MusicStyle::DualFloatOrb,
-        MusicStyle::EditorialSleeve,
-    ];
-
-    pub const SPECTRUM_EQ_FOLDER: [MusicStyle; 6] = [
-        MusicStyle::SpectrumDeck,
-        MusicStyle::NeonWave,
-        MusicStyle::RadialHalo,
-        MusicStyle::OscilloscopeCrt,
-        MusicStyle::RibbonFlow,
-        MusicStyle::EclipsePlayer,
-    ];
-
-    pub const ANALOG_HARDWARE_FOLDER: [MusicStyle; 6] = [
-        MusicStyle::CassetteDeck,
-        MusicStyle::AnalogVuMeter,
-        MusicStyle::HifiAmplifier,
-        MusicStyle::WinampRack,
-        MusicStyle::FlipJukebox,
-        MusicStyle::CyberHud,
-    ];
-
-    pub fn in_folder(folder: MusicThemeFolder) -> &'static [MusicStyle] {
-        match folder {
-            MusicThemeFolder::All => &Self::ALL,
-            MusicThemeFolder::Horology => &Self::HOROLOGY_FOLDER,
-            MusicThemeFolder::Realistic => &Self::REALISTIC_FOLDER,
-            MusicThemeFolder::GlassVinyl => &Self::GLASS_VINYL_FOLDER,
-            MusicThemeFolder::SpectrumEq => &Self::SPECTRUM_EQ_FOLDER,
-            MusicThemeFolder::AnalogHardware => &Self::ANALOG_HARDWARE_FOLDER,
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        if let Some(ht) = self.horology_theme() {
-            return ht.as_str();
-        }
-        match self {
-            MusicStyle::Sanctuary => "sanctuary",
-            MusicStyle::VinylDeck => "vinyl_deck",
-            MusicStyle::MinimalPill => "minimal_pill",
-            MusicStyle::SpectrumDeck => "spectrum_deck",
-            MusicStyle::NeonWave => "neon_wave",
-            MusicStyle::CyberHud => "cyber_hud",
-            MusicStyle::TurntablePro => "turntable_pro",
-            MusicStyle::DualFloatOrb => "dual_float_orb",
-            MusicStyle::EditorialSleeve => "editorial_sleeve",
-            MusicStyle::RadialHalo => "radial_halo",
-            MusicStyle::OscilloscopeCrt => "oscilloscope_crt",
-            MusicStyle::RibbonFlow => "ribbon_flow",
-            MusicStyle::EclipsePlayer => "eclipse_player",
-            MusicStyle::CassetteDeck => "cassette_deck",
-            MusicStyle::AnalogVuMeter => "analog_vu_meter",
-            MusicStyle::HifiAmplifier => "hifi_amplifier",
-            MusicStyle::WinampRack => "winamp_rack",
-            MusicStyle::FlipJukebox => "flip_jukebox",
-            MusicStyle::VacuumTubeAmp => "vacuum_tube_amp",
-            MusicStyle::BrushedTitaniumDeck => "brushed_titanium_deck",
-            MusicStyle::RainWindowPlayer => "rain_window_player",
-            MusicStyle::CalmWaterRipple => "calm_water_ripple",
-            MusicStyle::LeatherFieldAudio => "leather_field_audio",
-            MusicStyle::WalnutHiFiConsole => "walnut_hifi_console",
-            MusicStyle::AbyssalTrenchAudio => "abyssal_trench_audio",
-            MusicStyle::GlacierIceAudio => "glacier_ice_audio",
-            MusicStyle::CarbonSteelDeck => "carbon_steel_deck",
-            MusicStyle::GoldenHourAudio => "golden_hour_audio",
-            MusicStyle::DynamicIslandCapsule => "dynamic_island_capsule",
-            _ => "horo_royal_oak",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        if let Some(ht) = crate::horology_config::HorologyTheme::from_str(s) {
-            return Self::HOROLOGY_FOLDER[ht.idx()];
-        }
-        match s.trim().to_ascii_lowercase().as_str() {
-            "vinyl_deck" | "vinyl" => MusicStyle::VinylDeck,
-            "minimal_pill" | "pill" => MusicStyle::MinimalPill,
-            "spectrum_deck" | "spectrum" => MusicStyle::SpectrumDeck,
-            "neon_wave" | "wave" => MusicStyle::NeonWave,
-            "cyber_hud" | "cyber" => MusicStyle::CyberHud,
-            "turntable_pro" | "turntable" => MusicStyle::TurntablePro,
-            "dual_float_orb" | "dual_orb" => MusicStyle::DualFloatOrb,
-            "editorial_sleeve" | "sleeve" => MusicStyle::EditorialSleeve,
-            "radial_halo" | "radial" => MusicStyle::RadialHalo,
-            "oscilloscope_crt" | "oscilloscope" | "crt" => MusicStyle::OscilloscopeCrt,
-            "ribbon_flow" | "ribbon" => MusicStyle::RibbonFlow,
-            "eclipse_player" | "eclipse" => MusicStyle::EclipsePlayer,
-            "cassette_deck" | "cassette" | "tape" => MusicStyle::CassetteDeck,
-            "analog_vu_meter" | "vu" | "vu_meter" => MusicStyle::AnalogVuMeter,
-            "hifi_amplifier" | "hifi" | "amp" => MusicStyle::HifiAmplifier,
-            "winamp_rack" | "winamp" | "rack" => MusicStyle::WinampRack,
-            "flip_jukebox" | "jukebox" | "flip" => MusicStyle::FlipJukebox,
-            "vacuum_tube_amp" | "vacuum_tube" | "tube_amp" => MusicStyle::VacuumTubeAmp,
-            "brushed_titanium_deck" | "titanium_deck" => MusicStyle::BrushedTitaniumDeck,
-            "rain_window_player" | "rain_player" => MusicStyle::RainWindowPlayer,
-            "calm_water_ripple" | "water_ripple" => MusicStyle::CalmWaterRipple,
-            "leather_field_audio" | "leather_audio" => MusicStyle::LeatherFieldAudio,
-            "walnut_hifi_console" | "walnut_hifi" => MusicStyle::WalnutHiFiConsole,
-            "abyssal_trench_audio" | "abyssal_audio" => MusicStyle::AbyssalTrenchAudio,
-            "glacier_ice_audio" | "glacier_audio" => MusicStyle::GlacierIceAudio,
-            "carbon_steel_deck" | "carbon_deck" => MusicStyle::CarbonSteelDeck,
-            "golden_hour_audio" | "golden_audio" => MusicStyle::GoldenHourAudio,
-            "dynamic_island_capsule" | "island_capsule" | "dynamic_island" => MusicStyle::DynamicIslandCapsule,
-            _ => MusicStyle::Sanctuary,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        if let Some(ht) = self.horology_theme() {
-            return ht.label();
-        }
-        match self {
-            MusicStyle::Sanctuary => "Autumn Sanctuary",
-            MusicStyle::VinylDeck => "Spinning Vinyl Deck",
-            MusicStyle::MinimalPill => "Floating Glass Pill",
-            MusicStyle::SpectrumDeck => "Live Spectrum Bar",
-            MusicStyle::NeonWave => "Neon Wave Studio",
-            MusicStyle::CyberHud => "Cyber HUD Player",
-            MusicStyle::TurntablePro => "Pro Plinth Turntable",
-            MusicStyle::DualFloatOrb => "Dual Orbit & Pill",
-            MusicStyle::EditorialSleeve => "Vinyl Jacket Peek",
-            MusicStyle::RadialHalo => "Radial Halo 360°",
-            MusicStyle::OscilloscopeCrt => "Oscilloscope CRT",
-            MusicStyle::RibbonFlow => "Symmetry Wave Flow",
-            MusicStyle::EclipsePlayer => "Solar Eclipse Wing",
-            MusicStyle::CassetteDeck => "1984 Chrome Cassette",
-            MusicStyle::AnalogVuMeter => "Twin Amber VU Meter",
-            MusicStyle::HifiAmplifier => "Anodized Hi-Fi Amp",
-            MusicStyle::WinampRack => "Studio Micro Rack",
-            MusicStyle::FlipJukebox => "Split-Flap Jukebox",
-            MusicStyle::VacuumTubeAmp => "12AX7 Vacuum Tube Amp",
-            MusicStyle::BrushedTitaniumDeck => "Brushed Titanium Hi-Fi",
-            MusicStyle::RainWindowPlayer => "Rainy Windowpane",
-            MusicStyle::CalmWaterRipple => "Calm Ocean Lagoon",
-            MusicStyle::LeatherFieldAudio => "Executive Leather Deck",
-            MusicStyle::WalnutHiFiConsole => "Vintage Walnut Hi-Fi",
-            MusicStyle::AbyssalTrenchAudio => "Deep Abyssal Sonar",
-            MusicStyle::GlacierIceAudio => "Nordic Glacial Prism",
-            MusicStyle::CarbonSteelDeck => "Matte Carbon Audio",
-            MusicStyle::GoldenHourAudio => "Golden Hour Horizon",
-            MusicStyle::DynamicIslandCapsule => "Dynamic Island Pill",
-            _ => "Royal Oak Guilloché Steel",
-        }
-    }
-
-    pub fn subtitle(self) -> &'static str {
-        if let Some(ht) = self.horology_theme() {
-            return ht.subtitle();
-        }
-        match self {
-            MusicStyle::Sanctuary => "Warm crystal card • Squircle art & 12-band EQ",
-            MusicStyle::VinylDeck => "Turntable vinyl disc • Golden tonearm accent",
-            MusicStyle::MinimalPill => "Ultra-clean capsule • glowing transport ring",
-            MusicStyle::SpectrumDeck => "Full-card 24-band equalizer behind track info",
-            MusicStyle::NeonWave => "Dual-ribbon audio waveform streaming behind text",
-            MusicStyle::CyberHud => "Tech HUD brackets • LED peak meter & neon frame",
-            MusicStyle::TurntablePro => "Protruding LP platter • S-tonearm & brushed plinth",
-            MusicStyle::DualFloatOrb => "Detached radial EQ cover orb + capsule console",
-            MusicStyle::EditorialSleeve => "Collector square sleeve + half-pulled vinyl disc",
-            MusicStyle::RadialHalo => "Open 360° reactive sound rings + frosted console",
-            MusicStyle::OscilloscopeCrt => "Circular Lissajous scope • Live harmonic loop",
-            MusicStyle::RibbonFlow => "Mirrored upper/lower stereo audio horizon",
-            MusicStyle::EclipsePlayer => "Twin glass wings bisected by central cover disc",
-            MusicStyle::CassetteDeck => "Spinning spoked reels • Paper label & tape bridge",
-            MusicStyle::AnalogVuMeter => "Twin backlit L/R amber needle VU meters",
-            MusicStyle::HifiAmplifier => "Machined console • LED gain ladder & tactile keys",
-            MusicStyle::WinampRack => "2-tier studio rack • Peak-hold analyzer & readout",
-            MusicStyle::FlipJukebox => "Hinged split-flap song tiles & framed art card",
-            MusicStyle::VacuumTubeAmp => "Glowing glass triodes • Champagne brass & VU",
-            MusicStyle::BrushedTitaniumDeck => "Anisotropic CNC titanium • Ballistic VU & bolts",
-            MusicStyle::RainWindowPlayer => "Optical raindrops • Interactive wiper & twilight bokeh",
-            MusicStyle::CalmWaterRipple => "Voronoi water caustics • Audio & cursor ripples",
-            MusicStyle::LeatherFieldAudio => "Pebble leather • Waxed stitches & brass meters",
-            MusicStyle::WalnutHiFiConsole => "Cathedral black walnut • Slotted brass & analog VU",
-            MusicStyle::AbyssalTrenchAudio => "Bioluminescent sonar • Deep trench audio wave",
-            MusicStyle::GlacierIceAudio => "Crystalline ice • 45° chromatic prism spectrum",
-            MusicStyle::CarbonSteelDeck => "2x2 twill carbon • Stainless hex bolts & orange EQ",
-            MusicStyle::GoldenHourAudio => "Coastal dusk glare • Shimmering solar audio wave",
-            MusicStyle::DynamicIslandCapsule => "Frosted smoked capsule • squircle art, controls & live EQ",
-            _ => "Sapphire turntable bezel • Twin analog VU dials & crown keys",
-        }
-    }
-
-    pub fn badge(self) -> &'static str {
-        if let Some(ht) = self.horology_theme() {
-            return ht.badge();
-        }
-        match self {
-            MusicStyle::Sanctuary => "Classic",
-            MusicStyle::VinylDeck => "Vinyl",
-            MusicStyle::MinimalPill => "Capsule",
-            MusicStyle::SpectrumDeck => "Full EQ",
-            MusicStyle::NeonWave => "Wave",
-            MusicStyle::CyberHud => "Cyber",
-            MusicStyle::TurntablePro => "Plinth",
-            MusicStyle::DualFloatOrb => "Dual",
-            MusicStyle::EditorialSleeve => "Sleeve",
-            MusicStyle::RadialHalo => "360°",
-            MusicStyle::OscilloscopeCrt => "Scope",
-            MusicStyle::RibbonFlow => "Mirror",
-            MusicStyle::EclipsePlayer => "Eclipse",
-            MusicStyle::CassetteDeck => "Retro",
-            MusicStyle::AnalogVuMeter => "VU L/R",
-            MusicStyle::HifiAmplifier => "Hi-Fi",
-            MusicStyle::WinampRack => "Rack",
-            MusicStyle::FlipJukebox => "Flip",
-            MusicStyle::VacuumTubeAmp => "Tube",
-            MusicStyle::BrushedTitaniumDeck => "CNC Ti",
-            MusicStyle::RainWindowPlayer => "Rain",
-            MusicStyle::CalmWaterRipple => "Lagoon",
-            MusicStyle::LeatherFieldAudio => "Leather",
-            MusicStyle::WalnutHiFiConsole => "Walnut",
-            MusicStyle::AbyssalTrenchAudio => "Abyssal",
-            MusicStyle::GlacierIceAudio => "Glacial",
-            MusicStyle::CarbonSteelDeck => "Carbon",
-            MusicStyle::GoldenHourAudio => "Sunset",
-            MusicStyle::DynamicIslandCapsule => "Island",
-            _ => "Horology",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum VitalsThemeFolder {
-    All,
-    Horology,
-    Classic,
-}
-
-impl VitalsThemeFolder {
-    pub fn label(self) -> &'static str {
-        match self {
-            VitalsThemeFolder::All => "All Vitals (15)",
-            VitalsThemeFolder::Horology => "Photorealistic Horology (10)",
-            VitalsThemeFolder::Classic => "Classic & HUD (5)",
-        }
-    }
-}
-
-pub const VITALS_HOROLOGY_STYLES: [u8; 10] = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
-pub const VITALS_CLASSIC_STYLES: [u8; 5] = [4, 0, 1, 2, 3];
-pub const VITALS_ALL_STYLES: [u8; 15] = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 4, 0, 1, 2, 3];
-
-pub fn vitals_styles_in_folder(folder: VitalsThemeFolder) -> &'static [u8] {
-    match folder {
-        VitalsThemeFolder::All => &VITALS_ALL_STYLES,
-        VitalsThemeFolder::Horology => &VITALS_HOROLOGY_STYLES,
-        VitalsThemeFolder::Classic => &VITALS_CLASSIC_STYLES,
-    }
-}
-
-#[inline]
-pub fn vitals_style_horology(st: u8) -> Option<crate::horology_config::HorologyTheme> {
-    if (5..15).contains(&st) {
-        crate::horology_config::HorologyTheme::from_idx((st - 5) as usize)
-    } else {
-        None
-    }
-}
-
-#[inline]
-pub fn vitals_uses_quad_telemetry(st: u8) -> bool {
-    st == 4 || vitals_style_horology(st).is_some()
-}
-
-pub fn vitals_style_label(st: u8) -> &'static str {
-    if let Some(ht) = vitals_style_horology(st) {
-        return ht.label();
-    }
-    match st {
-        0 => "Capsule Bars",
-        1 => "Radial Rings",
-        2 => "Cyber HUD",
-        3 => "Minimal Text",
-        _ => "Ring-Pill HUD",
-    }
-}
-
-pub fn vitals_style_subtitle(st: u8) -> &'static str {
-    if let Some(ht) = vitals_style_horology(st) {
-        return ht.subtitle();
-    }
-    match st {
-        0 => "Classic capsule telemetry with horizontal load bars",
-        1 => "Circular radial rings for CPU, RAM & Power",
-        2 => "Bracketed monospace telemetry HUD",
-        3 => "Ultra-minimal pure typographic metrics",
-        _ => "Quad CPU / GPU / RAM / TEMP ring-pill cockpit",
-    }
-}
-
-pub fn vitals_style_badge(st: u8) -> &'static str {
-    if let Some(ht) = vitals_style_horology(st) {
-        return ht.badge();
-    }
-    match st {
-        0 => "Bars",
-        1 => "Rings",
-        2 => "Cyber",
-        3 => "Minimal",
-        _ => "Quad HUD",
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum CcThemeFolder {
-    All,
-    Horology,
-    Classic,
-}
-
-impl CcThemeFolder {
-    pub fn label(self) -> &'static str {
-        match self {
-            CcThemeFolder::All => "All Control Centers (14)",
-            CcThemeFolder::Horology => "Photorealistic Horology (10)",
-            CcThemeFolder::Classic => "Classic Tiles (4)",
-        }
-    }
-}
-
-pub const CC_HOROLOGY_STYLES: [u8; 10] = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
-pub const CC_CLASSIC_STYLES: [u8; 4] = [0, 1, 2, 3];
-pub const CC_ALL_STYLES: [u8; 14] = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1, 2, 3];
-
-pub fn cc_styles_in_folder(folder: CcThemeFolder) -> &'static [u8] {
-    match folder {
-        CcThemeFolder::All => &CC_ALL_STYLES,
-        CcThemeFolder::Horology => &CC_HOROLOGY_STYLES,
-        CcThemeFolder::Classic => &CC_CLASSIC_STYLES,
-    }
-}
-
-#[inline]
-pub fn cc_style_horology(st: u8) -> Option<crate::horology_config::HorologyTheme> {
-    if (4..14).contains(&st) {
-        crate::horology_config::HorologyTheme::from_idx((st - 4) as usize)
-    } else {
-        None
-    }
-}
-
-pub fn cc_style_label(st: u8) -> &'static str {
-    if let Some(ht) = cc_style_horology(st) {
-        return ht.label();
-    }
-    match st {
-        0 => "Rounded Glass",
-        1 => "Capsule Pill",
-        2 => "Cyber Chamfer",
-        _ => "Minimal Flat",
-    }
-}
-
-pub fn cc_style_subtitle(st: u8) -> &'static str {
-    if let Some(ht) = cc_style_horology(st) {
-        return ht.subtitle();
-    }
-    match st {
-        0 => "Soft rounded quick-action tiles & frosted sliders",
-        1 => "Full-capsule tactile pill controls",
-        2 => "Precision sharp-beveled chamfer tiles",
-        _ => "Ultra-clean translucent minimal controls",
-    }
-}
-
-pub fn cc_style_badge(st: u8) -> &'static str {
-    if let Some(ht) = cc_style_horology(st) {
-        return ht.badge();
-    }
-    match st {
-        0 => "Glass",
-        1 => "Pill",
-        2 => "Chamfer",
-        _ => "Flat",
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum AppsThemeFolder {
-    All,
-    Horology,
-    Classic,
-}
-
-impl AppsThemeFolder {
-    pub fn label(self) -> &'static str {
-        match self {
-            AppsThemeFolder::All => "All Quick Apps (14)",
-            AppsThemeFolder::Horology => "Photorealistic Horology (10)",
-            AppsThemeFolder::Classic => "Classic Shapes (4)",
-        }
-    }
-}
-
-pub const APPS_HOROLOGY_STYLES: [u8; 10] = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
-pub const APPS_CLASSIC_STYLES: [u8; 4] = [0, 1, 2, 3];
-pub const APPS_ALL_STYLES: [u8; 14] = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1, 2, 3];
-
-pub fn apps_styles_in_folder(folder: AppsThemeFolder) -> &'static [u8] {
-    match folder {
-        AppsThemeFolder::All => &APPS_ALL_STYLES,
-        AppsThemeFolder::Horology => &APPS_HOROLOGY_STYLES,
-        AppsThemeFolder::Classic => &APPS_CLASSIC_STYLES,
-    }
-}
-
-#[inline]
-pub fn apps_style_horology(st: u8) -> Option<crate::horology_config::HorologyTheme> {
-    if (4..14).contains(&st) {
-        crate::horology_config::HorologyTheme::from_idx((st - 4) as usize)
-    } else {
-        None
-    }
-}
-
-pub fn apps_style_label(st: u8) -> &'static str {
-    if let Some(ht) = apps_style_horology(st) {
-        return ht.label();
-    }
-    match st {
-        0 => "Squircle Glass",
-        1 => "Circle Orb",
-        2 => "Hexagon Tile",
-        _ => "Cyber Chamfer",
-    }
-}
-
-pub fn apps_style_subtitle(st: u8) -> &'static str {
-    if let Some(ht) = apps_style_horology(st) {
-        return ht.subtitle();
-    }
-    match st {
-        0 => "Classic rounded squircle app tiles",
-        1 => "Circular floating glass icon medallions",
-        2 => "Geometric hexagonal shortcut grid",
-        _ => "Octagonal chamfered tech app wells",
-    }
-}
-
-pub fn apps_style_badge(st: u8) -> &'static str {
-    if let Some(ht) = apps_style_horology(st) {
-        return ht.badge();
-    }
-    match st {
-        0 => "Squircle",
-        1 => "Orb",
-        2 => "Hex",
-        _ => "Chamfer",
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ClockAlign {
-    Left,
-    Center,
-    Right,
-}
-
-impl ClockAlign {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ClockAlign::Left => "left",
-            ClockAlign::Center => "center",
-            ClockAlign::Right => "right",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "center" | "mid" => ClockAlign::Center,
-            "right" | "end" => ClockAlign::Right,
-            _ => ClockAlign::Left,
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ClockElemId {
-    Day = 0,
-    Weekday = 1,
-    Clock = 2,
-    AmPm = 3,
-    Orb = 4,
-    Date = 5,
-    Spine = 6,
-    Card = 7,
-}
-
-impl ClockElemId {
-    pub const ALL: [ClockElemId; 8] = [
-        ClockElemId::Day,
-        ClockElemId::Weekday,
-        ClockElemId::Clock,
-        ClockElemId::AmPm,
-        ClockElemId::Orb,
-        ClockElemId::Date,
-        ClockElemId::Spine,
-        ClockElemId::Card,
-    ];
-
-    pub fn idx(self) -> usize {
-        self as usize
-    }
-
-    pub fn short_label(self) -> &'static str {
-        match self {
-            ClockElemId::Day => "Day",
-            ClockElemId::Weekday => "Script",
-            ClockElemId::Clock => "Time",
-            ClockElemId::AmPm => "AM/PM",
-            ClockElemId::Orb => "Orb",
-            ClockElemId::Date => "Date",
-            ClockElemId::Spine => "Spine",
-            ClockElemId::Card => "Card",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct ClockElemTransform {
-    pub dx: i16,
-    pub dy: i16,
-    pub scale_pct: u16,
-    pub rot_deg: i16,
-    pub color_rgb: Option<u32>,
-    pub font_scale_pct: u16,
-    pub visible: bool,
-    pub color2_rgb: Option<u32>,
-    pub gradient_angle: u16,
-    pub shadow_blur: u8,
-    pub glow_rgb: Option<u32>,
-    pub border_width: u8,
-    pub border_rgb: Option<u32>,
-}
-
-impl Default for ClockElemTransform {
-    fn default() -> Self {
-        Self {
-            dx: 0,
-            dy: 0,
-            scale_pct: 100,
-            rot_deg: 0,
-            color_rgb: None,
-            font_scale_pct: 100,
-            visible: true,
-            color2_rgb: None,
-            gradient_angle: 135,
-            shadow_blur: 0,
-            glow_rgb: None,
-            border_width: 0,
-            border_rgb: None,
-        }
-    }
-}
-
-impl ClockElemTransform {
-    pub fn is_default(self) -> bool {
-        self.dx == 0
-            && self.dy == 0
-            && self.scale_pct == 100
-            && self.rot_deg == 0
-            && self.color_rgb.is_none()
-            && self.font_scale_pct == 100
-            && self.visible
-            && self.color2_rgb.is_none()
-            && self.shadow_blur == 0
-            && self.glow_rgb.is_none()
-            && self.border_width == 0
-            && self.border_rgb.is_none()
-    }
-
-    #[inline]
-    pub fn gradient_rgb(self) -> Option<(u32, u32)> {
-        Some((self.color_rgb?, self.color2_rgb?))
-    }
-
-    pub fn to_csv(self) -> String {
-        let fmt_opt_rgb = |opt: Option<u32>| -> String {
-            match opt {
-                Some(rgb) => format!("0x{:06X}", rgb & 0x00FF_FFFF),
-                None => "-".to_string(),
-            }
-        };
-        let col = fmt_opt_rgb(self.color_rgb);
-        if self.color2_rgb.is_none()
-            && self.gradient_angle == 135
-            && self.shadow_blur == 0
-            && self.glow_rgb.is_none()
-            && self.border_width == 0
-            && self.border_rgb.is_none()
-        {
-            format!(
-                "{},{},{},{},{},{},{}",
-                self.dx,
-                self.dy,
-                self.scale_pct,
-                self.rot_deg,
-                col,
-                self.font_scale_pct,
-                if self.visible { 1 } else { 0 }
-            )
-        } else {
-            format!(
-                "{},{},{},{},{},{},{},{},{},{},{},{},{}",
-                self.dx,
-                self.dy,
-                self.scale_pct,
-                self.rot_deg,
-                col,
-                self.font_scale_pct,
-                if self.visible { 1 } else { 0 },
-                fmt_opt_rgb(self.color2_rgb),
-                self.gradient_angle.min(360),
-                self.shadow_blur.min(24),
-                fmt_opt_rgb(self.glow_rgb),
-                self.border_width.min(6),
-                fmt_opt_rgb(self.border_rgb),
-            )
-        }
-    }
-
-    pub fn from_csv(s: &str) -> Option<Self> {
-        let parts: Vec<&str> = s.split(',').collect();
-        if parts.len() != 4 && parts.len() < 7 {
-            return None;
-        }
-        let parse_opt_rgb = |opt_s: Option<&&str>| -> Option<u32> {
-            opt_s.and_then(|v| {
-                let t = v.trim();
-                if t == "-" || t.is_empty() || t.eq_ignore_ascii_case("none") {
-                    None
-                } else {
-                    let hex = t.trim_start_matches("0x").trim_start_matches("0X");
-                    u32::from_str_radix(hex, 16).ok().map(|c| c & 0x00FF_FFFF)
-                }
-            })
-        };
-        let dx = parts[0].trim().parse::<i16>().ok()?.clamp(-280, 280);
-        let dy = parts[1].trim().parse::<i16>().ok()?.clamp(-180, 180);
-        let sc = parts[2].trim().parse::<u16>().ok()?.clamp(35, 260);
-        let rot = parts[3].trim().parse::<i16>().ok()?.clamp(-180, 180);
-        let color_rgb = parse_opt_rgb(parts.get(4));
-        let font_scale_pct = parts
-            .get(5)
-            .and_then(|v| v.trim().parse::<u16>().ok())
-            .unwrap_or(100)
-            .clamp(50, 220);
-        let visible = parts
-            .get(6)
-            .map(|v| v.trim() != "0")
-            .unwrap_or(true);
-        let color2_rgb = parse_opt_rgb(parts.get(7));
-        let gradient_angle = parts
-            .get(8)
-            .and_then(|v| v.trim().parse::<u16>().ok())
-            .unwrap_or(135)
-            .clamp(0, 360);
-        let shadow_blur = parts
-            .get(9)
-            .and_then(|v| v.trim().parse::<u8>().ok())
-            .unwrap_or(0)
-            .clamp(0, 24);
-        let glow_rgb = parse_opt_rgb(parts.get(10));
-        let border_width = parts
-            .get(11)
-            .and_then(|v| v.trim().parse::<u8>().ok())
-            .unwrap_or(0)
-            .clamp(0, 6);
-        let border_rgb = parse_opt_rgb(parts.get(12));
-        Some(Self {
-            dx,
-            dy,
-            scale_pct: sc,
-            rot_deg: rot,
-            color_rgb,
-            font_scale_pct: font_scale_pct,
-            visible,
-            color2_rgb,
-            gradient_angle,
-            shadow_blur,
-            glow_rgb,
-            border_width,
-            border_rgb,
-        })
-    }
-}
-
 pub const DOCK_SPACER_PATH: &str = "__autumn_spacer__";
 
 #[derive(Clone, PartialEq, Eq)]
@@ -4585,50 +3207,6 @@ pub fn resolve_or_repair_wallpaper_path(cfg: &mut AppConfig) -> bool {
     false
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum StudioTheme {
-    WarmDark,
-    SlateDark,
-    CleanLight,
-    Forest,
-}
-
-impl StudioTheme {
-    pub const ALL: [StudioTheme; 4] = [
-        StudioTheme::WarmDark,
-        StudioTheme::SlateDark,
-        StudioTheme::CleanLight,
-        StudioTheme::Forest,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::WarmDark => "Warm Dark",
-            Self::SlateDark => "Slate",
-            Self::CleanLight => "Light",
-            Self::Forest => "Forest",
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::WarmDark => "warm_dark",
-            Self::SlateDark => "slate_dark",
-            Self::CleanLight => "clean_light",
-            Self::Forest => "forest",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "slate" | "slate_dark" | "midnight" => Self::SlateDark,
-            "light" | "clean_light" | "paper" => Self::CleanLight,
-            "forest" | "emerald" | "pine" => Self::Forest,
-            _ => Self::WarmDark,
-        }
-    }
-}
-
 #[derive(Clone, PartialEq, Eq)]
 pub struct AppConfig {
     pub mode: TaskbarMode,
@@ -4648,176 +3226,28 @@ pub struct AppConfig {
     pub tb_show_backdrop: bool,
     pub tb_show_rim: bool,
     pub tb_show_fx: bool,
-    pub viz_eco_fps: bool,
     pub anim_fps: u32,
     pub performance_mode: PerformanceMode,
-    pub dt_hover_fx: TaskbarVizStyle,
-    pub apps_hover_fx: TaskbarVizStyle,
-    pub vitals_hover_fx: TaskbarVizStyle,
-    pub music_hover_fx: TaskbarVizStyle,
-    pub cc_hover_fx: TaskbarVizStyle,
-    pub widgets_locked: bool,
-    pub widgets_monitor_idx: u8,
     pub secondary_display_enabled: bool,
-    pub studio_theme: StudioTheme,
-    pub studio_scale_pct: u16,
-    pub studio_font_scale_pct: u16,
     pub widgets_24h: bool,
-    pub widgets_hover_react: bool,
-    pub widgets_live_material: bool,
-    pub show_datetime: bool,
-    pub show_apps: bool,
-    pub show_vitals: bool,
-    pub show_music: bool,
-    pub show_cc: bool,
 
     // Widget positions in 1280x800 design units
-    pub dt_x: i32,
-    pub dt_y: i32,
-    pub apps_x: i32,
-    pub apps_y: i32,
-    pub vitals_x: i32,
-    pub vitals_y: i32,
-    pub music_x: i32,
-    pub music_y: i32,
-    pub cc_x: i32,
-    pub cc_y: i32,
 
     // Per-widget customization fields
-    pub dt_scale_pct: u8,
-    pub dt_show_plate: bool,
-    pub dt_show_clock: bool,
-    pub dt_glass_alpha: u8,
-    pub dt_rim_alpha: u8,
-    pub dt_show_spine: bool,
-    pub dt_show_orb: bool,
-    pub dt_style: ClockStyle,
-    pub dt_align: ClockAlign,
-    pub dt_show_seconds: bool,
-    pub dt_show_ampm: bool,
-    pub dt_show_weekday: bool,
-    pub dt_show_date: bool,
-    pub dt_corner_radius: u8,
-    pub dt_letter_spacing: i8,
-    pub dt_font_day: String,
-    pub dt_font_script: String,
-    pub dt_font_clock: String,
-    pub dt_font_sub: String,
-    pub dt_use_custom_color: bool,
-    pub dt_accent_rgb: u32,
-    pub dt_digits_rgb: u32,
-    pub dt_script_rgb: u32,
-    pub dt_bg_rgb: u32,
-    pub dt_elem_transforms: [ClockElemTransform; 8],
 
     // Per-component Match Wallpaper accent flags (independent per widget & taskbar)
     pub tb_match_wallpaper: bool,
-    pub dt_match_wallpaper: bool,
-    pub apps_match_wallpaper: bool,
-    pub vitals_match_wallpaper: bool,
-    pub music_match_wallpaper: bool,
-    pub cc_match_wallpaper: bool,
 
-    pub apps_scale_pct: u8,
-    pub apps_glass_alpha: u8,
-    pub apps_rim_alpha: u8,
-    pub apps_show_tiles: bool,
-    pub apps_show_add_tile: bool,
-    pub apps_match_theme: bool,
-    pub apps_individual_move: bool,
-    pub apps_cols: u8,
-    pub apps_tile_shape: u8,
-    pub apps_corner_radius: u8,
-    pub apps_show_plate: bool,
-    pub apps_show_labels: bool,
-    pub apps_show_dots: bool,
-    pub apps_font_label: String,
-    pub apps_font_scale_pct: u8,
-    pub apps_use_custom_color: bool,
-    pub apps_accent_rgb: u32,
-    pub apps_text_rgb: u32,
-    pub apps_bg_rgb: u32,
     pub apps: Vec<AppShortcut>,
 
-    pub vitals_scale_pct: u8,
-    pub vitals_glass_alpha: u8,
-    pub vitals_rim_alpha: u8,
-    pub vitals_show_cpu: bool,
-    pub vitals_show_ram: bool,
-    pub vitals_show_power: bool,
-    pub vitals_show_buttons: bool,
-    pub vitals_style: u8,
-    pub vitals_corner_radius: u8,
-    pub vitals_show_plate: bool,
-    pub vitals_show_dividers: bool,
-    pub vitals_show_bars: bool,
-    pub vitals_font_val: String,
-    pub vitals_font_lbl: String,
-    pub vitals_font_scale_pct: u8,
-    pub vitals_use_custom_color: bool,
-    pub vitals_accent_rgb: u32,
-    pub vitals_text_rgb: u32,
-    pub vitals_bg_rgb: u32,
 
     // Phase 2: NowPlaying Music Bar
-    pub music_style: MusicStyle,
-    pub music_scale_pct: u8,
-    pub music_glass_alpha: u8,
-    pub music_rim_alpha: u8,
-    pub music_show_viz: bool,
-    pub music_corner_radius: u8,
-    pub music_show_plate: bool,
-    pub music_show_cover: bool,
-    pub music_show_title: bool,
-    pub music_show_artist: bool,
-    pub music_show_controls: bool,
-    pub music_show_badge: bool,
-    pub music_font_title: String,
-    pub music_font_artist: String,
-    pub music_font_scale_pct: u8,
-    pub music_use_custom_color: bool,
-    pub music_accent_rgb: u32,
-    pub music_text_rgb: u32,
-    pub music_bg_rgb: u32,
 
     // Phase 2: Quick Control Center
-    pub cc_scale_pct: u8,
-    pub cc_glass_alpha: u8,
-    pub cc_rim_alpha: u8,
-    pub cc_tile_style: u8,
-    pub cc_corner_radius: u8,
-    pub cc_show_plate: bool,
-    pub cc_show_tiles: bool,
-    pub cc_show_bright: bool,
-    pub cc_show_vol: bool,
-    pub cc_show_labels: bool,
-    pub cc_show_scrollbar: bool,
-    pub cc_show_dividers: bool,
-    pub cc_font_label: String,
-    pub cc_font_val: String,
-    pub cc_font_scale_pct: u8,
-    pub cc_use_custom_color: bool,
-    pub cc_accent_rgb: u32,
-    pub cc_text_rgb: u32,
-    pub cc_bg_rgb: u32,
 
     // Pen Canvas Per-Element Transforms, Colors & Typography across all Desktop Widgets
-    pub dt_elem_fonts: [String; 8],
-    pub apps_elem_transforms: [ClockElemTransform; 5],
-    pub apps_elem_fonts: [String; 5],
-    pub vitals_elem_transforms: [ClockElemTransform; 6],
-    pub vitals_elem_fonts: [String; 6],
-    pub music_elem_transforms: [ClockElemTransform; 6],
-    pub music_elem_fonts: [String; 6],
-    pub cc_elem_transforms: [ClockElemTransform; 6],
-    pub cc_elem_fonts: [String; 6],
 
     // Per-Widget Horology Material & Hardware Part Customization
-    pub dt_horology: crate::horology_config::HorologyPartConfig,
-    pub apps_horology: crate::horology_config::HorologyPartConfig,
-    pub vitals_horology: crate::horology_config::HorologyPartConfig,
-    pub music_horology: crate::horology_config::HorologyPartConfig,
-    pub cc_horology: crate::horology_config::HorologyPartConfig,
 
     // Phase 3: Hardware-Accelerated Video & Static Image Wallpaper Engine
     pub wallpaper_enabled: bool,
@@ -6562,168 +4992,20 @@ impl Default for AppConfig {
             tb_show_backdrop: true,
             tb_show_rim: true,
             tb_show_fx: true,
-            viz_eco_fps: false,
             anim_fps: AppConfig::DEFAULT_ANIM_FPS,
             performance_mode: PerformanceMode::Balanced,
-            dt_hover_fx: TaskbarVizStyle::Off,
-            apps_hover_fx: TaskbarVizStyle::Off,
-            vitals_hover_fx: TaskbarVizStyle::Off,
-            music_hover_fx: TaskbarVizStyle::Off,
-            cc_hover_fx: TaskbarVizStyle::Off,
-            widgets_locked: false,
-            widgets_monitor_idx: 0,
             secondary_display_enabled: true,
-            studio_theme: StudioTheme::WarmDark,
-            studio_scale_pct: 100,
-            studio_font_scale_pct: 100,
             widgets_24h: false,
-            widgets_hover_react: true,
-            widgets_live_material: true,
-            show_datetime: true,
-            show_apps: false,
-            show_vitals: false,
-            show_music: false,
-            show_cc: false,
 
-            dt_x: 68,
-            dt_y: 42,
-            apps_x: 68,
-            apps_y: 198,
-            vitals_x: 810,
-            vitals_y: 502,
-            music_x: 804,
-            music_y: 42,
-            cc_x: 828,
-            cc_y: 178,
 
-            dt_scale_pct: 100,
-            dt_show_plate: true,
-            dt_show_clock: true,
-            dt_glass_alpha: 52,
-            dt_rim_alpha: 115,
-            dt_show_spine: true,
-            dt_show_orb: true,
-            dt_style: ClockStyle::Signature,
-            dt_align: ClockAlign::Left,
-            dt_show_seconds: true,
-            dt_show_ampm: true,
-            dt_show_weekday: true,
-            dt_show_date: true,
-            dt_corner_radius: 20,
-            dt_letter_spacing: 0,
-            dt_font_day: String::new(),
-            dt_font_script: String::new(),
-            dt_font_clock: String::new(),
-            dt_font_sub: String::new(),
-            dt_use_custom_color: false,
-            dt_accent_rgb: 0xF5A642,
-            dt_digits_rgb: 0xFFF3DC,
-            dt_script_rgb: 0xF5A642,
-            dt_bg_rgb: 0x16100C,
-            dt_elem_transforms: [ClockElemTransform::default(); 8],
             tb_match_wallpaper: false,
-            dt_match_wallpaper: false,
-            apps_match_wallpaper: false,
-            vitals_match_wallpaper: false,
-            music_match_wallpaper: false,
-            cc_match_wallpaper: false,
 
-            apps_scale_pct: 100,
-            apps_glass_alpha: 52,
-            apps_rim_alpha: 130,
-            apps_show_tiles: true,
-            apps_show_add_tile: false,
-            apps_match_theme: true,
-            apps_individual_move: false,
-            apps_cols: 6,
-            apps_tile_shape: 0,
-            apps_corner_radius: 18,
-            apps_show_plate: true,
-            apps_show_labels: true,
-            apps_show_dots: true,
-            apps_font_label: String::new(),
-            apps_font_scale_pct: 100,
-            apps_use_custom_color: false,
-            apps_accent_rgb: 0xF5A642,
-            apps_text_rgb: 0xFFF3DC,
-            apps_bg_rgb: 0x16100C,
             apps: default_apps(),
 
-            vitals_scale_pct: 100,
-            vitals_glass_alpha: 55,
-            vitals_rim_alpha: 120,
-            vitals_show_cpu: true,
-            vitals_show_ram: true,
-            vitals_show_power: true,
-            vitals_show_buttons: true,
-            vitals_style: 0,
-            vitals_corner_radius: 18,
-            vitals_show_plate: true,
-            vitals_show_dividers: true,
-            vitals_show_bars: true,
-            vitals_font_val: String::new(),
-            vitals_font_lbl: String::new(),
-            vitals_font_scale_pct: 100,
-            vitals_use_custom_color: false,
-            vitals_accent_rgb: 0xF5A642,
-            vitals_text_rgb: 0xFFF3DC,
-            vitals_bg_rgb: 0x16100C,
 
-            music_style: MusicStyle::Sanctuary,
-            music_scale_pct: 100,
-            music_glass_alpha: 55,
-            music_rim_alpha: 125,
-            music_show_viz: true,
-            music_corner_radius: 22,
-            music_show_plate: true,
-            music_show_cover: true,
-            music_show_title: true,
-            music_show_artist: true,
-            music_show_controls: true,
-            music_show_badge: true,
-            music_font_title: String::new(),
-            music_font_artist: String::new(),
-            music_font_scale_pct: 100,
-            music_use_custom_color: false,
-            music_accent_rgb: 0xF5A642,
-            music_text_rgb: 0xFFF3DC,
-            music_bg_rgb: 0x16100C,
 
-            cc_scale_pct: 100,
-            cc_glass_alpha: 78,
-            cc_rim_alpha: 135,
-            cc_tile_style: 0,
-            cc_corner_radius: 22,
-            cc_show_plate: true,
-            cc_show_tiles: true,
-            cc_show_bright: true,
-            cc_show_vol: true,
-            cc_show_labels: true,
-            cc_show_scrollbar: true,
-            cc_show_dividers: true,
-            cc_font_label: String::new(),
-            cc_font_val: String::new(),
-            cc_font_scale_pct: 100,
-            cc_use_custom_color: false,
-            cc_accent_rgb: 0xF5A642,
-            cc_text_rgb: 0xFFF3DC,
-            cc_bg_rgb: 0x16100C,
 
-            dt_elem_fonts: std::array::from_fn(|_| String::new()),
-            apps_elem_transforms: [ClockElemTransform::default(); 5],
-            apps_elem_fonts: std::array::from_fn(|_| String::new()),
-            vitals_elem_transforms: [ClockElemTransform::default(); 6],
-            vitals_elem_fonts: std::array::from_fn(|_| String::new()),
-            music_elem_transforms: [ClockElemTransform::default(); 6],
-            music_elem_fonts: std::array::from_fn(|_| String::new()),
-            cc_elem_transforms: [ClockElemTransform::default(); 6],
-            cc_elem_fonts: std::array::from_fn(|_| String::new()),
 
-            dt_horology: crate::horology_config::HorologyPartConfig::default(),
-            apps_horology: crate::horology_config::HorologyPartConfig::default(),
-            vitals_horology: crate::horology_config::HorologyPartConfig::default(),
-            music_horology: crate::horology_config::HorologyPartConfig::default(),
-            cc_horology: crate::horology_config::HorologyPartConfig::default(),
 
             wallpaper_enabled: false,
             wallpaper_path: String::new(),
@@ -7165,79 +5447,8 @@ impl AppConfig {
             && self.w_util.is_all_elements_off()
     }
 
-    #[inline]
-    pub fn is_datetime_all_elements_off(&self) -> bool {
-        let tr = &self.dt_elem_transforms;
-        let plate_on = self.dt_show_plate && tr[ClockElemId::Card.idx()].visible;
-        let clock_on = self.dt_show_clock && tr[ClockElemId::Clock.idx()].visible;
-        let date_on = self.dt_show_date
-            && (tr[ClockElemId::Day.idx()].visible || tr[ClockElemId::Date.idx()].visible);
-        let wk_on = self.dt_show_weekday && tr[ClockElemId::Weekday.idx()].visible;
-        let ampm_on = !self.widgets_24h && self.dt_show_ampm && tr[ClockElemId::AmPm.idx()].visible;
-        let orb_on = self.dt_show_orb && tr[ClockElemId::Orb.idx()].visible;
-        let spine_on = self.dt_show_spine && tr[ClockElemId::Spine.idx()].visible;
-        let sec_on = self.dt_show_seconds
-            && (tr[ClockElemId::Clock.idx()].visible || tr[ClockElemId::Orb.idx()].visible);
-        !(plate_on || clock_on || date_on || wk_on || ampm_on || orb_on || spine_on || sec_on)
-    }
-
-    #[inline]
-    pub fn is_apps_all_elements_off(&self) -> bool {
-        let tr = &self.apps_elem_transforms;
-        let plate_on = self.apps_show_plate && tr[4].visible;
-        let tiles_on = self.apps_show_tiles && tr[0].visible && !self.apps.is_empty();
-        let labels_on = self.apps_show_labels && tr[1].visible;
-        let dots_on = self.apps_show_dots && tr[2].visible;
-        let add_on = self.apps_show_add_tile && tr[3].visible && self.apps.len() < 12;
-        !(plate_on || tiles_on || labels_on || dots_on || add_on)
-    }
-
-    #[inline]
-    pub fn is_vitals_all_elements_off(&self) -> bool {
-        let tr = &self.vitals_elem_transforms;
-        let plate_on = self.vitals_show_plate && tr[5].visible;
-        let cpu_on = self.vitals_show_cpu && tr[0].visible;
-        let ram_on = self.vitals_show_ram && tr[1].visible;
-        let pwr_on = self.vitals_show_power && tr[2].visible;
-        let btns_on = self.vitals_show_buttons && (tr[3].visible || tr[4].visible);
-        let bars_on = self.vitals_show_bars && (cpu_on || ram_on || pwr_on);
-        let div_on = self.vitals_show_dividers && (cpu_on || ram_on || pwr_on || btns_on);
-        !(plate_on || cpu_on || ram_on || pwr_on || btns_on || bars_on || div_on)
-    }
-
-    #[inline]
-    pub fn is_music_all_elements_off(&self) -> bool {
-        let tr = &self.music_elem_transforms;
-        let plate_on = self.music_show_plate && tr[5].visible;
-        let cov_on = self.music_show_cover && tr[0].visible;
-        let tit_on = self.music_show_title && tr[1].visible;
-        let art_on = self.music_show_artist && tr[2].visible;
-        let ctl_on = self.music_show_controls && tr[3].visible;
-        let viz_on = self.music_show_viz && tr[4].visible;
-        let bdg_on = self.music_show_badge;
-        !(plate_on || cov_on || tit_on || art_on || ctl_on || viz_on || bdg_on)
-    }
-
-    #[inline]
-    pub fn is_cc_all_elements_off(&self) -> bool {
-        let tr = &self.cc_elem_transforms;
-        let plate_on = self.cc_show_plate && tr[5].visible;
-        let tiles_on = self.cc_show_tiles && tr[0].visible;
-        let br_on = self.cc_show_bright && tr[1].visible;
-        let vol_on = self.cc_show_vol && tr[2].visible;
-        let scr_on = self.cc_show_scrollbar && tr[3].visible;
-        let div_on = self.cc_show_dividers && tr[4].visible;
-        let lbl_on = self.cc_show_labels && (tiles_on || br_on || vol_on || scr_on);
-        !(plate_on || tiles_on || br_on || vol_on || scr_on || div_on || lbl_on)
-    }
-
     pub fn any_match_wallpaper(&self) -> bool {
         self.tb_match_wallpaper
-            || self.dt_match_wallpaper
-            || self.apps_match_wallpaper
-            || self.vitals_match_wallpaper
-            || self.music_match_wallpaper
-            || self.cc_match_wallpaper
     }
 
     pub fn apply_taskbar_theme_preset(&mut self, theme: TaskbarTheme) {
@@ -7394,365 +5605,6 @@ impl AppConfig {
         };
     }
 
-    pub fn apply_music_style_preset(&mut self, style: MusicStyle) {
-        self.music_style = style;
-        self.music_show_title = true;
-        self.music_show_viz = true;
-        if style.pbr_material().is_some() {
-            self.music_use_custom_color = false;
-        }
-        self.music_elem_transforms = [ClockElemTransform::default(); 6];
-        self.music_elem_fonts = std::array::from_fn(|_| String::new());
-        match style {
-            MusicStyle::Sanctuary => {
-                self.music_glass_alpha = 55;
-                self.music_rim_alpha = 125;
-            }
-            MusicStyle::VinylDeck => {
-                self.music_glass_alpha = 72;
-                self.music_rim_alpha = 165;
-            }
-            MusicStyle::MinimalPill => {
-                self.music_glass_alpha = 36;
-                self.music_rim_alpha = 110;
-            }
-            MusicStyle::SpectrumDeck => {
-                self.music_glass_alpha = 48;
-                self.music_rim_alpha = 150;
-            }
-            MusicStyle::NeonWave => {
-                self.music_glass_alpha = 42;
-                self.music_rim_alpha = 175;
-            }
-            MusicStyle::CyberHud => {
-                self.music_glass_alpha = 88;
-                self.music_rim_alpha = 210;
-            }
-            MusicStyle::TurntablePro => {
-                self.music_glass_alpha = 82;
-                self.music_rim_alpha = 185;
-            }
-            MusicStyle::DualFloatOrb => {
-                self.music_glass_alpha = 52;
-                self.music_rim_alpha = 155;
-            }
-            MusicStyle::EditorialSleeve => {
-                self.music_glass_alpha = 74;
-                self.music_rim_alpha = 165;
-            }
-            MusicStyle::RadialHalo => {
-                self.music_glass_alpha = 58;
-                self.music_rim_alpha = 160;
-            }
-            MusicStyle::OscilloscopeCrt => {
-                self.music_glass_alpha = 92;
-                self.music_rim_alpha = 190;
-            }
-            MusicStyle::RibbonFlow => {
-                self.music_glass_alpha = 46;
-                self.music_rim_alpha = 145;
-            }
-            MusicStyle::EclipsePlayer => {
-                self.music_glass_alpha = 68;
-                self.music_rim_alpha = 175;
-            }
-            MusicStyle::CassetteDeck => {
-                self.music_glass_alpha = 96;
-                self.music_rim_alpha = 195;
-            }
-            MusicStyle::AnalogVuMeter => {
-                self.music_glass_alpha = 92;
-                self.music_rim_alpha = 190;
-            }
-            MusicStyle::HifiAmplifier => {
-                self.music_glass_alpha = 90;
-                self.music_rim_alpha = 180;
-            }
-            MusicStyle::WinampRack => {
-                self.music_glass_alpha = 94;
-                self.music_rim_alpha = 185;
-            }
-            MusicStyle::FlipJukebox => {
-                self.music_glass_alpha = 86;
-                self.music_rim_alpha = 175;
-            }
-            MusicStyle::VacuumTubeAmp => {
-                self.music_glass_alpha = 94;
-                self.music_rim_alpha = 195;
-            }
-            MusicStyle::BrushedTitaniumDeck => {
-                self.music_glass_alpha = 92;
-                self.music_rim_alpha = 188;
-            }
-            MusicStyle::RainWindowPlayer => {
-                self.music_glass_alpha = 76;
-                self.music_rim_alpha = 165;
-            }
-            MusicStyle::CalmWaterRipple => {
-                self.music_glass_alpha = 68;
-                self.music_rim_alpha = 170;
-            }
-            MusicStyle::LeatherFieldAudio => {
-                self.music_glass_alpha = 95;
-                self.music_rim_alpha = 185;
-            }
-            MusicStyle::WalnutHiFiConsole => {
-                self.music_glass_alpha = 94;
-                self.music_rim_alpha = 180;
-            }
-            MusicStyle::AbyssalTrenchAudio => {
-                self.music_glass_alpha = 88;
-                self.music_rim_alpha = 195;
-            }
-            MusicStyle::GlacierIceAudio => {
-                self.music_glass_alpha = 78;
-                self.music_rim_alpha = 205;
-            }
-            MusicStyle::CarbonSteelDeck => {
-                self.music_glass_alpha = 96;
-                self.music_rim_alpha = 185;
-            }
-            MusicStyle::GoldenHourAudio => {
-                self.music_glass_alpha = 84;
-                self.music_rim_alpha = 192;
-            }
-            MusicStyle::DynamicIslandCapsule => {
-                self.music_glass_alpha = 64;
-                self.music_rim_alpha = 140;
-                self.music_corner_radius = 37;
-            }
-            s if s.horology_theme().is_some() => {
-                self.music_glass_alpha = 104;
-                self.music_rim_alpha = 215;
-                self.music_corner_radius = 18;
-                self.music_use_custom_color = false;
-                self.music_horology = crate::horology_config::HorologyPartConfig::default();
-            }
-            _ => {}
-        }
-    }
-
-    pub fn apply_clock_style_preset(&mut self, style: ClockStyle) {
-        self.dt_style = style;
-        self.dt_show_clock = true;
-        if style.pbr_material().is_some() || style.horology_theme().is_some() {
-            self.dt_use_custom_color = false;
-        }
-        if style.horology_theme().is_some() {
-            self.dt_horology = crate::horology_config::HorologyPartConfig::default();
-        }
-        self.dt_font_day.clear();
-        self.dt_font_script.clear();
-        self.dt_font_clock.clear();
-        self.dt_font_sub.clear();
-        self.dt_letter_spacing = 0;
-        self.dt_elem_transforms = [ClockElemTransform::default(); 8];
-        self.dt_elem_fonts = std::array::from_fn(|_| String::new());
-        match style {
-            ClockStyle::Signature => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 20;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::Minimal => {
-                self.dt_show_spine = false;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 18;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::Editorial => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = false;
-                self.dt_corner_radius = 14;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::Cyber => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 8;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::SplitStack => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 22;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::Island => {
-                self.dt_show_spine = false;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 36;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::TypoWatermark => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = false;
-                self.dt_corner_radius = 22;
-                self.dt_align = ClockAlign::Right;
-            }
-            ClockStyle::BauhausGeo => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 6;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::JapaneseZen => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = false;
-                self.dt_corner_radius = 12;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::ArtDecoGilded => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 10;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::GlassRibbon => {
-                self.dt_show_spine = false;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 44;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::ChronoDial => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 24;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::OrbitalEclipse => {
-                self.dt_show_spine = false;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 24;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::SunDialHorizon => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 24;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::FlipMech => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 14;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::NixieTube => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 14;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::RetroCasio => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 12;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::MatrixBinary => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 10;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::SwissChronometer => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 22;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::BraunIndustrial => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 12;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::WaterCausticsClock => {
-                self.dt_show_spine = false;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 24;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::ZenMistClock => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 22;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::LeatherFieldClock => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 16;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::WalnutDeskClock => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 14;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::RainWindowClock => {
-                self.dt_show_spine = false;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 22;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::AbyssalTrenchClock => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 20;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::GlacierIceClock => {
-                self.dt_show_spine = false;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 18;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::CarbonSteelClock => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 10;
-                self.dt_align = ClockAlign::Left;
-            }
-            ClockStyle::GoldenHourClock => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 22;
-                self.dt_align = ClockAlign::Center;
-            }
-            ClockStyle::AlpineMistClock => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_corner_radius = 22;
-                self.dt_align = ClockAlign::Center;
-            }
-            s if s.horology_theme().is_some() => {
-                self.dt_show_spine = true;
-                self.dt_show_orb = true;
-                self.dt_glass_alpha = 110;
-                self.dt_rim_alpha = 215;
-                self.dt_corner_radius = 20;
-                self.dt_align = ClockAlign::Left;
-            }
-            _ => {}
-        }
-    }
-
-    pub fn resolved_dt_fonts(&self) -> (String, String, String, String) {
-        let (d0, s0, c0, b0) = self.dt_style.default_fonts();
-        let pick = |ov: &str, def: &str| {
-            if ov.trim().is_empty() { def.to_string() } else { ov.trim().to_string() }
-        };
-        (
-            pick(&self.dt_font_day, d0),
-            pick(&self.dt_font_script, s0),
-            pick(&self.dt_font_clock, c0),
-            pick(&self.dt_font_sub, b0),
-        )
-    }
 }
 
 fn parse_bool(val: &str) -> bool {
@@ -8566,7 +6418,7 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
     };
 
     let is_v5 = text.contains("[AutumnStudioV5]");
-    let (mut cfg, app_count, saw_per_widget_match, saw_dock_sync_flag) =
+    let (mut cfg, app_count, saw_tb_match_wallpaper, saw_dock_sync_flag) =
         parse_config_body(&text, is_v5);
     let mut pins_changed = false;
     if !saw_dock_sync_flag || cfg.dock_sync_win_pins {
@@ -8598,7 +6450,7 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
         || !is_v5
         || app_count.is_none()
         || repaired_wp
-        || !saw_per_widget_match
+        || !saw_tb_match_wallpaper
         || !saw_dock_sync_flag
         || pins_changed
     {
@@ -9076,14 +6928,13 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
         vec![(String::new(), String::new()); MAX_DOCK_CUSTOM_ICONS];
     let mut legacy_slots: [(String, String); 3] = Default::default();
     let mut saw_legacy = false;
-    let mut saw_per_widget_match = false;
+    let mut saw_tb_match_wallpaper = false;
     let mut saw_dock_sync_flag = false;
     let mut saw_onboarding = false;
     let mut saw_anim_fps = false;
     let mut saw_viz_color_mode = false;
     let mut saw_dock_bar_enabled = false;
     let mut saw_dock_hover_preview = false;
-    let mut canvas_schema: u8 = 5;
     let mut legacy_dynamic_accent: Option<bool> = None;
 
     for raw in text.lines() {
@@ -9139,152 +6990,13 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                     }
                 }
                 "performance_mode" => cfg.performance_mode = PerformanceMode::from_str(val),
-                "viz_eco_fps" => {
-                    if !saw_anim_fps {
-                        cfg.viz_eco_fps = parse_bool(val);
-                    }
-                }
-                "dt_hover_fx" => cfg.dt_hover_fx = TaskbarVizStyle::from_str(val),
-                "apps_hover_fx" => cfg.apps_hover_fx = TaskbarVizStyle::from_str(val),
-                "vitals_hover_fx" => cfg.vitals_hover_fx = TaskbarVizStyle::from_str(val),
-                "music_hover_fx" => cfg.music_hover_fx = TaskbarVizStyle::from_str(val),
-                "cc_hover_fx" => cfg.cc_hover_fx = TaskbarVizStyle::from_str(val),
-                "widgets_locked" => cfg.widgets_locked = parse_bool(val),
-                "widgets_monitor_idx" | "dt_monitor_idx" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.widgets_monitor_idx = v.min(8);
-                    }
-                }
                 "secondary_display_enabled" => cfg.secondary_display_enabled = parse_bool(val),
-                "studio_theme" => cfg.studio_theme = StudioTheme::from_str(val),
-                "studio_scale_pct" => {
-                    if let Ok(v) = val.parse::<u16>() {
-                        cfg.studio_scale_pct = v.clamp(85, 140);
-                    }
-                }
-                "studio_font_scale_pct" => {
-                    if let Ok(v) = val.parse::<u16>() {
-                        cfg.studio_font_scale_pct = v.clamp(85, 130);
-                    }
-                }
                 "widgets_24h" => cfg.widgets_24h = parse_bool(val),
-                "widgets_hover_react" => cfg.widgets_hover_react = parse_bool(val),
-                "widgets_live_material" => cfg.widgets_live_material = parse_bool(val),
-                "show_datetime" => cfg.show_datetime = parse_bool(val),
-                "show_apps" => cfg.show_apps = parse_bool(val),
-                "show_vitals" => cfg.show_vitals = parse_bool(val),
-                "show_music" => cfg.show_music = parse_bool(val),
-                "show_cc" => cfg.show_cc = parse_bool(val),
-
-                "dt_x" => if let Ok(v) = val.parse::<i32>() { cfg.dt_x = v.clamp(-200, 1220); },
-                "dt_y" => if let Ok(v) = val.parse::<i32>() { cfg.dt_y = v.clamp(-60, 740); },
-                "apps_x" => if let Ok(v) = val.parse::<i32>() { cfg.apps_x = v.clamp(-200, 1220); },
-                "apps_y" => if let Ok(v) = val.parse::<i32>() { cfg.apps_y = v.clamp(-60, 740); },
-                "vitals_x" => if let Ok(v) = val.parse::<i32>() { cfg.vitals_x = v.clamp(-200, 1220); },
-                "vitals_y" => if let Ok(v) = val.parse::<i32>() { cfg.vitals_y = v.clamp(-60, 760); },
-                "music_x" => if let Ok(v) = val.parse::<i32>() { cfg.music_x = v.clamp(-200, 1220); },
-                "music_y" => if let Ok(v) = val.parse::<i32>() { cfg.music_y = v.clamp(-60, 760); },
-                "cc_x" => if let Ok(v) = val.parse::<i32>() { cfg.cc_x = v.clamp(-200, 1220); },
-                "cc_y" => if let Ok(v) = val.parse::<i32>() { cfg.cc_y = v.clamp(-60, 740); },
-
-                "dt_scale_pct" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.dt_scale_pct = v.clamp(60, 160);
-                    }
-                }
-                "dt_show_plate" => cfg.dt_show_plate = parse_bool(val),
-                "dt_show_clock" => cfg.dt_show_clock = parse_bool(val),
-                "dt_glass_alpha" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.dt_glass_alpha = v;
-                    }
-                }
-                "dt_rim_alpha" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.dt_rim_alpha = v;
-                    }
-                }
-                "dt_show_spine" => cfg.dt_show_spine = parse_bool(val),
-                "dt_show_orb" => cfg.dt_show_orb = parse_bool(val),
-                "dt_style" => cfg.dt_style = ClockStyle::from_str(val),
-                "dt_align" => cfg.dt_align = ClockAlign::from_str(val),
-                "dt_show_seconds" => cfg.dt_show_seconds = parse_bool(val),
-                "dt_show_ampm" => cfg.dt_show_ampm = parse_bool(val),
-                "dt_show_weekday" => cfg.dt_show_weekday = parse_bool(val),
-                "dt_show_date" => cfg.dt_show_date = parse_bool(val),
-                "dt_corner_radius" => if let Ok(v) = val.parse::<u8>() { cfg.dt_corner_radius = v.min(36); },
-                "dt_letter_spacing" => if let Ok(v) = val.parse::<i8>() { cfg.dt_letter_spacing = v.clamp(-2, 8); },
-                "dt_font_day" => cfg.dt_font_day = val.to_string(),
-                "dt_font_script" => cfg.dt_font_script = val.to_string(),
-                "dt_font_clock" => cfg.dt_font_clock = val.to_string(),
-                "dt_font_sub" => cfg.dt_font_sub = val.to_string(),
-                "dt_use_custom_color" => cfg.dt_use_custom_color = parse_bool(val),
-                "dt_accent_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.dt_accent_rgb = c; },
-                "dt_digits_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.dt_digits_rgb = c; },
-                "dt_script_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.dt_script_rgb = c; },
-                "dt_bg_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.dt_bg_rgb = c; },
                 "dynamic_accent_enabled" => legacy_dynamic_accent = Some(parse_bool(val)),
                 "tb_match_wallpaper" => {
                     cfg.tb_match_wallpaper = parse_bool(val);
-                    saw_per_widget_match = true;
+                    saw_tb_match_wallpaper = true;
                 }
-                "dt_match_wallpaper" => {
-                    cfg.dt_match_wallpaper = parse_bool(val);
-                    saw_per_widget_match = true;
-                }
-                "apps_match_wallpaper" => {
-                    cfg.apps_match_wallpaper = parse_bool(val);
-                    saw_per_widget_match = true;
-                }
-                "vitals_match_wallpaper" => {
-                    cfg.vitals_match_wallpaper = parse_bool(val);
-                    saw_per_widget_match = true;
-                }
-                "music_match_wallpaper" => {
-                    cfg.music_match_wallpaper = parse_bool(val);
-                    saw_per_widget_match = true;
-                }
-                "cc_match_wallpaper" => {
-                    cfg.cc_match_wallpaper = parse_bool(val);
-                    saw_per_widget_match = true;
-                }
-                "apps_scale_pct" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.apps_scale_pct = v.clamp(70, 150);
-                    }
-                }
-                "apps_glass_alpha" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.apps_glass_alpha = v;
-                    }
-                }
-                "apps_rim_alpha" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.apps_rim_alpha = v;
-                    }
-                }
-                "apps_show_add_tile" => cfg.apps_show_add_tile = parse_bool(val),
-                "apps_match_theme" => cfg.apps_match_theme = parse_bool(val),
-                "apps_individual_move" => cfg.apps_individual_move = parse_bool(val),
-                "apps_cols" => if let Ok(v) = val.parse::<u8>() { cfg.apps_cols = v.clamp(1, 12); },
-                "apps_tile_shape" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.apps_tile_shape = v.min(13);
-                    } else if let Some(ht) = crate::horology_config::HorologyTheme::from_str(val) {
-                        cfg.apps_tile_shape = 4 + ht.idx() as u8;
-                    }
-                }
-                "apps_corner_radius" => if let Ok(v) = val.parse::<u8>() { cfg.apps_corner_radius = v.min(32); },
-                "apps_show_plate" => cfg.apps_show_plate = parse_bool(val),
-                "apps_show_tiles" => cfg.apps_show_tiles = parse_bool(val),
-                "apps_show_labels" => cfg.apps_show_labels = parse_bool(val),
-                "apps_show_dots" => cfg.apps_show_dots = parse_bool(val),
-                "apps_font_label" => cfg.apps_font_label = val.to_string(),
-                "apps_font_scale_pct" => if let Ok(v) = val.parse::<u8>() { cfg.apps_font_scale_pct = v.clamp(75, 135); },
-                "apps_use_custom_color" => cfg.apps_use_custom_color = parse_bool(val),
-                "apps_accent_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.apps_accent_rgb = c; },
-                "apps_text_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.apps_text_rgb = c; },
-                "apps_bg_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.apps_bg_rgb = c; },
                 "app_count" => {
                     if let Ok(n) = val.parse::<usize>() {
                         app_count = Some(n.min(12));
@@ -9296,92 +7008,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "app2_path" if !val.is_empty() => { legacy_slots[1].1 = val.to_string(); saw_legacy = true; }
                 "app3_name" if !val.is_empty() => { legacy_slots[2].0 = val.to_string(); saw_legacy = true; }
                 "app3_path" if !val.is_empty() => { legacy_slots[2].1 = val.to_string(); saw_legacy = true; }
-                "vitals_scale_pct" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.vitals_scale_pct = v.clamp(70, 150);
-                    }
-                }
-                "vitals_glass_alpha" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.vitals_glass_alpha = v;
-                    }
-                }
-                "vitals_rim_alpha" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.vitals_rim_alpha = v;
-                    }
-                }
-                "vitals_show_cpu" => cfg.vitals_show_cpu = parse_bool(val),
-                "vitals_show_ram" => cfg.vitals_show_ram = parse_bool(val),
-                "vitals_show_power" => cfg.vitals_show_power = parse_bool(val),
-                "vitals_show_buttons" => cfg.vitals_show_buttons = parse_bool(val),
-                "vitals_style" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.vitals_style = v.min(14);
-                    } else if let Some(ht) = crate::horology_config::HorologyTheme::from_str(val) {
-                        cfg.vitals_style = 5 + ht.idx() as u8;
-                    }
-                }
-                "vitals_corner_radius" => if let Ok(v) = val.parse::<u8>() { cfg.vitals_corner_radius = v.min(36); },
-                "vitals_show_plate" => cfg.vitals_show_plate = parse_bool(val),
-                "vitals_show_dividers" => cfg.vitals_show_dividers = parse_bool(val),
-                "vitals_show_bars" => cfg.vitals_show_bars = parse_bool(val),
-                "vitals_font_val" => cfg.vitals_font_val = val.to_string(),
-                "vitals_font_lbl" => cfg.vitals_font_lbl = val.to_string(),
-                "vitals_font_scale_pct" => if let Ok(v) = val.parse::<u8>() { cfg.vitals_font_scale_pct = v.clamp(75, 135); },
-                "vitals_use_custom_color" => cfg.vitals_use_custom_color = parse_bool(val),
-                "vitals_accent_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.vitals_accent_rgb = c; },
-                "vitals_text_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.vitals_text_rgb = c; },
-                "vitals_bg_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.vitals_bg_rgb = c; },
-                "music_style" => cfg.music_style = MusicStyle::from_str(val),
-                "music_scale_pct" => if let Ok(v) = val.parse::<u8>() { cfg.music_scale_pct = v.clamp(70, 150); },
-                "music_glass_alpha" => if let Ok(v) = val.parse::<u8>() { cfg.music_glass_alpha = v; },
-                "music_rim_alpha" => if let Ok(v) = val.parse::<u8>() { cfg.music_rim_alpha = v; },
-                "music_show_viz" => cfg.music_show_viz = parse_bool(val),
-                "music_corner_radius" => if let Ok(v) = val.parse::<u8>() { cfg.music_corner_radius = v.min(48); },
-                "music_show_plate" => cfg.music_show_plate = parse_bool(val),
-                "music_show_cover" => cfg.music_show_cover = parse_bool(val),
-                "music_show_title" => cfg.music_show_title = parse_bool(val),
-                "music_show_artist" => cfg.music_show_artist = parse_bool(val),
-                "music_show_controls" => cfg.music_show_controls = parse_bool(val),
-                "music_show_badge" => cfg.music_show_badge = parse_bool(val),
-                "music_font_title" => cfg.music_font_title = val.to_string(),
-                "music_font_artist" => cfg.music_font_artist = val.to_string(),
-                "music_font_scale_pct" => if let Ok(v) = val.parse::<u8>() { cfg.music_font_scale_pct = v.clamp(75, 135); },
-                "music_use_custom_color" => cfg.music_use_custom_color = parse_bool(val),
-                "music_accent_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.music_accent_rgb = c; },
-                "music_text_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.music_text_rgb = c; },
-                "music_bg_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.music_bg_rgb = c; },
-                "cc_scale_pct" => if let Ok(v) = val.parse::<u8>() { cfg.cc_scale_pct = v.clamp(70, 150); },
-                "cc_glass_alpha" => if let Ok(v) = val.parse::<u8>() { cfg.cc_glass_alpha = v; },
-                "cc_rim_alpha" => if let Ok(v) = val.parse::<u8>() { cfg.cc_rim_alpha = v; },
-                "cc_tile_style" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.cc_tile_style = v.min(13);
-                    } else if let Some(ht) = crate::horology_config::HorologyTheme::from_str(val) {
-                        cfg.cc_tile_style = 4 + ht.idx() as u8;
-                    }
-                }
-                "cc_corner_radius" => if let Ok(v) = val.parse::<u8>() { cfg.cc_corner_radius = v.min(36); },
-                "cc_show_plate" => cfg.cc_show_plate = parse_bool(val),
-                "cc_show_tiles" => cfg.cc_show_tiles = parse_bool(val),
-                "cc_show_bright" => cfg.cc_show_bright = parse_bool(val),
-                "cc_show_vol" => cfg.cc_show_vol = parse_bool(val),
-                "cc_show_labels" => cfg.cc_show_labels = parse_bool(val),
-                "cc_show_scrollbar" => cfg.cc_show_scrollbar = parse_bool(val),
-                "cc_show_dividers" => cfg.cc_show_dividers = parse_bool(val),
-                "cc_font_label" => cfg.cc_font_label = val.to_string(),
-                "cc_font_val" => cfg.cc_font_val = val.to_string(),
-                "cc_font_scale_pct" => if let Ok(v) = val.parse::<u8>() { cfg.cc_font_scale_pct = v.clamp(75, 135); },
-                "cc_use_custom_color" => cfg.cc_use_custom_color = parse_bool(val),
-                "cc_accent_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.cc_accent_rgb = c; },
-                "cc_text_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.cc_text_rgb = c; },
-                "cc_bg_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.cc_bg_rgb = c; },
-                "dt_horology" => cfg.dt_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
-                "apps_horology" => cfg.apps_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
-                "vitals_horology" => cfg.vitals_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
-                "music_horology" => cfg.music_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
-                "cc_horology" => cfg.cc_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
                 "wallpaper_enabled" => cfg.wallpaper_enabled = parse_bool(val),
                 "wallpaper_path" if !val.is_empty() => cfg.wallpaper_path = val.to_string(),
                 "wallpaper_pause_maximized" => cfg.wallpaper_pause_maximized = parse_bool(val),
@@ -9612,11 +7238,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "w_util_show_studio" => cfg.w_util.show_studio = parse_bool(val),
                 "w_util_show_sliver" => cfg.w_util.show_desktop_sliver = parse_bool(val),
 
-                "canvas_schema" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        canvas_schema = v;
-                    }
-                }
                 _ => {
                     if let Some(rest) = key.strip_prefix("dock_pin_") {
                         if let Some((idx_str, field)) = rest.split_once('_') {
@@ -9640,66 +7261,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                                         _ => {}
                                     }
                                 }
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("dt_tr_") {
-                        if let (Ok(idx), Some(tr)) = (idx_s.parse::<usize>(), ClockElemTransform::from_csv(val)) {
-                            if idx < cfg.dt_elem_transforms.len() {
-                                cfg.dt_elem_transforms[idx] = tr;
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("dt_elem_font_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            if idx < cfg.dt_elem_fonts.len() {
-                                cfg.dt_elem_fonts[idx] = val.to_string();
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("apps_elem_font_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            if idx < cfg.apps_elem_fonts.len() {
-                                cfg.apps_elem_fonts[idx] = val.to_string();
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("apps_elem_") {
-                        if let (Ok(idx), Some(tr)) = (idx_s.parse::<usize>(), ClockElemTransform::from_csv(val)) {
-                            if idx < cfg.apps_elem_transforms.len() {
-                                cfg.apps_elem_transforms[idx] = tr;
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("vitals_elem_font_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            if idx < cfg.vitals_elem_fonts.len() {
-                                cfg.vitals_elem_fonts[idx] = val.to_string();
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("vitals_elem_") {
-                        if let (Ok(idx), Some(tr)) = (idx_s.parse::<usize>(), ClockElemTransform::from_csv(val)) {
-                            if idx < cfg.vitals_elem_transforms.len() {
-                                cfg.vitals_elem_transforms[idx] = tr;
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("music_elem_font_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            if idx < cfg.music_elem_fonts.len() {
-                                cfg.music_elem_fonts[idx] = val.to_string();
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("music_elem_") {
-                        if let (Ok(idx), Some(tr)) = (idx_s.parse::<usize>(), ClockElemTransform::from_csv(val)) {
-                            if idx < cfg.music_elem_transforms.len() {
-                                cfg.music_elem_transforms[idx] = tr;
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("cc_elem_font_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            if idx < cfg.cc_elem_fonts.len() {
-                                cfg.cc_elem_fonts[idx] = val.to_string();
-                            }
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("cc_elem_") {
-                        if let (Ok(idx), Some(tr)) = (idx_s.parse::<usize>(), ClockElemTransform::from_csv(val)) {
-                            if idx < cfg.cc_elem_transforms.len() {
-                                cfg.cc_elem_transforms[idx] = tr;
                             }
                         }
                     } else if let Some(rest) = key.strip_prefix("app_") {
@@ -9740,23 +7301,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
         cfg.mac_dock_hide = MacDockHideMode::AlwaysVisible;
     }
 
-    if canvas_schema < 6 {
-        if !cfg.music_elem_transforms[4].is_default() && cfg.music_elem_transforms[5].is_default() {
-            cfg.music_elem_transforms[5] = cfg.music_elem_transforms[4];
-            cfg.music_elem_transforms[4] = ClockElemTransform::default();
-        }
-        if !cfg.music_elem_fonts[4].is_empty() && cfg.music_elem_fonts[5].is_empty() {
-            cfg.music_elem_fonts[5] = std::mem::take(&mut cfg.music_elem_fonts[4]);
-        }
-        if !cfg.cc_elem_transforms[4].is_default() && cfg.cc_elem_transforms[5].is_default() {
-            cfg.cc_elem_transforms[5] = cfg.cc_elem_transforms[4];
-            cfg.cc_elem_transforms[4] = ClockElemTransform::default();
-        }
-        if !cfg.cc_elem_fonts[4].is_empty() && cfg.cc_elem_fonts[5].is_empty() {
-            cfg.cc_elem_fonts[5] = std::mem::take(&mut cfg.cc_elem_fonts[4]);
-        }
-    }
-
     if let Some(cnt) = app_count {
         cfg.apps.clear();
         for (name, p, dx, dy) in dynamic_slots.into_iter().take(cnt) {
@@ -9783,14 +7327,9 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
         }
     }
 
-    if !saw_per_widget_match {
-        if let Some(true) = legacy_dynamic_accent {
-            cfg.tb_match_wallpaper = true;
-            cfg.dt_match_wallpaper = true;
-            cfg.apps_match_wallpaper = true;
-            cfg.vitals_match_wallpaper = true;
-            cfg.music_match_wallpaper = true;
-            cfg.cc_match_wallpaper = true;
+    if !saw_tb_match_wallpaper {
+        if let Some(enabled) = legacy_dynamic_accent {
+            cfg.tb_match_wallpaper = enabled;
         }
     }
     if saw_viz_color_mode {
@@ -9826,7 +7365,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
             }
         }
     }
-    (cfg, app_count, saw_per_widget_match, saw_dock_sync_flag)
+    (cfg, app_count, saw_tb_match_wallpaper, saw_dock_sync_flag)
 }
 
 static SAVE_IO_LOCK: Mutex<()> = Mutex::new(());
@@ -9936,99 +7475,13 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("tb_show_backdrop={}\n", b(cfg.tb_show_backdrop)));
     out.push_str(&format!("tb_show_rim={}\n", b(cfg.tb_show_rim)));
     out.push_str(&format!("tb_show_fx={}\n", b(cfg.tb_show_fx)));
-    out.push_str(&format!("viz_eco_fps={}\n", b(cfg.viz_eco_fps)));
     out.push_str(&format!("performance_mode={}\n", cfg.performance_mode.as_str()));
-    out.push_str(&format!("dt_hover_fx={}\n", cfg.dt_hover_fx.as_str()));
-    out.push_str(&format!("apps_hover_fx={}\n", cfg.apps_hover_fx.as_str()));
-    out.push_str(&format!("vitals_hover_fx={}\n", cfg.vitals_hover_fx.as_str()));
-    out.push_str(&format!("music_hover_fx={}\n", cfg.music_hover_fx.as_str()));
-    out.push_str(&format!("cc_hover_fx={}\n", cfg.cc_hover_fx.as_str()));
-    out.push_str(&format!("widgets_locked={}\n", b(cfg.widgets_locked)));
-    out.push_str(&format!("widgets_monitor_idx={}\n", cfg.widgets_monitor_idx));
     out.push_str(&format!(
         "secondary_display_enabled={}\n",
         b(cfg.secondary_display_enabled)
     ));
-    out.push_str(&format!("studio_theme={}\n", cfg.studio_theme.as_str()));
-    out.push_str(&format!("studio_scale_pct={}\n", cfg.studio_scale_pct));
-    out.push_str(&format!(
-        "studio_font_scale_pct={}\n",
-        cfg.studio_font_scale_pct
-    ));
     out.push_str(&format!("widgets_24h={}\n", b(cfg.widgets_24h)));
-    out.push_str(&format!("widgets_hover_react={}\n", b(cfg.widgets_hover_react)));
-    out.push_str(&format!("widgets_live_material={}\n", b(cfg.widgets_live_material)));
-    out.push_str(&format!("show_datetime={}\n", b(cfg.show_datetime)));
-    out.push_str(&format!("show_apps={}\n", b(cfg.show_apps)));
-    out.push_str(&format!("show_vitals={}\n", b(cfg.show_vitals)));
-    out.push_str(&format!("show_music={}\n", b(cfg.show_music)));
-    out.push_str(&format!("show_cc={}\n", b(cfg.show_cc)));
 
-    out.push_str(&format!("dt_x={}\n", cfg.dt_x));
-    out.push_str(&format!("dt_y={}\n", cfg.dt_y));
-    out.push_str(&format!("apps_x={}\n", cfg.apps_x));
-    out.push_str(&format!("apps_y={}\n", cfg.apps_y));
-    out.push_str(&format!("vitals_x={}\n", cfg.vitals_x));
-    out.push_str(&format!("vitals_y={}\n", cfg.vitals_y));
-    out.push_str(&format!("music_x={}\n", cfg.music_x));
-    out.push_str(&format!("music_y={}\n", cfg.music_y));
-    out.push_str(&format!("cc_x={}\n", cfg.cc_x));
-    out.push_str(&format!("cc_y={}\n", cfg.cc_y));
-
-    out.push_str(&format!("dt_scale_pct={}\n", cfg.dt_scale_pct));
-    out.push_str(&format!("dt_show_plate={}\n", b(cfg.dt_show_plate)));
-    out.push_str(&format!("dt_show_clock={}\n", b(cfg.dt_show_clock)));
-    out.push_str(&format!("dt_glass_alpha={}\n", cfg.dt_glass_alpha));
-    out.push_str(&format!("dt_rim_alpha={}\n", cfg.dt_rim_alpha));
-    out.push_str(&format!("dt_show_spine={}\n", b(cfg.dt_show_spine)));
-    out.push_str(&format!("dt_show_orb={}\n", b(cfg.dt_show_orb)));
-    out.push_str(&format!("dt_style={}\n", cfg.dt_style.as_str()));
-    out.push_str(&format!("dt_align={}\n", cfg.dt_align.as_str()));
-    out.push_str(&format!("dt_show_seconds={}\n", b(cfg.dt_show_seconds)));
-    out.push_str(&format!("dt_show_ampm={}\n", b(cfg.dt_show_ampm)));
-    out.push_str(&format!("dt_show_weekday={}\n", b(cfg.dt_show_weekday)));
-    out.push_str(&format!("dt_show_date={}\n", b(cfg.dt_show_date)));
-    out.push_str(&format!("dt_corner_radius={}\n", cfg.dt_corner_radius));
-    out.push_str(&format!("dt_letter_spacing={}\n", cfg.dt_letter_spacing));
-    out.push_str(&format!("dt_font_day={}\n", clean(&cfg.dt_font_day)));
-    out.push_str(&format!("dt_font_script={}\n", clean(&cfg.dt_font_script)));
-    out.push_str(&format!("dt_font_clock={}\n", clean(&cfg.dt_font_clock)));
-    out.push_str(&format!("dt_font_sub={}\n", clean(&cfg.dt_font_sub)));
-    out.push_str(&format!("dt_use_custom_color={}\n", b(cfg.dt_use_custom_color)));
-    out.push_str(&format!("dt_accent_rgb=0x{:06X}\n", cfg.dt_accent_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("dt_digits_rgb=0x{:06X}\n", cfg.dt_digits_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("dt_script_rgb=0x{:06X}\n", cfg.dt_script_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("dt_bg_rgb=0x{:06X}\n", cfg.dt_bg_rgb & 0x00FF_FFFF));
-    let write_elems = |out: &mut String, prefix: &str, f_prefix: &str, trs: &[ClockElemTransform], fonts: &[String]| {
-        for (i, tr) in trs.iter().enumerate() {
-            if !tr.is_default() {
-                out.push_str(&format!("{}{}={}\n", prefix, i, tr.to_csv()));
-            }
-        }
-        for (i, f) in fonts.iter().enumerate() {
-            if !f.trim().is_empty() {
-                out.push_str(&format!("{}{}={}\n", f_prefix, i, clean(f)));
-            }
-        }
-    };
-    write_elems(&mut out, "dt_tr_", "dt_elem_font_", &cfg.dt_elem_transforms, &cfg.dt_elem_fonts);
-    write_elems(&mut out, "apps_elem_", "apps_elem_font_", &cfg.apps_elem_transforms, &cfg.apps_elem_fonts);
-    write_elems(&mut out, "vitals_elem_", "vitals_elem_font_", &cfg.vitals_elem_transforms, &cfg.vitals_elem_fonts);
-    write_elems(&mut out, "music_elem_", "music_elem_font_", &cfg.music_elem_transforms, &cfg.music_elem_fonts);
-    write_elems(&mut out, "cc_elem_", "cc_elem_font_", &cfg.cc_elem_transforms, &cfg.cc_elem_fonts);
-    out.push_str(&format!("tb_match_wallpaper={}\n", b(cfg.tb_match_wallpaper)));
-    out.push_str(&format!("dt_match_wallpaper={}\n", b(cfg.dt_match_wallpaper)));
-    out.push_str(&format!("apps_match_wallpaper={}\n", b(cfg.apps_match_wallpaper)));
-    out.push_str(&format!("vitals_match_wallpaper={}\n", b(cfg.vitals_match_wallpaper)));
-    out.push_str(&format!("music_match_wallpaper={}\n", b(cfg.music_match_wallpaper)));
-    out.push_str(&format!("cc_match_wallpaper={}\n", b(cfg.cc_match_wallpaper)));
-
-    out.push_str(&format!("apps_scale_pct={}\n", cfg.apps_scale_pct));
-    out.push_str(&format!("apps_glass_alpha={}\n", cfg.apps_glass_alpha));
-    out.push_str(&format!("apps_rim_alpha={}\n", cfg.apps_rim_alpha));
-    out.push_str(&format!("apps_show_add_tile={}\n", b(cfg.apps_show_add_tile)));
-    out.push_str(&format!("apps_match_theme={}\n", b(cfg.apps_match_theme)));
-    out.push_str(&format!("apps_individual_move={}\n", b(cfg.apps_individual_move)));
     let cnt = cfg.apps.len().min(12);
     out.push_str(&format!("app_count={}\n", cnt));
     for (i, app) in cfg.apps.iter().take(cnt).enumerate() {
@@ -10037,96 +7490,7 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
         out.push_str(&format!("app_{}_dx={}\n", i, app.offset_x));
         out.push_str(&format!("app_{}_dy={}\n", i, app.offset_y));
     }
-
-    out.push_str(&format!("vitals_scale_pct={}\n", cfg.vitals_scale_pct));
-    out.push_str(&format!("vitals_glass_alpha={}\n", cfg.vitals_glass_alpha));
-    out.push_str(&format!("vitals_rim_alpha={}\n", cfg.vitals_rim_alpha));
-    out.push_str(&format!("vitals_show_cpu={}\n", b(cfg.vitals_show_cpu)));
-    out.push_str(&format!("vitals_show_ram={}\n", b(cfg.vitals_show_ram)));
-    out.push_str(&format!("vitals_show_power={}\n", b(cfg.vitals_show_power)));
-    out.push_str(&format!("vitals_show_buttons={}\n", b(cfg.vitals_show_buttons)));
-    out.push_str(&format!("vitals_style={}\n", cfg.vitals_style));
-    out.push_str(&format!("vitals_corner_radius={}\n", cfg.vitals_corner_radius));
-    out.push_str(&format!("vitals_show_plate={}\n", b(cfg.vitals_show_plate)));
-    out.push_str(&format!("vitals_show_dividers={}\n", b(cfg.vitals_show_dividers)));
-    out.push_str(&format!("vitals_show_bars={}\n", b(cfg.vitals_show_bars)));
-    out.push_str(&format!("vitals_font_val={}\n", clean(&cfg.vitals_font_val)));
-    out.push_str(&format!("vitals_font_lbl={}\n", clean(&cfg.vitals_font_lbl)));
-    out.push_str(&format!("vitals_font_scale_pct={}\n", cfg.vitals_font_scale_pct));
-    out.push_str(&format!("vitals_use_custom_color={}\n", b(cfg.vitals_use_custom_color)));
-    out.push_str(&format!("vitals_accent_rgb=0x{:06X}\n", cfg.vitals_accent_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("vitals_text_rgb=0x{:06X}\n", cfg.vitals_text_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("vitals_bg_rgb=0x{:06X}\n", cfg.vitals_bg_rgb & 0x00FF_FFFF));
-
-    out.push_str(&format!("apps_cols={}\n", cfg.apps_cols));
-    out.push_str(&format!("apps_tile_shape={}\n", cfg.apps_tile_shape));
-    out.push_str(&format!("apps_corner_radius={}\n", cfg.apps_corner_radius));
-    out.push_str(&format!("apps_show_plate={}\n", b(cfg.apps_show_plate)));
-    out.push_str(&format!("apps_show_tiles={}\n", b(cfg.apps_show_tiles)));
-    out.push_str(&format!("apps_show_labels={}\n", b(cfg.apps_show_labels)));
-    out.push_str(&format!("apps_show_dots={}\n", b(cfg.apps_show_dots)));
-    out.push_str(&format!("apps_font_label={}\n", clean(&cfg.apps_font_label)));
-    out.push_str(&format!("apps_font_scale_pct={}\n", cfg.apps_font_scale_pct));
-    out.push_str(&format!("apps_use_custom_color={}\n", b(cfg.apps_use_custom_color)));
-    out.push_str(&format!("apps_accent_rgb=0x{:06X}\n", cfg.apps_accent_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("apps_text_rgb=0x{:06X}\n", cfg.apps_text_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("apps_bg_rgb=0x{:06X}\n", cfg.apps_bg_rgb & 0x00FF_FFFF));
-
-    out.push_str(&format!("music_style={}\n", cfg.music_style.as_str()));
-    out.push_str(&format!("music_scale_pct={}\n", cfg.music_scale_pct));
-    out.push_str(&format!("music_glass_alpha={}\n", cfg.music_glass_alpha));
-    out.push_str(&format!("music_rim_alpha={}\n", cfg.music_rim_alpha));
-    out.push_str(&format!("music_show_viz={}\n", b(cfg.music_show_viz)));
-    out.push_str(&format!("music_corner_radius={}\n", cfg.music_corner_radius));
-    out.push_str(&format!("music_show_plate={}\n", b(cfg.music_show_plate)));
-    out.push_str(&format!("music_show_cover={}\n", b(cfg.music_show_cover)));
-    out.push_str(&format!("music_show_title={}\n", b(cfg.music_show_title)));
-    out.push_str(&format!("music_show_artist={}\n", b(cfg.music_show_artist)));
-    out.push_str(&format!("music_show_controls={}\n", b(cfg.music_show_controls)));
-    out.push_str(&format!("music_show_badge={}\n", b(cfg.music_show_badge)));
-    out.push_str(&format!("music_font_title={}\n", clean(&cfg.music_font_title)));
-    out.push_str(&format!("music_font_artist={}\n", clean(&cfg.music_font_artist)));
-    out.push_str(&format!("music_font_scale_pct={}\n", cfg.music_font_scale_pct));
-    out.push_str(&format!("music_use_custom_color={}\n", b(cfg.music_use_custom_color)));
-    out.push_str(&format!("music_accent_rgb=0x{:06X}\n", cfg.music_accent_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("music_text_rgb=0x{:06X}\n", cfg.music_text_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("music_bg_rgb=0x{:06X}\n", cfg.music_bg_rgb & 0x00FF_FFFF));
-
-    out.push_str(&format!("cc_scale_pct={}\n", cfg.cc_scale_pct));
-    out.push_str(&format!("cc_glass_alpha={}\n", cfg.cc_glass_alpha));
-    out.push_str(&format!("cc_rim_alpha={}\n", cfg.cc_rim_alpha));
-    out.push_str(&format!("cc_tile_style={}\n", cfg.cc_tile_style));
-    out.push_str(&format!("cc_corner_radius={}\n", cfg.cc_corner_radius));
-    out.push_str(&format!("cc_show_plate={}\n", b(cfg.cc_show_plate)));
-    out.push_str(&format!("cc_show_tiles={}\n", b(cfg.cc_show_tiles)));
-    out.push_str(&format!("cc_show_bright={}\n", b(cfg.cc_show_bright)));
-    out.push_str(&format!("cc_show_vol={}\n", b(cfg.cc_show_vol)));
-    out.push_str(&format!("cc_show_labels={}\n", b(cfg.cc_show_labels)));
-    out.push_str(&format!("cc_show_scrollbar={}\n", b(cfg.cc_show_scrollbar)));
-    out.push_str(&format!("cc_show_dividers={}\n", b(cfg.cc_show_dividers)));
-    out.push_str(&format!("cc_font_label={}\n", clean(&cfg.cc_font_label)));
-    out.push_str(&format!("cc_font_val={}\n", clean(&cfg.cc_font_val)));
-    out.push_str(&format!("cc_font_scale_pct={}\n", cfg.cc_font_scale_pct));
-    out.push_str(&format!("cc_use_custom_color={}\n", b(cfg.cc_use_custom_color)));
-    out.push_str(&format!("cc_accent_rgb=0x{:06X}\n", cfg.cc_accent_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("cc_text_rgb=0x{:06X}\n", cfg.cc_text_rgb & 0x00FF_FFFF));
-    out.push_str(&format!("cc_bg_rgb=0x{:06X}\n", cfg.cc_bg_rgb & 0x00FF_FFFF));
-    if !cfg.dt_horology.is_default() {
-        out.push_str(&format!("dt_horology={}\n", cfg.dt_horology.to_csv()));
-    }
-    if !cfg.apps_horology.is_default() {
-        out.push_str(&format!("apps_horology={}\n", cfg.apps_horology.to_csv()));
-    }
-    if !cfg.vitals_horology.is_default() {
-        out.push_str(&format!("vitals_horology={}\n", cfg.vitals_horology.to_csv()));
-    }
-    if !cfg.music_horology.is_default() {
-        out.push_str(&format!("music_horology={}\n", cfg.music_horology.to_csv()));
-    }
-    if !cfg.cc_horology.is_default() {
-        out.push_str(&format!("cc_horology={}\n", cfg.cc_horology.to_csv()));
-    }
-
+    out.push_str(&format!("tb_match_wallpaper={}\n", b(cfg.tb_match_wallpaper)));
     out.push_str(&format!("wallpaper_enabled={}\n", b(cfg.wallpaper_enabled)));
     out.push_str(&format!("wallpaper_path={}\n", clean(&cfg.wallpaper_path)));
     out.push_str(&format!("wallpaper_pause_maximized={}\n", b(cfg.wallpaper_pause_maximized)));
@@ -10374,7 +7738,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("w_util_show_trash={}\n", b(cfg.w_util.show_trash)));
     out.push_str(&format!("w_util_show_studio={}\n", b(cfg.w_util.show_studio)));
     out.push_str(&format!("w_util_show_sliver={}\n", b(cfg.w_util.show_desktop_sliver)));
-    out.push_str("canvas_schema=6\n");
 
     out.push_str("\n[General]\n");
     out.push_str(&format!("anim_fps={}\n", AppConfig::clamp_anim_fps(cfg.anim_fps)));
@@ -10391,12 +7754,8 @@ pub fn ensure_theme_folders_on_disk() {
     for root in roots {
         let tb_live_dir = root.join("Taskbar_Live_Themes");
         let tb_music_dir = root.join("Taskbar_Music_Themes");
-        let music_wid_dir = root.join("Music_Themes");
-        let clock_dir = root.join("Clock_Themes");
         let _ = fs::create_dir_all(&tb_live_dir);
         let _ = fs::create_dir_all(&tb_music_dir);
-        let _ = fs::create_dir_all(&music_wid_dir);
-        let _ = fs::create_dir_all(&clock_dir);
 
         for &t in &TaskbarTheme::LIVE_FOLDER {
             let (pill, surf, tint, amber, viz, mirror) = t.preview_preset();
@@ -10432,32 +7791,6 @@ pub fn ensure_theme_folders_on_disk() {
             let _ = fs::write(tb_music_dir.join(format!("{}.ini", t.as_str())), content);
         }
 
-        for &m in &MusicStyle::ALL {
-            let content = format!(
-                "[MusicWidgetTheme]\nid={}\nname={}\nbadge={}\ndescription={}\n",
-                m.as_str(),
-                m.label(),
-                m.badge(),
-                m.subtitle()
-            );
-            let _ = fs::write(music_wid_dir.join(format!("{}.ini", m.as_str())), content);
-        }
-
-        for &c in &ClockStyle::ALL {
-            let (f_day, f_scr, f_clk, f_sub) = c.default_fonts();
-            let content = format!(
-                "[ClockTheme]\nid={}\nname={}\nfolder={}\nfont_day={}\nfont_script={}\nfont_clock={}\nfont_sub={}\ndescription={}\n",
-                c.as_str(),
-                c.label(),
-                c.folder_badge(),
-                f_day,
-                f_scr,
-                f_clk,
-                f_sub,
-                c.subtitle()
-            );
-            let _ = fs::write(clock_dir.join(format!("{}.ini", c.as_str())), content);
-        }
     }
 }
 
@@ -11114,34 +8447,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn legacy_five_slot_card_migrates_to_six_slot_schema() {
-        // Legacy pre-schema-6 INI (Card was stored at slot 4) auto-migrates Card to slot 5
-        let legacy_ini = "\
-[AutumnStudioV5]
-music_elem_4=0,0,100,0,0x112233,100,1
-cc_elem_4=0,0,100,0,0x445566,100,1
-ext_widget_0=obsolete
-ext_elem_0_4=obsolete
-ext_elem_font_0_4=obsolete
-ext_horology_0=obsolete
-notes_title=obsolete
-note_item_0=obsolete
-world_clock_cities=obsolete
-";
-        let migrated = parse_config_ini(legacy_ini).expect("legacy 5-slot migration");
-        assert_eq!(migrated.music_elem_transforms[5].color_rgb, Some(0x112233));
-        assert_eq!(migrated.music_elem_transforms[4].color_rgb, None);
-        assert_eq!(migrated.cc_elem_transforms[5].color_rgb, Some(0x445566));
-        assert_eq!(migrated.cc_elem_transforms[4].color_rgb, None);
-        let saved = serialize_config_ini(&migrated);
-        for removed_key in ["ext_widget_0=", "ext_elem_0_", "ext_elem_font_0_", "ext_horology_0=", "notes_title=", "note_item_count=", "world_clock_cities="] {
-            assert!(!saved.contains(removed_key), "removed legacy key must not be re-emitted: {removed_key}");
-        }
-    }
-
-
-
-    #[test]
     fn always_visible_defaults_and_cross_folder_edge_hover_sync() {
         // 1. Fresh default config uses AlwaysVisible for both native taskbar and virtual docks,
         // and keeps Reclaim RAM When Covered OFF by default for instant resume & Win11 26H2 continuity
@@ -11356,16 +8661,6 @@ world_clock_cities=obsolete
         // Verify canonical Store links reference AutumnDeck's real ProductId
         assert!(MS_STORE_REVIEW_URI.contains(MS_STORE_PRODUCT_ID));
         assert!(MS_STORE_WEB_URL.contains(MS_STORE_PRODUCT_ID));
-    }
-
-    #[test]
-    fn fresh_install_starts_clean_without_crowded_widgets() {
-        let def = AppConfig::default();
-        assert!(def.show_datetime, "Fresh install should show the signature clock");
-        assert!(!def.show_apps, "Fresh install must not crowd desktop with Quick Apps");
-        assert!(!def.show_vitals, "Fresh install must not crowd desktop with Vitals");
-        assert!(!def.show_music, "Fresh install must not crowd desktop with Now Playing");
-        assert!(!def.show_cc, "Fresh install must not crowd desktop with Control Center");
     }
 
     #[test]
@@ -11636,15 +8931,11 @@ world_clock_cities=obsolete
         assert!(cfg.w_tray.show_hidden_chevron);
         assert!(cfg.w_tray.show_emoji, "Emoji key must default ON");
         assert!(cfg.w_tray.show_input, "Input indicator must default ON");
-        assert!(!cfg.widgets_locked, "Lock Widget Positions must default OFF");
         assert!(cfg.secondary_display_enabled, "Secondary Display must default ON");
         cfg.w_tray.show_hidden_chevron = false;
         cfg.w_tray.show_emoji = true;
         cfg.w_tray.show_input = true;
         cfg.secondary_display_enabled = false;
-        cfg.studio_theme = StudioTheme::CleanLight;
-        cfg.studio_scale_pct = 115;
-        cfg.studio_font_scale_pct = 110;
         cfg.w_tray.card_style = DockSlotCardStyle::FlatTile;
         cfg.w_clock.card_style = DockSlotCardStyle::MatchDockIcons;
         cfg.w_tray.set_status_icons_on(false);
@@ -11657,9 +8948,6 @@ world_clock_cities=obsolete
         assert!(parsed.w_tray.show_emoji);
         assert!(parsed.w_tray.show_input);
         assert!(!parsed.secondary_display_enabled);
-        assert_eq!(parsed.studio_theme, StudioTheme::CleanLight);
-        assert_eq!(parsed.studio_scale_pct, 115);
-        assert_eq!(parsed.studio_font_scale_pct, 110);
         assert_eq!(parsed.w_tray.card_style, DockSlotCardStyle::FlatTile);
         assert_eq!(parsed.w_clock.card_style, DockSlotCardStyle::MatchDockIcons);
         assert_eq!(DockSlotCardStyle::from_str("dock_match"), DockSlotCardStyle::MatchDockIcons);
@@ -11705,22 +8993,19 @@ world_clock_cities=obsolete
     }
 
     #[test]
-    fn widgets_monitor_idx_mag_250_and_spacer_pin_ini_roundtrip() {
+    fn mac_dock_magnification_and_spacer_pin_ini_roundtrip() {
         let mut cfg = AppConfig::default();
         assert!(!cfg.dock_tray_native_quick_settings);
         assert_eq!(cfg.dock_thumb_delay_ms, 350);
-        cfg.widgets_monitor_idx = 2;
         cfg.mac_dock_mag_pct = 400;
         cfg.dock_tray_native_quick_settings = true;
         cfg.dock_thumb_delay_ms = 3000;
         cfg.mac_dock_pinned.push(make_dock_spacer_pin());
 
         let ini = serialize_config_ini(&cfg);
-        assert!(ini.contains("widgets_monitor_idx=2"));
         assert!(ini.contains("dock_tray_native_quick_settings=1"));
         assert!(ini.contains("dock_thumb_delay_ms=3000"));
         let parsed = parse_config_ini(&ini).expect("parsed ini");
-        assert_eq!(parsed.widgets_monitor_idx, 2);
         assert_eq!(parsed.mac_dock_mag_pct, 400);
         assert!(parsed.dock_tray_native_quick_settings);
         assert_eq!(parsed.dock_thumb_delay_ms, 3000);
@@ -11728,11 +9013,9 @@ world_clock_cities=obsolete
 
         // Alias + clamp check
         let alias_ini = ini
-            .replace("widgets_monitor_idx=2", "dt_monitor_idx=12")
             .replace("mac_dock_mag_pct=400", "mac_dock_mag_pct=999")
             .replace("dock_thumb_delay_ms=3000", "dock_thumb_delay_ms=9999");
         let parsed_clamped = parse_config_ini(&alias_ini).expect("parsed alias ini");
-        assert_eq!(parsed_clamped.widgets_monitor_idx, 8);
         assert_eq!(parsed_clamped.mac_dock_mag_pct, 400);
         assert_eq!(parsed_clamped.dock_thumb_delay_ms, 5000);
 
@@ -12076,5 +9359,27 @@ world_clock_cities=obsolete
         assert_eq!(parsed.smart_night_start_hour, 20);
         assert!(!parsed.smart_focus_eco_apps);
     }
+    #[test]
+    fn legacy_desktop_widget_preferences_are_ignored_but_menu_bar_prefs_survive() {
+        let legacy_ini = "[AutumnStudioV5]\nwidgets_24h=0\ndt_style=signature\ndt_match_wallpaper=1\ndt_tr_0=12,8,100,0,0xFF0000,100,1\napps_style=horology\nmusic_style=vinyl_deck\nstudio_theme=warm_dark\nwidgets_locked=1\nvitals_show_cpu=1\nmusic_elem_0=obsolete\ncc_horology=obsolete\napp_count=1\napp_0_name=Explorer\napp_0_path=explorer.exe\n";
+        let (cfg, app_count, _, _) = parse_config_body(legacy_ini, true);
+        assert_eq!(app_count, Some(1));
+        assert!(!cfg.widgets_24h, "the menu-bar 24-hour preference must still load");
+        assert_eq!(cfg.apps.len(), 1, "menu-bar pinned applications must still load");
+        assert_eq!(cfg.apps[0].name, "Explorer");
+        assert_eq!(cfg.apps[0].path, "explorer.exe");
+
+        let saved = serialize_config_ini(&cfg);
+        for removed_key in [
+            "dt_style=", "dt_match_wallpaper=", "dt_tr_", "apps_style=",
+            "music_style=", "studio_theme=", "widgets_locked=", "vitals_show_cpu=",
+            "music_elem_", "cc_horology=",
+        ] {
+            assert!(!saved.contains(removed_key), "removed overlay key was re-emitted: {removed_key}");
+        }
+        assert!(saved.contains("widgets_24h=0"));
+        assert!(saved.contains("app_count=1"));
+    }
+
 }
 

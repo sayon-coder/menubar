@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; obsolete widget/Rainmeter/Horology renderers, extended-widget preferences and Rainmeter skin-pack preferences are removed from the active build.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced; desktop widget renderers and their Rainmeter, Studio, clock/music/app/vitals/Control Center preference schemas are removed from the active build.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay, widget/Rainmeter/Horology renderers and all desktop-suite preference schemas removed; dock configuration still needs extraction |
+| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay renderers and desktop-widget preference schemas removed; shared dock configuration still needs extraction |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Latest Windows MSVC all-target check + test-binary compilation passed; full suite execution and runtime smoke test pending |
 
@@ -257,3 +257,12 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Simplified the display-change gate in `main.rs`: only the active `game_mode_pause` behavior remains; the deleted desktop-widget/Rainmeter overlay flags no longer gate it.
 - No menu-bar renderer or shared dock/bar configuration was intentionally removed in this slice.
 - Windows CI for preceding parser fix `e1f1e4b` passed all-target `cargo check` and test-binary compilation. CI for this commit is pending; full unit-test execution and interactive runtime smoke testing are still outstanding.
+
+### Desktop-widget preference schema cleanup — this commit
+
+- Removed 148 inactive `AppConfig` fields and defaults, including desktop clock/music catalogues, old App Launcher/Vitals/Control Center overlay styling, Studio theme settings and per-element transforms/fonts.
+- Removed the old Clock/Music/Canvas type catalogues, dead App/Clock/Music palette helpers, and tests that only exercised removed desktop widgets.
+- Preserved menu-bar settings: `widgets_24h`, secondary-display support, top-bar wallpaper palette matching, the `apps` pinned-shortcut vector, Quick Settings, shared `w_*` presentation options and Taskbar Music Visualizer themes.
+- `any_match_wallpaper()` now refers only to the active top-bar wallpaper palette preference. Legacy `dynamic_accent_enabled` migrates only to that top-bar preference.
+- Removed desktop Clock/Music theme-file generation and legacy Canvas slot migration. Legacy overlay INI keys are ignored and are not re-emitted; a regression test checks that menu-bar clock and app-pin settings still round-trip.
+- Latest known Windows MSVC CI pass is for `380f5172`; this commit requires a fresh CI run. Full `cargo test --locked` execution and a manual runtime smoke test remain pending.
