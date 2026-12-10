@@ -1,6 +1,6 @@
 # AutumnBar — Continuation Handoff
 
-Last updated: 2026-12-11  
+Last updated: 2026-12-11 02:52 IST
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
 Checkpoint before this commit: `673a91e70a35640279155f2a80f34f194f679848`
@@ -66,9 +66,15 @@ The DWM thumbnail-preview removal in the current commit needs its own fresh CI r
 5. Preserve the existing per-user data path under `%APPDATA%\\AutumnDeck` for upgrade compatibility. Do not rename or migrate it casually.
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
+## Progress in this continuation
+
+- Removed the unused DirectWrite system/embedded font discovery and categorization subsystem from `src/theme.rs`. It belonged to the removed Studio font picker and had no remaining callers. The active wallpaper palette sampling and menu-bar palette resolver are preserved.
+- Removed unused per-app bottom-dock custom icon override state, INI parsing and serialization from `AppConfig`. Legacy `dock_custom_icon_*` keys are now ignored rather than retained and re-emitted. This does not affect Windows tray icons or the menu bar's own glyphs.
+- Last verified Windows CI before these edits: commit `673a91e70a35640279155f2a80f34f194f679848`, run `48649007341`; `cargo check --locked --all-targets` passed and `cargo test --locked` passed **98 tests, 0 failed**. A new CI run is required for the current config/theme cleanup.
+
 ## Remaining work — recommended order
 
-1. **Finish configuration trimming.** Portable setup import/export and thumbnail-preview preferences are now removed. Continue removing old bottom-dock pin/layout/animation and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
+1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences and unused bottom-dock custom-icon override state are now removed. Continue removing old bottom-dock pin/layout/animation and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Remove unreachable hide/peek/stealth taskbar control, edge-hover state and stale taskbar mode branches. Keep top-bar visibility policy, work-area reserve, native taskbar recovery, watchdog and clean shutdown.

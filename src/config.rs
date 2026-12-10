@@ -2317,8 +2317,6 @@ pub struct AppConfig {
     pub mac_dock_split_tray_right: bool,
     pub dock_sync_win_pins: bool,
     pub mac_dock_pinned: Vec<AppShortcut>,
-    /// Per-app custom dock icon overrides: `(canonical_key_or_path, icon_file_path)`.
-    pub dock_custom_icons: Vec<(String, String)>,
 
     // Native Taskbar custom pill/tray background colors (e.g., Autumn Crystal / Split Pills)
 
@@ -3656,7 +3654,6 @@ impl DockShelfFrameConfig {
 }
 
 pub const MAX_PINNED_APPS: usize = 32;
-pub const MAX_DOCK_CUSTOM_ICONS: usize = 64;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DockAppWidgetConfig {
@@ -3991,7 +3988,6 @@ impl Default for AppConfig {
             mac_dock_split_tray_right: false,
             dock_sync_win_pins: true,
             mac_dock_pinned: default_dock_pinned(),
-            dock_custom_icons: Vec::new(),
 
             dock_bar_enabled: true,
             clean_top_bar_enabled: true,
@@ -4292,42 +4288,6 @@ impl AppConfig {
         self.w_tray = DockTrayWidgetConfig::default();
         self.w_hud = DockHudWidgetConfig::default();
         self.w_util = DockUtilityWidgetConfig::default();
-    }
-
-    pub fn set_dock_custom_icon(&mut self, key: &str, icon_path: &str) {
-        let k = key.trim().to_ascii_lowercase();
-        let p = icon_path.trim().to_string();
-        if k.is_empty() || p.is_empty() {
-            return;
-        }
-        if let Some(entry) = self
-            .dock_custom_icons
-            .iter_mut()
-            .find(|(ek, _)| ek.eq_ignore_ascii_case(&k))
-        {
-            entry.1 = p;
-        } else if self.dock_custom_icons.len() < MAX_DOCK_CUSTOM_ICONS {
-            self.dock_custom_icons.push((k, p));
-        }
-    }
-
-    pub fn clear_dock_custom_icon(&mut self, key: &str) -> bool {
-        let k = key.trim();
-        let before = self.dock_custom_icons.len();
-        self.dock_custom_icons
-            .retain(|(ek, _)| !ek.eq_ignore_ascii_case(k));
-        self.dock_custom_icons.len() != before
-    }
-
-    pub fn get_dock_custom_icon(&self, key: &str) -> Option<&str> {
-        let k = key.trim();
-        if k.is_empty() {
-            return None;
-        }
-        self.dock_custom_icons
-            .iter()
-            .find(|(ek, _)| ek.eq_ignore_ascii_case(k))
-            .map(|(_, p)| p.as_str())
     }
 
     #[inline]
@@ -5498,9 +5458,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
     let mut dock_pin_count: Option<usize> = None;
     let mut dock_pin_slots: Vec<(String, String)> =
         vec![(String::new(), String::new()); MAX_PINNED_APPS];
-    let mut dock_custom_icon_count: Option<usize> = None;
-    let mut dock_custom_icon_slots: Vec<(String, String)> =
-        vec![(String::new(), String::new()); MAX_DOCK_CUSTOM_ICONS];
     let mut saw_tb_match_wallpaper = false;
     let mut saw_dock_sync_flag = false;
     let mut saw_anim_fps = false;
@@ -5622,11 +5579,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                         dock_pin_count = Some(n.min(MAX_PINNED_APPS));
                     }
                 }
-                "dock_custom_icon_count" => {
-                    if let Ok(n) = val.parse::<usize>() {
-                        dock_custom_icon_count = Some(n.min(MAX_DOCK_CUSTOM_ICONS));
-                    }
-                }
                 // Phase 6: Modular Per-Widget Hyper-Customization keys
                 "w_shelf_theme" => cfg.w_shelf.theme_override = TaskbarTheme::from_opt_str(val),
                 "w_shelf_layout" => cfg.w_shelf.layout_override = DockLayoutKind::from_opt_str(val),
@@ -5736,18 +5688,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                                 }
                             }
                         }
-                    } else if let Some(rest) = key.strip_prefix("dock_custom_icon_") {
-                        if let Some((idx_str, field)) = rest.split_once('_') {
-                            if let Ok(idx) = idx_str.parse::<usize>() {
-                                if idx < dock_custom_icon_slots.len() {
-                                    match field {
-                                        "key" => dock_custom_icon_slots[idx].0 = val.to_string(),
-                                        "path" => dock_custom_icon_slots[idx].1 = val.to_string(),
-                                        _ => {}
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -5785,14 +5725,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                     offset_x: 0,
                     offset_y: 0,
                 });
-            }
-        }
-    }
-    if let Some(icnt) = dock_custom_icon_count {
-        cfg.dock_custom_icons.clear();
-        for (k, p) in dock_custom_icon_slots.into_iter().take(icnt) {
-            if !k.is_empty() && !p.is_empty() {
-                cfg.set_dock_custom_icon(&k, &p);
             }
         }
     }
@@ -5969,12 +5901,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     };
     out.push_str(&format!("top_bar_custom_bg={}\n", opt_hex(cfg.top_bar_custom_bg_rgb)));
     out.push_str(&format!("top_bar_custom_text={}\n", opt_hex(cfg.top_bar_custom_text_rgb)));
-    let icnt = cfg.dock_custom_icons.len().min(MAX_DOCK_CUSTOM_ICONS);
-    out.push_str(&format!("dock_custom_icon_count={}\n", icnt));
-    for (i, (k, p)) in cfg.dock_custom_icons.iter().take(icnt).enumerate() {
-        out.push_str(&format!("dock_custom_icon_{}_key={}\n", i, clean(k)));
-        out.push_str(&format!("dock_custom_icon_{}_path={}\n", i, clean(p)));
-    }
 
     out.push_str("\n[widget.shelf]\n");
     out.push_str(&format!("w_shelf_theme={}\n", TaskbarTheme::opt_to_str(cfg.w_shelf.theme_override)));
