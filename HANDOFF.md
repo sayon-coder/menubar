@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; obsolete widget/Rainmeter/Horology drawing engines are removed from the active build.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `widget_config.rs` and `AppConfig` still retain dormant widget preferences for legacy INI compatibility. Windows MSVC CI run `48610803680` passed the previous renderer removal; CI for the Horology extraction is pending. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced; obsolete widget/Rainmeter/Horology drawing engines and extended-desktop-widget preference schema are removed from the active build.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; CI for the Horology extraction is pending. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay, widget/Rainmeter/Horology renderers removed; legacy widget preference schema remains |
+| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay, widget/Rainmeter/Horology renderers and extended-widget preferences removed; dock configuration still needs extraction |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Latest Windows MSVC all-target check + test-binary compilation passed; full suite execution and runtime smoke test pending |
 
@@ -123,6 +123,8 @@ The underlying dock engine and its broader dock-related helpers remain in the so
 **Dormant renderer removal (current commit; Windows CI pending).** Deleted `widget_primitives.rs`, `widgets_extra.rs`, `widgets_phase2.rs`, `horology_widgets.rs` and all four Rainmeter renderer files (`rainmeter_skins.rs` plus its three nested renderer files). The matching top-level module declarations and `widget_primitives::evict_tf_cache()` calls are removed from `main.rs`. `theme.rs` now uses `widget_config::ExtWidgetTheme` directly. `horology_pbr.rs` no longer calls the deleted Rainmeter cache hooks. The active top-bar engine (`mac_dock.rs`, `dock_themes.rs`, `taskbar_styler.rs`, `system_media.rs`) had no direct imports from these removed drawing/rendering modules.
 
 
+**Extended desktop-widget preference schema removal (this commit; Windows CI pending).** Deleted the now-unreferenced `src/widget_config.rs` module and removed its `main.rs` module declaration. `AppConfig.ext_widgets`, notes and world-clock fields/defaults, extended-widget theme catalogue, `WidgetCanvasTarget::Ext`, `CanvasStylePreset`, and the unused Canvas editor/Horology-target helper methods have been removed. `theme.rs::for_ext_widget_theme` was also dead and is deleted. `config.rs` no longer parses or serializes `ext_widget_*`, `ext_elem_*`, `ext_elem_font_*`, `ext_horology_*`, notes or world-clock keys. Existing INI files remain loadable: the parser ignores these obsolete unknown keys, while the six-slot music/Control Center transform migration remains covered. A regression assertion confirms removed legacy keys are not written back to disk. Dock-specific `w_clock` / `w_tray` / `w_hud` / `w_util` and other shared renderer configuration is deliberately retained for the next dock/top-bar separation pass.
+
 **Suite Gallery removal (current commit; Windows CI pending).** The `suites` module and its 279 KB renderer/preset catalogue are removed from `main.rs` and the repository. Suite preview-file generation is no longer called during config initialization. The suite palette fallback is removed from `theme.rs`, and suite-only config tests were deleted; the general taskbar/edge-hover defaults test remains. The legacy `AppConfig.active_suite` string and its INI read/write path remain intentionally inert for backwards-compatible parsing; no active menu-bar path reads it.
 
 
@@ -214,9 +216,9 @@ The two `settings_ui` test rows are omitted because their entire test module has
 ## 6. Suggested working order
 
 1. Run Windows MSVC CI for the Horology data-only schema extraction and renderer deletion.
-2. Audit `widget_config.rs` and `config.rs` for persisted extended-widget preferences that are never read by the menu-bar runtime. Remove dead config fields and INI writer paths in small slices; preserve robust handling of unknown legacy keys.
-3. Reduce `config.rs` by removing inactive widget/Rainmeter/suite/Horology preference schemas after verifying no active settings panel consumes them.
-4. Inspect `mac_dock.rs` and `dock_themes.rs` to separate active top-bar/popover functionality from invisible bottom-dock and dock-only theme logic.
+2. Continue trimming inactive `config.rs` widget/Rainmeter/suite/Horology preference schemas, preserving only fields used by the top bar, Quick Settings and shared menu-bar renderer.
+3. Inspect `mac_dock.rs` and `dock_themes.rs` to separate active top-bar/popover functionality from invisible bottom-dock and dock-only theme logic.
+4. Audit remaining fonts/icons and keep only assets loaded or embedded by the menu bar and tray.
 5. Run `cargo test --locked` and complete a manual Windows runtime smoke test for top bar, native taskbar, Quick Settings, Wi-Fi/Bluetooth, battery, clock, media controls, settings and tray quit.
 
 Keep the app compiling after every slice.
@@ -234,3 +236,11 @@ Keep the app compiling after every slice.
 ## 9. Build verification automation
 
 Added `.github/workflows/autumnbar-ci.yml` to compile on `windows-latest` with the stable MSVC Rust toolchain for pushes to `main`, pull requests, and manual dispatch. It runs `cargo check --locked --all-targets` and `cargo test --locked --no-run`. The workflow deliberately compiles test binaries without executing the known 214-pass / 8-fail legacy test baseline; once those tests are reconciled, add a full `cargo test --locked` gate.
+
+### Latest config-schema cleanup — in this commit
+
+- `src/widget_config.rs` deleted (all symbols were unused outside the legacy preference/configuration path).
+- `src/config.rs` reduced by removing extended desktop widget preferences, per-widget Canvas target helpers, notes and world-clock persistence.
+- Legacy INI keys are ignored without breaking parse; serialization no longer re-emits these removed keys.
+- `src/theme.rs` extended-widget preview palette helper and `main.rs` module declaration removed.
+- Verification: CI for parent commit `e9eee2e` passed (`48611589987`). CI for this cleanup commit will be triggered by the push; full test execution remains a separate requirement.

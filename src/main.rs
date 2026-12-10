@@ -15,7 +15,6 @@ mod system_media;
 mod taskbar_hide;
 mod taskbar_styler;
 mod theme;
-mod widget_config;
 
 use std::fs;
 use std::path::PathBuf;

@@ -38,11 +38,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_SETTINGCHANGE,
 };
 
-use crate::widget_config::{
-    default_ext_widgets, default_notes_items, default_world_clock_cities, ExtWidgetConfig,
-    ExtWidgetId, EXT_WIDGET_COUNT,
-};
-
 const ABM_GETSTATE_CMD: u32 = 4;
 const ABS_AUTOHIDE_FLAG: isize = 1;
 
@@ -3642,35 +3637,6 @@ impl ClockElemId {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum CanvasStylePreset {
-    CyberNeon,
-    FrostedLuxury,
-    RetroPhosphor,
-    MinimalSlate,
-    GoldAccent,
-}
-
-impl CanvasStylePreset {
-    pub const ALL: [CanvasStylePreset; 5] = [
-        CanvasStylePreset::CyberNeon,
-        CanvasStylePreset::FrostedLuxury,
-        CanvasStylePreset::RetroPhosphor,
-        CanvasStylePreset::MinimalSlate,
-        CanvasStylePreset::GoldAccent,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            CanvasStylePreset::CyberNeon => "Cyber Neon",
-            CanvasStylePreset::FrostedLuxury => "Frost Luxury",
-            CanvasStylePreset::RetroPhosphor => "Retro CRT",
-            CanvasStylePreset::MinimalSlate => "Min Slate",
-            CanvasStylePreset::GoldAccent => "Gold Accent",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ClockElemTransform {
     pub dx: i16,
     pub dy: i16,
@@ -3836,109 +3802,6 @@ impl ClockElemTransform {
             border_width,
             border_rgb,
         })
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum WidgetCanvasTarget {
-    DateTime,
-    Vitals,
-    Music,
-    ControlCenter,
-    Apps,
-    Ext(ExtWidgetId),
-}
-
-impl WidgetCanvasTarget {
-    pub fn elem_count(self) -> usize {
-        match self {
-            WidgetCanvasTarget::DateTime => 8,
-            WidgetCanvasTarget::Vitals
-            | WidgetCanvasTarget::Music
-            | WidgetCanvasTarget::ControlCenter
-            | WidgetCanvasTarget::Ext(_) => 6,
-            WidgetCanvasTarget::Apps => 5,
-        }
-    }
-
-    pub fn is_card_slot(self, idx: usize) -> bool {
-        match self {
-            WidgetCanvasTarget::DateTime => idx == ClockElemId::Card.idx(),
-            WidgetCanvasTarget::Vitals
-            | WidgetCanvasTarget::Music
-            | WidgetCanvasTarget::ControlCenter
-            | WidgetCanvasTarget::Ext(_) => idx == 5,
-            WidgetCanvasTarget::Apps => idx == 4,
-        }
-    }
-
-    pub fn is_box_elem(self, idx: usize) -> bool {
-        if self.is_card_slot(idx) {
-            return true;
-        }
-        match self {
-            WidgetCanvasTarget::DateTime => matches!(idx, 4 | 6),
-            WidgetCanvasTarget::Apps => matches!(idx, 0 | 2),
-            WidgetCanvasTarget::Vitals => matches!(idx, 3 | 4),
-            WidgetCanvasTarget::Music => matches!(idx, 0 | 3 | 4),
-            WidgetCanvasTarget::ControlCenter => matches!(idx, 0 | 3 | 4),
-            WidgetCanvasTarget::Ext(_) => matches!(idx, 3 | 4),
-        }
-    }
-
-    pub fn elem_label(self, idx: usize) -> &'static str {
-        match self {
-            WidgetCanvasTarget::DateTime => ClockElemId::ALL
-                .get(idx)
-                .map(|c| c.short_label())
-                .unwrap_or("Elem"),
-            WidgetCanvasTarget::Vitals => ["CPU", "RAM", "Power", "Sleep", "Shutdown", "Card"]
-                .get(idx)
-                .copied()
-                .unwrap_or("Elem"),
-            WidgetCanvasTarget::Music => ["Cover", "Title", "Artist", "Controls", "Prog/EQ", "Card"]
-                .get(idx)
-                .copied()
-                .unwrap_or("Elem"),
-            WidgetCanvasTarget::ControlCenter => ["Tiles", "Bright", "Volume", "Scroll", "Divider", "Card"]
-                .get(idx)
-                .copied()
-                .unwrap_or("Elem"),
-            WidgetCanvasTarget::Apps => ["Tiles", "Labels", "Glow Dots", "Add '+'", "Card"]
-                .get(idx)
-                .copied()
-                .unwrap_or("Elem"),
-            WidgetCanvasTarget::Ext(id) => {
-                let labels: [&str; 6] = match id {
-                    ExtWidgetId::Weather => ["City/Hdr", "Temp", "Details", "Icon/Pills", "Divider", "Card"],
-                    ExtWidgetId::SearchBar => ["Engine", "Query", "Hint", "Action", "Focus", "Card"],
-                    ExtWidgetId::Greeting => ["Greeting", "Quote", "Author", "Icon/Btns", "Divider", "Card"],
-                    ExtWidgetId::Network => ["Header", "Speed", "Stats", "Sparkline", "Divider", "Card"],
-                    ExtWidgetId::Gpu => ["Header", "Load", "Stats", "Bars", "Divider", "Card"],
-                    ExtWidgetId::AudioSwitcher => ["Header", "Volume", "Devices", "Controls", "Meter", "Card"],
-                    ExtWidgetId::Notes => ["Header", "Tasks", "Checks", "Buttons", "Divider", "Card"],
-                    ExtWidgetId::Calendar => ["Month", "Weekdays", "Days", "Today/Btn", "Agenda", "Card"],
-                    ExtWidgetId::Pomodoro => ["Header", "Timer", "Streak", "Ring/Btns", "Badge", "Card"],
-                    ExtWidgetId::WorldClock => ["Header", "Cities", "Times", "Buttons", "Dials", "Card"],
-                    ExtWidgetId::Clipboard => ["Header", "Snippets", "Length", "Rows/Btn", "Divider", "Card"],
-                    ExtWidgetId::Drives => ["Header", "Percent", "Space", "Rings/Bar", "Divider", "Card"],
-                    ExtWidgetId::Processes => ["Header", "App Name", "Memory", "Kill/Bars", "Divider", "Card"],
-                    ExtWidgetId::RecycleBin => ["Header", "Items", "Size", "Ring/Icon", "Buttons", "Card"],
-                };
-                labels.get(idx).copied().unwrap_or("Elem")
-            }
-        }
-    }
-
-    pub fn canvas_title(self) -> String {
-        match self {
-            WidgetCanvasTarget::DateTime => "Clock Canvas Editor".to_string(),
-            WidgetCanvasTarget::Vitals => "Vitals Canvas Editor".to_string(),
-            WidgetCanvasTarget::Music => "Music Canvas Editor".to_string(),
-            WidgetCanvasTarget::ControlCenter => "Control Center Canvas Editor".to_string(),
-            WidgetCanvasTarget::Apps => "Apps Dock Canvas Editor".to_string(),
-            WidgetCanvasTarget::Ext(id) => format!("{} Canvas Editor", id.short_title()),
-        }
     }
 }
 
@@ -4978,12 +4841,6 @@ pub struct AppConfig {
     pub store_review_dismissed: bool,
     pub auto_check_updates: bool,
     pub last_update_check_epoch: u64,
-
-    // Phase 4: Extended Desktop Widgets Suite (14 widgets + Sticky Notes checklist + World Clock cities)
-    pub ext_widgets: [ExtWidgetConfig; EXT_WIDGET_COUNT],
-    pub notes_title: String,
-    pub notes_items: Vec<(bool, String)>,
-    pub world_clock_cities: [String; 4],
 
     // Phase 5: Virtual Mac Dock Engine (Pure Win32 Shell Hook + Direct2D)
     pub mac_dock_enabled: bool,
@@ -7618,11 +7475,6 @@ impl Default for AppConfig {
             auto_check_updates: true,
             last_update_check_epoch: 0,
 
-            ext_widgets: default_ext_widgets(),
-            notes_title: "NOTES & TO-DO".to_string(),
-            notes_items: default_notes_items(),
-            world_clock_cities: default_world_clock_cities(),
-
             mac_dock_enabled: true,
             menu_bar_only: true,
             mac_dock_edge: MacDockEdge::Bottom,
@@ -8075,233 +7927,6 @@ impl AppConfig {
             && self.w_util.is_all_elements_off()
     }
 
-    pub fn canvas_elem(&self, target: WidgetCanvasTarget, idx: usize) -> ClockElemTransform {
-        match target {
-            WidgetCanvasTarget::DateTime => *self.dt_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
-            WidgetCanvasTarget::Vitals => *self.vitals_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
-            WidgetCanvasTarget::Music => *self.music_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
-            WidgetCanvasTarget::ControlCenter => *self.cc_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
-            WidgetCanvasTarget::Apps => *self.apps_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
-            WidgetCanvasTarget::Ext(id) => *self.ext_widgets[id.idx()]
-                .elem_transforms
-                .get(idx)
-                .unwrap_or(&ClockElemTransform::default()),
-        }
-    }
-
-    pub fn canvas_elem_mut(&mut self, target: WidgetCanvasTarget, idx: usize) -> &mut ClockElemTransform {
-        let cap = target.elem_count().saturating_sub(1);
-        let i = idx.min(cap);
-        match target {
-            WidgetCanvasTarget::DateTime => &mut self.dt_elem_transforms[i],
-            WidgetCanvasTarget::Vitals => &mut self.vitals_elem_transforms[i],
-            WidgetCanvasTarget::Music => &mut self.music_elem_transforms[i],
-            WidgetCanvasTarget::ControlCenter => &mut self.cc_elem_transforms[i],
-            WidgetCanvasTarget::Apps => &mut self.apps_elem_transforms[i],
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].elem_transforms[i],
-        }
-    }
-
-    pub fn canvas_elem_font(&self, target: WidgetCanvasTarget, idx: usize) -> &str {
-        let cap = target.elem_count().saturating_sub(1);
-        let i = idx.min(cap);
-        match target {
-            WidgetCanvasTarget::DateTime => &self.dt_elem_fonts[i],
-            WidgetCanvasTarget::Vitals => &self.vitals_elem_fonts[i],
-            WidgetCanvasTarget::Music => &self.music_elem_fonts[i],
-            WidgetCanvasTarget::ControlCenter => &self.cc_elem_fonts[i],
-            WidgetCanvasTarget::Apps => &self.apps_elem_fonts[i],
-            WidgetCanvasTarget::Ext(id) => &self.ext_widgets[id.idx()].elem_fonts[i],
-        }
-    }
-
-    pub fn canvas_elem_font_mut(&mut self, target: WidgetCanvasTarget, idx: usize) -> &mut String {
-        let cap = target.elem_count().saturating_sub(1);
-        let i = idx.min(cap);
-        match target {
-            WidgetCanvasTarget::DateTime => &mut self.dt_elem_fonts[i],
-            WidgetCanvasTarget::Vitals => &mut self.vitals_elem_fonts[i],
-            WidgetCanvasTarget::Music => &mut self.music_elem_fonts[i],
-            WidgetCanvasTarget::ControlCenter => &mut self.cc_elem_fonts[i],
-            WidgetCanvasTarget::Apps => &mut self.apps_elem_fonts[i],
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].elem_fonts[i],
-        }
-    }
-
-    pub fn reset_canvas_elem(&mut self, target: WidgetCanvasTarget, idx: usize) {
-        *self.canvas_elem_mut(target, idx) = ClockElemTransform::default();
-        self.canvas_elem_font_mut(target, idx).clear();
-    }
-
-    pub fn reset_canvas_all(&mut self, target: WidgetCanvasTarget) {
-        for i in 0..target.elem_count() {
-            self.reset_canvas_elem(target, i);
-        }
-    }
-
-    pub fn horology_parts(&self, target: WidgetCanvasTarget) -> crate::horology_config::HorologyPartConfig {
-        match target {
-            WidgetCanvasTarget::DateTime => self.dt_horology,
-            WidgetCanvasTarget::Apps => self.apps_horology,
-            WidgetCanvasTarget::Vitals => self.vitals_horology,
-            WidgetCanvasTarget::Music => self.music_horology,
-            WidgetCanvasTarget::ControlCenter => self.cc_horology,
-            WidgetCanvasTarget::Ext(id) => self.ext_widgets[id.idx()].horology,
-        }
-    }
-
-    pub fn horology_parts_mut(
-        &mut self,
-        target: WidgetCanvasTarget,
-    ) -> &mut crate::horology_config::HorologyPartConfig {
-        match target {
-            WidgetCanvasTarget::DateTime => &mut self.dt_horology,
-            WidgetCanvasTarget::Apps => &mut self.apps_horology,
-            WidgetCanvasTarget::Vitals => &mut self.vitals_horology,
-            WidgetCanvasTarget::Music => &mut self.music_horology,
-            WidgetCanvasTarget::ControlCenter => &mut self.cc_horology,
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].horology,
-        }
-    }
-
-    pub fn active_horology_theme(
-        &self,
-        target: WidgetCanvasTarget,
-    ) -> Option<crate::horology_config::HorologyTheme> {
-        match target {
-            WidgetCanvasTarget::DateTime => self.dt_style.horology_theme(),
-            WidgetCanvasTarget::Music => self.music_style.horology_theme(),
-            WidgetCanvasTarget::Vitals => vitals_style_horology(self.vitals_style),
-            WidgetCanvasTarget::ControlCenter => cc_style_horology(self.cc_tile_style),
-            WidgetCanvasTarget::Apps => apps_style_horology(self.apps_tile_shape),
-            WidgetCanvasTarget::Ext(id) => self.ext_widgets[id.idx()].theme.horology_theme(),
-        }
-    }
-
-    pub fn apply_canvas_style_preset(
-        &mut self,
-        target: WidgetCanvasTarget,
-        idx: usize,
-        preset: CanvasStylePreset,
-    ) {
-        let is_card = target.is_card_slot(idx);
-        let is_box = target.is_box_elem(idx);
-        let (col1, col2, angle, blur, glow, bw, bcol, font_name, card_glass, card_rad) = match preset {
-            CanvasStylePreset::CyberNeon => (
-                if is_card { 0x0A1224 } else { 0x00F0FF },
-                Some(if is_card { 0x1A0933 } else { 0xFF007F }),
-                135u16,
-                14u8,
-                Some(0x00F0FF),
-                if is_box { 2u8 } else { 0u8 },
-                Some(0x00F0FF),
-                "Consolas",
-                145u8,
-                12u8,
-            ),
-            CanvasStylePreset::FrostedLuxury => (
-                if is_card { 0x222938 } else { 0xFFFDF9 },
-                Some(if is_card { 0x121620 } else { 0xD8E6F5 }),
-                160u16,
-                8u8,
-                Some(0xFFFFFF),
-                if is_box { 1u8 } else { 0u8 },
-                Some(0xE2E8F0),
-                "Georgia",
-                115u8,
-                22u8,
-            ),
-            CanvasStylePreset::RetroPhosphor => (
-                if is_card { 0x140E04 } else { 0xFFB000 },
-                Some(if is_card { 0x0A0702 } else { 0xFF6A00 }),
-                90u16,
-                12u8,
-                Some(0xFF8C00),
-                if is_box { 2u8 } else { 0u8 },
-                Some(0xFFB000),
-                "Courier New",
-                168u8,
-                6u8,
-            ),
-            CanvasStylePreset::MinimalSlate => (
-                if is_card { 0x0F172A } else { 0xF1F5F9 },
-                None,
-                135u16,
-                4u8,
-                None,
-                if is_box { 1u8 } else { 0u8 },
-                Some(0x64748B),
-                "Segoe UI Semibold",
-                150u8,
-                16u8,
-            ),
-            CanvasStylePreset::GoldAccent => (
-                if is_card { 0x1C140A } else { 0xFFD700 },
-                Some(if is_card { 0x0E0904 } else { 0xCC8400 }),
-                135u16,
-                10u8,
-                Some(0xFFB800),
-                if is_box { 2u8 } else { 0u8 },
-                Some(0xFFD700),
-                "Palatino Linotype",
-                155u8,
-                18u8,
-            ),
-        };
-        {
-            let slot = self.canvas_elem_mut(target, idx);
-            slot.visible = true;
-            slot.color_rgb = Some(col1);
-            slot.color2_rgb = col2;
-            slot.gradient_angle = angle;
-            slot.shadow_blur = blur;
-            slot.glow_rgb = glow;
-            slot.border_width = bw;
-            slot.border_rgb = bcol;
-        }
-        if is_card {
-            match target {
-                WidgetCanvasTarget::DateTime => {
-                    self.dt_glass_alpha = card_glass;
-                    self.dt_corner_radius = card_rad;
-                }
-                WidgetCanvasTarget::Apps => {
-                    self.apps_glass_alpha = card_glass;
-                    self.apps_corner_radius = card_rad;
-                }
-                WidgetCanvasTarget::Vitals => {
-                    self.vitals_glass_alpha = card_glass;
-                    self.vitals_corner_radius = card_rad;
-                }
-                WidgetCanvasTarget::Music => {
-                    self.music_glass_alpha = card_glass;
-                    self.music_corner_radius = card_rad;
-                }
-                WidgetCanvasTarget::ControlCenter => {
-                    self.cc_glass_alpha = card_glass;
-                    self.cc_corner_radius = card_rad;
-                }
-                WidgetCanvasTarget::Ext(id) => {
-                    self.ext_widgets[id.idx()].glass_alpha = card_glass;
-                    self.ext_widgets[id.idx()].corner_radius = card_rad;
-                }
-            }
-        } else if !is_box {
-            *self.canvas_elem_font_mut(target, idx) = font_name.to_string();
-        }
-    }
-
-    pub fn set_all_widgets_hover_fx(&mut self, fx: TaskbarVizStyle) {
-        self.dt_hover_fx = fx;
-        self.apps_hover_fx = fx;
-        self.vitals_hover_fx = fx;
-        self.music_hover_fx = fx;
-        self.cc_hover_fx = fx;
-        for w in &mut self.ext_widgets {
-            w.hover_fx = fx;
-        }
-    }
-
     #[inline]
     pub fn is_datetime_all_elements_off(&self) -> bool {
         let tr = &self.dt_elem_transforms;
@@ -8375,7 +8000,6 @@ impl AppConfig {
             || self.vitals_match_wallpaper
             || self.music_match_wallpaper
             || self.cc_match_wallpaper
-            || self.ext_widgets.iter().any(|w| w.match_wallpaper)
     }
 
     pub fn apply_taskbar_theme_preset(&mut self, theme: TaskbarTheme) {
@@ -10223,9 +9847,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
     let mut saw_dock_hover_preview = false;
     let mut canvas_schema: u8 = 5;
     let mut legacy_dynamic_accent: Option<bool> = None;
-    let mut pending_ext_elems: Vec<(usize, usize, ClockElemTransform)> = Vec::new();
-    let mut pending_ext_fonts: Vec<(usize, usize, String)> = Vec::new();
-    let mut pending_ext_horology: Vec<(usize, crate::horology_config::HorologyPartConfig)> = Vec::new();
 
     for raw in text.lines() {
         let line = raw.trim();
@@ -10845,22 +10466,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                                 cfg.cc_elem_transforms[idx] = tr;
                             }
                         }
-                    } else if let Some(rest) = key.strip_prefix("ext_elem_font_") {
-                        if let Some((w_s, i_s)) = rest.split_once('_') {
-                            if let (Ok(wi), Ok(ei)) = (w_s.parse::<usize>(), i_s.parse::<usize>()) {
-                                pending_ext_fonts.push((wi, ei, val.to_string()));
-                            }
-                        }
-                    } else if let Some(rest) = key.strip_prefix("ext_elem_") {
-                        if let Some((w_s, i_s)) = rest.split_once('_') {
-                            if let (Ok(wi), Ok(ei), Some(tr)) = (
-                                w_s.parse::<usize>(),
-                                i_s.parse::<usize>(),
-                                ClockElemTransform::from_csv(val),
-                            ) {
-                                pending_ext_elems.push((wi, ei, tr));
-                            }
-                        }
                     } else if let Some(rest) = key.strip_prefix("app_") {
                         if let Some((idx_str, field)) = rest.split_once('_') {
                             if let Ok(idx) = idx_str.parse::<usize>() {
@@ -10883,60 +10488,12 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                                 }
                             }
                         }
-                    } else if let Some(idx_s) = key.strip_prefix("ext_horology_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            pending_ext_horology.push((
-                                idx,
-                                crate::horology_config::HorologyPartConfig::from_csv(val),
-                            ));
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("ext_widget_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            if let Some(id) = ExtWidgetId::from_idx(idx) {
-                                cfg.ext_widgets[idx] = ExtWidgetConfig::from_csv(id, val);
-                            }
-                        }
                     } else if let Some(idx_s) = key.strip_prefix("custom_skin_") {
                         if let Ok(idx) = idx_s.parse::<usize>() {
                             if let Some(id) = RainmeterSkinId::from_idx(idx) {
                                 cfg.custom_skins[idx] = RainmeterSkinConfig::from_csv(id, val);
                             }
                         }
-                    } else if key == "notes_title" {
-                        let t = val.replace("â€”", "-").replace("â€“", "-");
-                        let t = t.trim();
-                        if !t.is_empty() {
-                            cfg.notes_title = t.to_string();
-                        }
-                    } else if key == "world_clock_cities" {
-                        for (i, part) in val.split('|').take(4).enumerate() {
-                            let c = part.trim();
-                            if !c.is_empty() {
-                                cfg.world_clock_cities[i] = c.to_string();
-                            }
-                        }
-                    } else if key == "note_item_count" {
-                        if let Ok(cnt) = val.parse::<usize>() {
-                            cfg.notes_items.truncate(cnt.min(12));
-                        }
-                    } else if let Some(idx_s) = key.strip_prefix("note_item_") {
-                        if let Ok(idx) = idx_s.parse::<usize>() {
-                            if idx < 12 {
-                                if let Some((d_s, txt)) = val.split_once('|') {
-                                    let done = d_s.trim() == "1";
-                                    let fixed = txt.replace("â€”", "-").replace("â€“", "-");
-                                    let clean_t = fixed.trim().to_string();
-                                    if !clean_t.is_empty() {
-                                        if idx < cfg.notes_items.len() {
-                                            cfg.notes_items[idx] = (done, clean_t);
-                                        } else {
-                                            cfg.notes_items.push((done, clean_t));
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -10966,24 +10523,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
         }
         if !cfg.cc_elem_fonts[4].is_empty() && cfg.cc_elem_fonts[5].is_empty() {
             cfg.cc_elem_fonts[5] = std::mem::take(&mut cfg.cc_elem_fonts[4]);
-        }
-    }
-
-    for (wi, ei, tr) in pending_ext_elems {
-        let target_ei = if canvas_schema < 6 && ei == 4 { 5 } else { ei };
-        if wi < cfg.ext_widgets.len() && target_ei < cfg.ext_widgets[wi].elem_transforms.len() {
-            cfg.ext_widgets[wi].elem_transforms[target_ei] = tr;
-        }
-    }
-    for (wi, ei, f) in pending_ext_fonts {
-        let target_ei = if canvas_schema < 6 && ei == 4 { 5 } else { ei };
-        if wi < cfg.ext_widgets.len() && target_ei < cfg.ext_widgets[wi].elem_fonts.len() {
-            cfg.ext_widgets[wi].elem_fonts[target_ei] = f;
-        }
-    }
-    for (wi, hp) in pending_ext_horology {
-        if wi < cfg.ext_widgets.len() {
-            cfg.ext_widgets[wi].horology = hp;
         }
     }
 
@@ -11443,32 +10982,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
         "last_update_check_epoch={}\n",
         cfg.last_update_check_epoch
     ));
-    for (i, ew) in cfg.ext_widgets.iter().enumerate() {
-        out.push_str(&format!("ext_widget_{}={}\n", i, ew.to_csv()));
-        if !ew.horology.is_default() {
-            out.push_str(&format!("ext_horology_{}={}\n", i, ew.horology.to_csv()));
-        }
-        write_elems(
-            &mut out,
-            &format!("ext_elem_{}_", i),
-            &format!("ext_elem_font_{}_", i),
-            &ew.elem_transforms,
-            &ew.elem_fonts,
-        );
-    }
-    out.push_str(&format!(
-        "world_clock_cities={}|{}|{}|{}\n",
-        clean(&cfg.world_clock_cities[0]),
-        clean(&cfg.world_clock_cities[1]),
-        clean(&cfg.world_clock_cities[2]),
-        clean(&cfg.world_clock_cities[3]),
-    ));
-    out.push_str(&format!("notes_title={}\n", clean(&cfg.notes_title)));
-    let ncnt = cfg.notes_items.len().min(8);
-    out.push_str(&format!("note_item_count={}\n", ncnt));
-    for (i, (done, txt)) in cfg.notes_items.iter().take(8).enumerate() {
-        out.push_str(&format!("note_item_{}={}|{}\n", i, b(*done), clean(txt)));
-    }
     out.push_str(&format!("mac_dock_enabled={}\n", b(cfg.mac_dock_enabled)));
     out.push_str(&format!("mac_dock_edge={}\n", cfg.mac_dock_edge.as_str()));
     out.push_str(&format!("mac_dock_hide={}\n", cfg.mac_dock_hide.as_str()));
@@ -12381,15 +11894,23 @@ mod tests {
 [AutumnStudioV5]
 music_elem_4=0,0,100,0,0x112233,100,1
 cc_elem_4=0,0,100,0,0x445566,100,1
-ext_elem_0_4=0,0,100,0,0x778899,100,1
+ext_widget_0=obsolete
+ext_elem_0_4=obsolete
+ext_elem_font_0_4=obsolete
+ext_horology_0=obsolete
+notes_title=obsolete
+note_item_0=obsolete
+world_clock_cities=obsolete
 ";
         let migrated = parse_config_ini(legacy_ini).expect("legacy 5-slot migration");
         assert_eq!(migrated.music_elem_transforms[5].color_rgb, Some(0x112233));
         assert_eq!(migrated.music_elem_transforms[4].color_rgb, None);
         assert_eq!(migrated.cc_elem_transforms[5].color_rgb, Some(0x445566));
         assert_eq!(migrated.cc_elem_transforms[4].color_rgb, None);
-        assert_eq!(migrated.ext_widgets[0].elem_transforms[5].color_rgb, Some(0x778899));
-        assert_eq!(migrated.ext_widgets[0].elem_transforms[4].color_rgb, None);
+        let saved = serialize_config_ini(&migrated);
+        for removed_key in ["ext_widget_0=", "ext_elem_0_", "ext_elem_font_0_", "ext_horology_0=", "notes_title=", "note_item_count=", "world_clock_cities="] {
+            assert!(!saved.contains(removed_key), "removed legacy key must not be re-emitted: {removed_key}");
+        }
     }
 
 
@@ -12621,10 +12142,6 @@ ext_elem_0_4=0,0,100,0,0x778899,100,1
         assert!(!def.show_vitals, "Fresh install must not crowd desktop with Vitals");
         assert!(!def.show_music, "Fresh install must not crowd desktop with Now Playing");
         assert!(!def.show_cc, "Fresh install must not crowd desktop with Control Center");
-        assert!(
-            def.ext_widgets.iter().all(|w| !w.enabled),
-            "Fresh install must not enable extended widgets by default"
-        );
     }
 
     #[test]

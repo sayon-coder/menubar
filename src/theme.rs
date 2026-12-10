@@ -1411,35 +1411,6 @@ impl ThemePalette {
         }
     }
 
-    /// Artistic preview backdrop palette for an Extended Widget theme.
-    pub fn for_ext_widget_theme(theme: crate::widget_config::ExtWidgetTheme) -> Self {
-        use crate::widget_config::ExtWidgetTheme;
-        if let Some(ht) = theme.horology_theme() {
-            return Self::for_horology(ht);
-        }
-        if let Some(mat) = theme.pbr_material() {
-            if let Some(p) = Self::for_pbr_material(mat) {
-                return p;
-            }
-        }
-        match theme {
-            ExtWidgetTheme::WinterSnow => Self::from_accent_rgb(0x78D4FF),
-            ExtWidgetTheme::HearthFire => Self::from_accent_rgb(0xFF7622),
-            ExtWidgetTheme::LiquidWater => Self::from_accent_rgb(0x2EDEF0),
-            ExtWidgetTheme::SakuraWind => Self::from_accent_rgb(0xFF8AB4),
-            ExtWidgetTheme::CosmicLens => Self::from_accent_rgb(0x987EFF),
-            ExtWidgetTheme::TeslaPlasma => Self::from_accent_rgb(0x40F0FF),
-            ExtWidgetTheme::AutumnCrystal => Self::for_clock_style(crate::config::ClockStyle::Signature),
-            ExtWidgetTheme::NordicMinimal => Self::for_clock_style(crate::config::ClockStyle::Minimal),
-            ExtWidgetTheme::FloatingIsland => Self::for_clock_style(crate::config::ClockStyle::Island),
-            ExtWidgetTheme::CelestialSunDial => Self::for_clock_style(crate::config::ClockStyle::SunDialHorizon),
-            ExtWidgetTheme::EditorialSerif => Self::for_clock_style(crate::config::ClockStyle::Editorial),
-            ExtWidgetTheme::CyberHud => Self::for_clock_style(crate::config::ClockStyle::Cyber),
-            ExtWidgetTheme::NeonMatrix => Self::from_accent_rgb(0xFF6B8B),
-            _ => Self::autumn(),
-        }
-    }
-
     pub fn from_accent_rgb(rgb_u32: u32) -> Self {
         let raw = u32_to_rgb(rgb_u32);
         let (h, s, l) = rgb_to_hsl(raw);
