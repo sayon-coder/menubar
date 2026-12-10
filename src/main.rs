@@ -50,8 +50,8 @@ use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, Lo
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, GetCurrentProcess, OpenEventW, OpenProcess, ReleaseMutex, SetEvent,
-    TerminateProcess, WaitForSingleObject, EVENT_ALL_ACCESS, INFINITE, PROCESS_SYNCHRONIZE,
+    CreateMutexW, GetCurrentProcess, ReleaseMutex, SetEvent,
+    WaitForSingleObject, PROCESS_SYNCHRONIZE,
 };
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::HiDpi::{
@@ -90,7 +90,6 @@ use taskbar_hide::{
     has_maximized_or_fullscreen_on_monitor, has_maximized_or_fullscreen_window,
     is_fullscreen_game_or_app_active, is_shell_flyout_active, TaskbarEdge, TaskbarHider,
 };
-use taskbar_styler::TaskbarStyler;
 
 const WM_APP_TRAY: u32 = WM_APP + 1;
 const WM_APP_TOGGLE_HIDE: u32 = WM_APP + 10;
@@ -323,7 +322,6 @@ struct AppState {
     last_open_update_check_epoch: u64,
     started_silent_or_logon: bool,
     config_dirty: bool,
-    clean_exit_event: HANDLE,
     hooks: [HWINEVENTHOOK; 5],
 }
 
@@ -392,398 +390,6 @@ impl Drop for AppState {
         } else {
             restore_on_exit(self);
         }
-        if !self.clean_exit_event.0.is_null() {
-            unsafe {
-                let _ = CloseHandle(self.clean_exit_event);
-            }
-            self.clean_exit_event = HANDLE::default();
-        }
-    }
-}
-
-#[link(name = "kernel32")]
-extern "system" {
-    fn SetConsoleCtrlHandler(
-        handler_routine: Option<unsafe extern "system" fn(u32) -> i32>,
-        add: i32,
-    ) -> i32;
-}
-
-fn run_emergency_restore(allow_explorer_restart: bool) -> bool {
-    let mut need_explorer = TaskbarStyler::emergency_restore_taskbar_surface();
-    TaskbarHider::emergency_restore_windows_taskbar();
-    if unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }
-        .map(|hw| !hw.0.is_null() && !TaskbarHider::is_main_taskbar_visible())
-        .unwrap_or(false)
-    {
-        need_explorer = true;
-    }
-    if allow_explorer_restart && need_explorer {
-        TaskbarStyler::restart_shell_explorer_for_restore();
-        return true;
-    }
-    false
-}
-
-unsafe extern "system" fn console_ctrl_handler(ctrl_type: u32) -> i32 {
-    const CTRL_LOGOFF_EVENT: u32 = 5;
-    const CTRL_SHUTDOWN_EVENT: u32 = 6;
-    if matches!(ctrl_type, 0 | 1 | 2 | CTRL_LOGOFF_EVENT | CTRL_SHUTDOWN_EVENT) {
-        let is_os_exit = matches!(ctrl_type, CTRL_LOGOFF_EVENT | CTRL_SHUTDOWN_EVENT);
-        if !GLOBAL_STATE_PTR.is_null() {
-            let st = &mut *GLOBAL_STATE_PTR;
-            if !st.clean_exit_event.0.is_null() {
-                let _ = SetEvent(st.clean_exit_event);
-            }
-            if is_os_exit {
-                st.os_session_ending = true;
-                taskbar_hide::mark_os_session_ending();
-            }
-            let hw = st.hidden_hwnd;
-            if !hw.0.is_null() {
-                let _ = PostMessageW(Some(hw), WM_APP_QUIT, WPARAM(0), LPARAM(0));
-            }
-        }
-        if !is_os_exit {
-            run_emergency_restore(false);
-        }
-    }
-    0
-}
-
-fn parse_watchdog_arg() -> Option<u32> {
-    let mut args = std::env::args().skip(1);
-    while let Some(a) = args.next() {
-        if a.eq_ignore_ascii_case("--watchdog") {
-            if let Some(pid_s) = args.next() {
-                if let Ok(pid) = pid_s.parse::<u32>() {
-                    return Some(pid);
-                }
-            }
-        }
-    }
-    None
-}
-
-fn run_watchdog(ppid: u32) {
-    let ev_name = format!("Local\\AutumnDeckCleanExit_{}", ppid);
-    let ev_w = to_wide(&ev_name);
-    unsafe {
-        let h_clean = OpenEventW(EVENT_ALL_ACCESS, false, PCWSTR(ev_w.as_ptr())).unwrap_or_default();
-        if let Ok(h_proc) = OpenProcess(PROCESS_SYNCHRONIZE, false, ppid) {
-            if !h_proc.0.is_null() {
-                let _ = WaitForSingleObject(h_proc, INFINITE);
-                let _ = CloseHandle(h_proc);
-            }
-        }
-        std::thread::sleep(std::time::Duration::from_millis(35));
-        let clean = !h_clean.0.is_null() && WaitForSingleObject(h_clean, 0) == WAIT_OBJECT_0;
-        if !h_clean.0.is_null() {
-            let _ = CloseHandle(h_clean);
-        }
-        if !clean {
-            let restarted = run_emergency_restore(true);
-            let path = config::status_snapshot_path();
-            let _ = fs::write(
-                path,
-                format!(
-                    "tag=WATCHDOG_RESTORE ppid={} watchdog_pid={} explorer_restarted={}\r\n",
-                    ppid,
-                    std::process::id(),
-                    restarted
-                ),
-            );
-        }
-    }
-}
-
-fn build_watchdog_target(exe_dir: &std::path::Path, ppid: u32, portable: bool) -> (std::path::PathBuf, Vec<String>) {
-    let helper = exe_dir.join("AutumnWatchdog.exe");
-    let ppid_s = ppid.to_string();
-    if helper.is_file() {
-        let args = if portable {
-            vec!["--portable".to_string(), "--watch".to_string(), ppid_s]
-        } else {
-            vec!["--watch".to_string(), ppid_s]
-        };
-        (helper, args)
-    } else {
-        let self_exe = exe_dir.join("AutumnDeck.exe");
-        let args = if portable {
-            vec!["--portable".to_string(), "--watchdog".to_string(), ppid_s]
-        } else {
-            vec!["--watchdog".to_string(), ppid_s]
-        };
-        (self_exe, args)
-    }
-}
-
-const WD_STATE_PENDING: u8 = 0;
-const WD_STATE_COM_EXECUTING: u8 = 1;
-const WD_STATE_COM_DONE: u8 = 2;
-const WD_STATE_FALLBACK_CLAIMED: u8 = 3;
-
-fn try_claim_watchdog_slot(gate: &std::sync::atomic::AtomicU8, from_com: bool) -> bool {
-    let next = if from_com {
-        WD_STATE_COM_EXECUTING
-    } else {
-        WD_STATE_FALLBACK_CLAIMED
-    };
-    gate.compare_exchange(WD_STATE_PENDING, next, Ordering::AcqRel, Ordering::Acquire)
-        .is_ok()
-}
-
-fn is_explorer_desktop_responsive() -> bool {
-    unsafe {
-        let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) else {
-            return false;
-        };
-        if progman.0.is_null() {
-            return false;
-        }
-        let mut res = 0usize;
-        SendMessageTimeoutW(
-            progman,
-            WM_NULL,
-            WPARAM(0),
-            LPARAM(0),
-            SMTO_ABORTIFHUNG,
-            120,
-            Some(&mut res),
-        )
-        .0 != 0
-    }
-}
-
-fn launch_via_explorer_desktop_gated(
-    exe: &std::path::Path,
-    args: &str,
-    work_dir: &std::path::Path,
-    gate: &std::sync::atomic::AtomicU8,
-) -> bool {
-    use windows::core::{Interface, BSTR};
-    use windows::Win32::System::Com::{
-        CoCreateInstance, CoUninitialize, IServiceProvider, CLSCTX_LOCAL_SERVER,
-        COINIT_MULTITHREADED,
-    };
-    use windows::Win32::System::Variant::VARIANT;
-    use windows::Win32::UI::Shell::{
-        IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellView, IShellWindows,
-        SID_STopLevelBrowser, ShellWindows, SVGIO_BACKGROUND, SWC_DESKTOP, SWFO_NEEDDISPATCH,
-    };
-
-    unsafe {
-        let com_ok = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        struct ComDrop(bool);
-        impl Drop for ComDrop {
-            fn drop(&mut self) {
-                if self.0 {
-                    unsafe { CoUninitialize(); }
-                }
-            }
-        }
-        let _guard = ComDrop(com_ok);
-
-        let Ok(shell_windows) =
-            CoCreateInstance::<_, IShellWindows>(&ShellWindows, None, CLSCTX_LOCAL_SERVER)
-        else {
-            return false;
-        };
-        let empty = VARIANT::default();
-        let mut desktop_hwnd = 0i32;
-        let Ok(disp) = shell_windows.FindWindowSW(
-            &empty,
-            &empty,
-            SWC_DESKTOP,
-            &mut desktop_hwnd,
-            SWFO_NEEDDISPATCH,
-        ) else {
-            return false;
-        };
-        let Ok(sp) = disp.cast::<IServiceProvider>() else {
-            return false;
-        };
-        let Ok(browser) = sp.QueryService::<IShellBrowser>(&SID_STopLevelBrowser) else {
-            return false;
-        };
-        let Ok(view) = browser.QueryActiveShellView() else {
-            return false;
-        };
-        let view_obj: IShellView = view;
-        let Ok(folder_disp) = view_obj.GetItemObject::<windows::Win32::System::Com::IDispatch>(
-            SVGIO_BACKGROUND,
-        ) else {
-            return false;
-        };
-        let Ok(folder_view) = folder_disp.cast::<IShellFolderViewDual>() else {
-            return false;
-        };
-        let Ok(app_disp) = folder_view.Application() else {
-            return false;
-        };
-        let Ok(shell_disp) = app_disp.cast::<IShellDispatch2>() else {
-            return false;
-        };
-
-        if !try_claim_watchdog_slot(gate, true) {
-            return false;
-        }
-        let file_b = BSTR::from(exe.to_string_lossy().as_ref());
-        let args_v = VARIANT::from(BSTR::from(args));
-        let dir_v = VARIANT::from(BSTR::from(work_dir.to_string_lossy().as_ref()));
-        let op_v = VARIANT::from(BSTR::from("open"));
-        let show_v = VARIANT::from(0i32); // SW_HIDE
-        let ok = shell_disp
-            .ShellExecute(&file_b, &args_v, &dir_v, &op_v, &show_v)
-            .is_ok();
-        if ok {
-            gate.store(WD_STATE_COM_DONE, Ordering::Release);
-        }
-        ok
-    }
-}
-
-fn should_use_explorer_com_for_watchdog(target: &std::path::Path, is_msix: bool) -> bool {
-    !is_msix && !taskbar_styler::is_packaged_windowsapps_path(target)
-}
-
-fn spawn_detached_exe(
-    exe: &std::path::Path,
-    args: &[&str],
-    work_dir: Option<&std::path::Path>,
-    allow_breakaway: bool,
-) {
-    use std::os::windows::process::CommandExt;
-    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x01000000;
-    const DETACHED_PROCESS: u32 = 0x00000008;
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x00000200;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-    let base_flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
-    if allow_breakaway {
-        let mut cmd = std::process::Command::new(exe);
-        cmd.args(args);
-        if let Some(dir) = work_dir {
-            cmd.current_dir(dir);
-        }
-        if cmd
-            .creation_flags(CREATE_BREAKAWAY_FROM_JOB | base_flags)
-            .spawn()
-            .is_ok()
-        {
-            return;
-        }
-    }
-    let mut fb = std::process::Command::new(exe);
-    fb.args(args);
-    if let Some(dir) = work_dir {
-        fb.current_dir(dir);
-    }
-    let _ = fb.creation_flags(base_flags).spawn();
-}
-
-fn spawn_watchdog() -> HANDLE {
-    let pid = std::process::id();
-    let ev_name = format!("Local\\AutumnDeckCleanExit_{}", pid);
-    let ev_w = to_wide(&ev_name);
-    let h_ev = unsafe {
-        CreateEventW(None, true, false, PCWSTR(ev_w.as_ptr())).unwrap_or_default()
-    };
-    let is_msix = config::is_msix_packaged();
-    if let Ok(cur_exe) = std::env::current_exe() {
-        if let Some(exe_dir) = cur_exe.parent() {
-            let (target_exe, arg_vec) =
-                build_watchdog_target(exe_dir, pid, config::portable_cli_flag());
-            let target = if target_exe.is_file() {
-                target_exe
-            } else {
-                cur_exe.clone()
-            };
-            let args_joined = arg_vec.join(" ");
-            let mut launched_by_explorer = false;
-            // Launch AutumnWatchdog via Explorer Desktop Shell COM (`IShellDispatch2::ShellExecute`)
-            // ONLY on unpackaged desktop installs (`Portable` / `Inno Setup`) when Explorer Desktop
-            // responds cleanly. In Microsoft Store / MSIX (`WindowsApps`), Explorer lacks package
-            // ACL rights on raw `C:\Program Files\WindowsApps\...` paths and pops up a misleading
-            // "Windows cannot access the specified device, path, or file" error dialog — whereas
-            // spawning directly via `CreateProcessW` inside our package token succeeds silently!
-            if should_use_explorer_com_for_watchdog(&target, is_msix)
-                && is_explorer_desktop_responsive()
-            {
-                use std::sync::{
-                    atomic::AtomicU8,
-                    mpsc,
-                    Arc,
-                };
-                let gate = Arc::new(AtomicU8::new(WD_STATE_PENDING));
-                let gate_bg = Arc::clone(&gate);
-                let target_bg = target.clone();
-                let args_bg = args_joined.clone();
-                let dir_bg = exe_dir.to_path_buf();
-                let (tx, rx) = mpsc::channel();
-                let _ = std::thread::Builder::new()
-                    .name("autumn-wd-com".to_string())
-                    .spawn(move || {
-                        let ok = launch_via_explorer_desktop_gated(
-                            &target_bg,
-                            &args_bg,
-                            &dir_bg,
-                            &gate_bg,
-                        );
-                        let _ = tx.send(ok);
-                    });
-                match rx.recv_timeout(Duration::from_millis(350)) {
-                    Ok(true) => launched_by_explorer = true,
-                    Ok(false) => {}
-                    Err(_) => {
-                        if !try_claim_watchdog_slot(&gate, false) {
-                            // COM thread just entered ShellExecute; give it a brief window to finish.
-                            if let Ok(true) = rx.recv_timeout(Duration::from_millis(350)) {
-                                launched_by_explorer = true;
-                            }
-                        }
-                    }
-                }
-            }
-            if !launched_by_explorer {
-                let arg_refs: Vec<&str> = arg_vec.iter().map(|s| s.as_str()).collect();
-                let allow_breakaway = should_use_explorer_com_for_watchdog(&target, is_msix);
-                let wd_dir = if allow_breakaway {
-                    Some(exe_dir)
-                } else {
-                    None
-                };
-                spawn_detached_exe(&target, &arg_refs, wd_dir, allow_breakaway);
-            }
-            return h_ev;
-        }
-    }
-    let ppid_s = pid.to_string();
-    if config::portable_cli_flag() {
-        TaskbarStyler::spawn_detached_self(&["--portable", "--watchdog", &ppid_s]);
-    } else {
-        TaskbarStyler::spawn_detached_self(&["--watchdog", &ppid_s]);
-    }
-    h_ev
-}
-
-fn is_instance_alive(hwnd: HWND) -> bool {
-    if hwnd.0.is_null() {
-        return false;
-    }
-    let mut res = 0usize;
-    unsafe {
-        SendMessageTimeoutW(
-            hwnd,
-            WM_APP_PING,
-            WPARAM(0),
-            LPARAM(0),
-            SMTO_ABORTIFHUNG,
-            150,
-            Some(&mut res),
-        )
-        .0 != 0
-            && res == 1
     }
 }
 
@@ -795,18 +401,7 @@ fn main() {
     if cli_args.iter().any(|a| a.eq_ignore_ascii_case("--portable")) {
         config::set_portable_cli_flag(true);
     }
-    if let Some(ppid) = parse_watchdog_arg() {
-        run_watchdog(ppid);
-        return;
-    }
-
-    let prev_hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        run_emergency_restore(false);
-        prev_hook(info);
-    }));
-    unsafe {
-        let _ = SetConsoleCtrlHandler(Some(console_ctrl_handler), 1);
+unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
@@ -920,7 +515,6 @@ fn main() {
     let tray_icon = create_amber_pill_icon();
     let taskbar_created_msg = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
 
-    let clean_exit_event = spawn_watchdog();
 
     let initial_24h = config.w_clock.use_24h.unwrap_or(config.widgets_24h);
     let boot_tick = unsafe { GetTickCount64() };
@@ -955,7 +549,6 @@ fn main() {
         last_open_update_check_epoch: 0,
         started_silent_or_logon: minimized_on_start || boot_tick < 120_000,
         config_dirty: false,
-        clean_exit_event,
         hooks: [HWINEVENTHOOK::default(); 5],
     });
     diagnostics::record_event(
@@ -2797,9 +2390,6 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     state.mac_dock.disable();
     state.mac_dock.cleanup();
     state.widgets.cleanup();
-    if !state.clean_exit_event.0.is_null() {
-        unsafe { let _ = SetEvent(state.clean_exit_event); }
-    }
 }
 
 fn restore_on_exit(state: &mut AppState) {
@@ -2817,9 +2407,6 @@ fn restore_on_exit(state: &mut AppState) {
     state.widgets.cleanup();
     remove_tray_icon(state.hidden_hwnd);
     write_status_snapshot("EXIT", state);
-    if !state.clean_exit_event.0.is_null() {
-        unsafe { let _ = SetEvent(state.clean_exit_event); }
-    }
 }
 
 fn shutdown_app(state: &mut AppState) {
@@ -3094,34 +2681,6 @@ mod tests {
         assert!(should_run_workarea_watchdog(false, now - Duration::from_secs(16), now));
     }
 
-    #[test]
-    fn watchdog_target_prefers_helper_binary_and_falls_back_cleanly() {
-        let dir = std::env::temp_dir().join(format!("autumndeck_wd_test_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let _ = fs::create_dir_all(&dir);
-
-        // Without AutumnWatchdog.exe beside AutumnDeck.exe, falls back to self --watchdog
-        let (exe_fb, args_fb) = build_watchdog_target(&dir, 4242, false);
-        assert_eq!(exe_fb, dir.join("AutumnDeck.exe"));
-        assert_eq!(args_fb, vec!["--watchdog", "4242"]);
-
-        let (exe_fb_p, args_fb_p) = build_watchdog_target(&dir, 4242, true);
-        assert_eq!(exe_fb_p, dir.join("AutumnDeck.exe"));
-        assert_eq!(args_fb_p, vec!["--portable", "--watchdog", "4242"]);
-
-        // When AutumnWatchdog.exe exists beside AutumnDeck.exe, uses isolated helper binary
-        let helper = dir.join("AutumnWatchdog.exe");
-        let _ = fs::write(&helper, b"");
-        let (exe_h, args_h) = build_watchdog_target(&dir, 9876, false);
-        assert_eq!(exe_h, helper);
-        assert_eq!(args_h, vec!["--watch", "9876"]);
-
-        let (exe_hp, args_hp) = build_watchdog_target(&dir, 9876, true);
-        assert_eq!(exe_hp, helper);
-        assert_eq!(args_hp, vec!["--portable", "--watch", "9876"]);
-
-        let _ = fs::remove_dir_all(&dir);
-    }
 
     #[test]
     fn issue2_stray_native_taskbar_watchdog_guard_behaves_correctly() {
@@ -3137,40 +2696,7 @@ mod tests {
         assert!(!should_rehide_stray_native_taskbar(true, false, false, false, true));
     }
 
-    #[test]
-    fn watchdog_launch_gate_allows_only_one_launcher_under_timeout_race() {
-        use std::sync::atomic::AtomicU8;
-        let g1 = AtomicU8::new(WD_STATE_PENDING);
-        assert!(try_claim_watchdog_slot(&g1, true));
-        assert!(!try_claim_watchdog_slot(&g1, false));
 
-        let g2 = AtomicU8::new(WD_STATE_PENDING);
-        assert!(try_claim_watchdog_slot(&g2, false));
-        assert!(!try_claim_watchdog_slot(&g2, true));
-    }
-
-    #[test]
-    fn watchdog_skips_explorer_com_in_msix_and_windowsapps() {
-        use std::path::Path;
-        let store_wd = Path::new(
-            r"C:\Program Files\WindowsApps\AutumnDeck.AutumnDeck_1.7.0.0_x64__gd1qqzaw1wjw0\AutumnWatchdog.exe",
-        );
-        assert!(
-            !should_use_explorer_com_for_watchdog(store_wd, false),
-            "WindowsApps path must NEVER be passed to Explorer COM ShellExecute"
-        );
-        assert!(
-            !should_use_explorer_com_for_watchdog(Path::new(r"C:\Temp\AutumnWatchdog.exe"), true),
-            "MSIX packaged runtime must spawn watchdog directly without Explorer COM"
-        );
-        assert!(
-            should_use_explorer_com_for_watchdog(
-                Path::new(r"C:\Program Files\AutumnDeck\AutumnDeck.exe"),
-                false
-            ),
-            "Unpackaged install keeps Explorer COM detached watchdog launch"
-        );
-    }
 
     #[test]
     fn issue16_minimized_cli_and_duplicate_startup_suppression() {
