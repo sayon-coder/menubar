@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 partially complete, Step 4–6 not started. `cargo check` is green.**
+Status: **Steps 1–3 complete. Steps 4–6 remain.** The menu-only baseline compiles (`cargo check` before the latest isolated menu-pruning edit); tests have a known 214-pass / 8-fail baseline and have not yet been rerun after that edit.
 
 ---
 
@@ -27,12 +27,12 @@ the normal Windows taskbar untouched.
 |---|---|---|
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
-| 3 | Bar menu cleanup | 🟡 Label done, menu pruning **not** done |
+| 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
 | 4 | Delete products + wire-out | ❌ Not started |
-| 5 | Repo / asset cleanup | ❌ Not started |
-| 6 | Verify | 🟡 `cargo check` green; `cargo test` = 214 pass / 8 fail (see §7) |
+| 5 | Repo / asset cleanup | 🟡 Partial — README and documentation-only showcase assets removed |
+| 6 | Verify | 🟡 Pre-edit `cargo check` green; test baseline 214 pass / 8 fail; post-edit verification pending |
 
-All files are uncommitted at handoff time; this snapshot is the baseline.
+GitHub changes are committed snapshots. No uncommitted local working-tree state is required to continue in a new session.
 
 ---
 
@@ -102,24 +102,18 @@ Wiring in `src/main.rs`:
 
 ## 4. Remaining work
 
-### Step 3 (finish) — prune `show_empty_dock_menu`
+### Step 3 — Bar menu cleanup ✅ complete
 
-`src/mac_dock.rs:8500` onward. Keep only:
+`src/mac_dock.rs::show_empty_dock_menu` now contains only:
 
-- Task Manager, Show Desktop, File Explorer
-- `Menu Bar Position & Style` submenu (already present, keep)
-- `Top Bar: Desktop Only (Hide in Apps)`
-- `Menu Bar Settings...`
+- Task Manager, Show Desktop and File Explorer.
+- The existing Menu Bar Position & Style submenu.
+- Top Bar: Desktop Only (Hide in Apps).
+- Menu Bar Settings...
 
-Remove: `append_dock_icon_size_submenu` (8564), `Dock Position` edge submenu (8566–8573),
-`Auto-Hide Behavior` submenu (8574–8580), the three `append_widget_customize_submenu` calls
-(8583–8585), `Reset All Widgets` (8586), `Add Dock Spacer` (8588–8590),
-`Sync Pins from Windows Taskbar` (8591), `Windows Taskbar Settings...` (8593).
+Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, widget customization, Reset All Widgets, Add Dock Spacer, Sync Pins from Windows Taskbar and Windows Taskbar Settings. Removed the corresponding now-unreachable command handlers for dock positioning/hide modes, spacer/pin sync and dock exit.
 
-Also delete the now-unreachable `match cmd` arms for those IDs.
-
-Optional: `mac_dock.rs:5770` `DockSlotKind::StudioLauncher => "Studio"` and
-`mac_dock.rs:13112` `("Autumn Studio", ...)` — the dock never renders, so cosmetic only.
+The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. No runtime or test claim is made from this source-only edit: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating the change as verified.
 
 ### Step 4 — Delete products and wire them out
 
@@ -162,11 +156,14 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 
 ### Step 5 — Repo cleanup
 
-- Delete `assets/live_scenes/`, `assets/screenshots/` (8.8 MB), `Autumn_Sanctuary_Starter.mp4`,
-  `build_starter_video.cpp` if present.
-- Trim packaging references (`package.ps1`, `package_msix.py`, `build.ps1`, `installer/`).
-- Rewrite `README.md` for AutumnBar.
-- `.gitignore`: drop wallpaper/live-scene leftovers, keep `/target/`, `*.exe`, etc.
+Completed in the current pass:
+- Delete `README.md` as explicitly requested.
+- Delete the documentation/showcase-only `assets/screenshots/` directory (demo video and screenshots). These assets were only used by the removed README and are not runtime menu-bar resources.
+
+Still pending:
+- Delete `assets/live_scenes/`, `Autumn_Sanctuary_Starter.mp4` and `build_starter_video.cpp` only after the wallpaper modules and their references are removed.
+- Audit and trim packaging references (`package.ps1`, `package_msix.py`, `build.ps1`, `installer/`) after deciding the supported standalone distribution path.
+- Review `.gitignore` for stale wallpaper/live-scene entries while retaining `/target/`, `*.exe` and build outputs.
 
 ### Step 6 — Verify
 
@@ -192,7 +189,7 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 
 ---
 
-## 7. Known failing tests (baseline, before Steps 3–5)
+## 7. Known failing tests (baseline before Step 4–5; post-Step-3 rerun pending)
 
 `cargo +stable-msvc test` → **214 passed, 8 failed**. All eight encode expectations from the
 pre–Menu Bar build. They are **not** runtime regressions, but they must be updated or deleted
@@ -209,18 +206,15 @@ before Step 6 can be signed off.
 | `settings_ui::tests::phase2_wheel_damping_footer_cleanup_and_per_widget_isolation` | `ToggleWallpaperQuick` vs `BtnBackTaskbarThemes` | Studio page order changed |
 | `settings_ui::tests::settings_page_startup_export_import_and_header_gear` | `ToggleTbAmbientAnim` vs `TabSettings` | Studio page order changed |
 
-Recommended order: the two `settings_ui` tests disappear with Step 4; the six `mac_dock`
-tests should be deleted in Step 3/4 along with the dock menu and dock-geometry product they
-cover. Do not "fix" them by restoring dock defaults.
+Recommended order: the two `settings_ui` tests should disappear only when Step 4 safely removes the Studio module. The six `mac_dock` tests still exist; remove or rewrite them only when the associated dock-only geometry code is actually removed. Do not "fix" them by restoring dock defaults.
 
 ---
 
 ## 6. Suggested working order
 
-1. Finish Step 3 (small, isolated in `mac_dock.rs`) → `cargo +stable-msvc check`
-2. Step 4 in slices: wallpaper first, then updater, then smart rules, then `settings_ui`
-   → check after each slice
-3. Step 5 assets / README
-4. Step 6 `cargo check` + `cargo test` + manual smoke run
+1. Run `cargo +stable-msvc check` and `cargo +stable-msvc test` after the completed Step 3 menu-pruning edit; record the actual result.
+2. Step 4 in dependency-safe slices: wallpaper first, then updater, then smart rules, then Studio/settings UI. Refactor all `main.rs` state, window-message, timer, tray, diagnostics, shutdown and test references before deleting a module; run `cargo check` after each slice.
+3. Finish Step 5 (wallpaper-only assets, packaging/build tooling and `.gitignore`) after confirming which artifacts are needed for the standalone distribution.
+4. Step 6: full tests and a manual smoke run on Windows — bar at top, native taskbar at bottom, menus/popovers/clock, settings live-apply, tray quit and Start-with-Windows.
 
 Keep the app compiling after every slice.
