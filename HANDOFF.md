@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; schema compatibility correction committed.** `widget_config.rs` now owns persisted extended-widget schemas; `widgets_extra.rs` re-exports compatibility types and imports the query encoder. Windows CI run `48606546107` failed on missing imports/legacy type paths; corrective commit `ed1d135` restores those compatibility paths. CI run `48607048199` is validating that correction. A duplicate test attribute found during review has been removed in this commit.
+Status: **Steps 1–4 advanced; latest integration checks passed.** `widget_config.rs` now owns persisted extended-widget schemas; `widgets_extra.rs` re-exports compatibility types and imports the query encoder. The initial schema-split run `48606546107` exposed import/visibility errors, corrected by `ed1d135`. Latest Windows MSVC CI run `48607286883` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for commit `cc29a93`. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -117,7 +117,7 @@ The underlying dock engine and its broader dock-related helpers remain in the so
 
 ### Step 4 — Legacy product runtime removal (partial) ✅
 
-**CI follow-up (run `48606546107`, failed).** `cargo check --locked --all-targets` reported one missing `encode_search_query` import and visibility errors because `ExtWidgetTheme` and `ExtWidgetConfig` were moved away from the legacy `widgets_extra` module path. Corrective commit `ed1d135` makes the encoder public to the crate, imports/re-exports it through `widgets_extra`, and restores the two legacy type re-exports. Windows MSVC CI run `48607048199` is validating this compatibility fix. A duplicate `#[test]` attribute was removed in the current follow-up.
+**CI follow-up (run `48606546107`, failed; corrected).** The schema split initially missed `encode_search_query` and broke the legacy `ExtWidgetTheme`/`ExtWidgetConfig` paths. Commit `ed1d135` made the encoder crate-visible and restored type compatibility exports. The duplicate test attribute was removed in `cc29a93`. Windows MSVC run `48607286883` passed all-target checking and test-binary compilation for `cc29a93`.
 
 Removed from `src/main.rs` and the repository:
 
@@ -156,7 +156,7 @@ Still pending:
 
 ### Step 6 — Verify
 
-- Windows MSVC CI runs `48594026073`, `48596769287` and `48597454120` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` through wallpaper/media-engine removal. The current desktop-widget runtime detachment is awaiting its own CI result.
+- Windows MSVC CI runs `48594026073`, `48596769287`, `48597454120`, `48603476469`, `48605402298` and `48607286883` passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` for the successive runtime-detachment, icon-helper extraction and widget-config schema changes. The current main head is checked through commit `cc29a93`.
 - CI currently compiles test binaries without executing the full test suite. Historical pre-refactor result was 214 passed / 8 failed; two failures belonged to the deleted Studio module and six dock-layout failures remain historical until tests are rerun.
 - Manual runtime smoke test remains outstanding: top bar rendering, native Windows taskbar untouched, menus/popovers/clock, settings live apply, tray quit and Start-with-Windows.
 
@@ -197,7 +197,7 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Confirm Windows MSVC CI passes for the `widget_config.rs` data-model extraction and corrected imports.
+1. Windows MSVC CI passed for the `widget_config.rs` data-model extraction and compatibility imports: run `48607286883` on commit `cc29a93`.
 2. Move shared rendering/layout helpers (`dt_logical_size`, clock transforms, music layout and any remaining D2D caches) into a narrow presentation-support module; update all consumers.
 3. Remove `desktop_widgets.rs` and the unused `widgets_extra.rs` rendering/runtime code after importer references reach zero. Keep only data/config primitives still needed by `config.ini` migration.
 4. Prune legacy widget/Rainmeter/suite/horology theme graphs, fonts and icons in isolated compiling slices. Preserve backwards-compatible INI parsing where required.
