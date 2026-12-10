@@ -61,7 +61,7 @@ try {
     }
 
     $ErrorActionPreference = "Continue"
-    & cargo build --release --offline 2>&1 | ForEach-Object { "$_" }
+    & cargo build --release 2>&1 | ForEach-Object { "$_" }
     $buildCode = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     if ($buildCode -ne 0) {
