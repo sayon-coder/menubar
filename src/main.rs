@@ -100,13 +100,11 @@ const WM_APP_OPEN_SETTINGS: u32 = WM_APP + 13;
 const WM_APP_QUIT: u32 = WM_APP + 14;
 const WM_APP_SCHED_EVAL: u32 = WM_APP + 15;
 const WM_APP_TASKBAR_SHOW_EVT: u32 = WM_APP + 16;
-const WM_APP_PILLS_READY: u32 = WM_APP + 17;
 const WM_APP_PING: u32 = WM_APP + 18;
 const WM_APP_WIDGET_CLOCK_24H: u32 = WM_APP + 19;
 const WM_APP_ENSURE_WIDGETS_Z: u32 = WM_APP + 20;
 const WM_APP_WIDGETS_SYNC: u32 = WM_APP + 21;
 const WM_APP_MEDIA_REDRAW: u32 = WM_APP + 22;
-const WM_APP_TAP_READY: u32 = WM_APP + 23;
 const WM_APP_DEFERRED_INIT: u32 = WM_APP + 24;
 const WM_APP_EXPLORER_PREF_CHANGED: u32 = WM_APP + 26;
 const WM_APP_MAC_DOCK_SYNC: u32 = WM_APP + 27;
@@ -268,11 +266,37 @@ impl MenuBarMediaBridge {
     fn gpu_backend_label(&self) -> &'static str { "Native media engine" }
 }
 
+/// Deliberately inert compatibility surface for the old taskbar styler.
+/// AutumnBar renders its own top bar and never injects into or restyles the Windows taskbar.
+#[derive(Default)]
+struct MenuBarStylerBridge;
+
+impl MenuBarStylerBridge {
+    fn is_glass_or_blur_hwnd(&self, _hwnd: HWND) -> (bool, bool) { (false, false) }
+    fn tracked_tray_hwnd(&self) -> HWND { HWND::default() }
+    fn hide_overlays(&mut self) {}
+    fn apply_async_pills(&mut self, _cfg: &AppConfig) {}
+    fn on_tap_connected(&mut self, _cfg: &AppConfig) {}
+    fn sync_taskbar(&mut self, _cfg: &AppConfig, _force: bool) {}
+    fn note_tap_ready(&mut self) {}
+    fn invalidate_for_layout_change(&mut self) {}
+    fn bar_geometry_changed(&self) -> bool { false }
+    fn request_pill_remeasure(&mut self, _cfg: &AppConfig, _force: bool) {}
+    fn on_display_change(&mut self) {}
+    fn invalidate_cache(&mut self) {}
+    fn invalidate_style_only(&mut self) {}
+    fn ensure_zorder_only(&mut self, _cfg: &AppConfig) {}
+    fn clear_shared_tap_only(&mut self) {}
+    fn deactivate_tap_for_dock(&mut self) {}
+    fn cleanup(&mut self) {}
+    fn needs_explorer_restart(&self) -> bool { false }
+}
+
 struct AppState {
     hidden_hwnd: HWND,
     config: AppConfig,
     hider: TaskbarHider,
-    styler: TaskbarStyler,
+    styler: MenuBarStylerBridge,
     mac_dock: MacDockEngine,
     menu_bar_ui: MenuBarUi,
     widgets: MenuBarMediaBridge,
@@ -855,7 +879,6 @@ fn main() {
     let hinst: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default().into() };
 
     register_hidden_class(hinst);
-    taskbar_styler::register_styler_classes(hinst, global_wnd_proc);
     mac_dock::register_mac_dock_class(hinst, global_wnd_proc);
     menu_bar_ui::register_menu_bar_ui_class(hinst, global_wnd_proc);
 
@@ -889,7 +912,7 @@ fn main() {
     }
     let mut hider = TaskbarHider::new();
     hider.include_secondary = config.secondary_display_enabled;
-    let styler = TaskbarStyler::new(hinst, hidden_hwnd, WM_APP_PILLS_READY, WM_APP_TAP_READY);
+    let styler = MenuBarStylerBridge::default();
     let mut mac_dock = MacDockEngine::new(hinst);
     mac_dock.set_notify_target(hidden_hwnd, WM_APP_DOCK_ICON_READY);
     let menu_bar_ui = MenuBarUi::new(hinst);
@@ -1645,33 +1668,6 @@ unsafe extern "system" fn global_wnd_proc(
                     let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 85, None);
                 }
             }
-            LRESULT(0)
-        }
-        WM_APP_PILLS_READY => {
-            if !state.config.mac_dock_enabled && (!state.hider.is_hidden || state.hider.peek_visible)
-            {
-                state.styler.apply_async_pills(&state.config);
-            }
-            LRESULT(0)
-        }
-        WM_APP_TAP_READY => {
-            if !state.shutting_down {
-                let connected = wparam.0 != 0;
-                if !state.config.mac_dock_enabled
-                    && (!state.hider.is_hidden || state.hider.peek_visible)
-                {
-                    if connected {
-                        state.styler.on_tap_connected(&state.config);
-                        schedule_pill_rechecks(state.hidden_hwnd);
-                        write_status_snapshot("TAP_READY", state);
-                    } else {
-                        state.styler.sync_taskbar(&state.config, false);
-                        write_status_snapshot("TAP_FALLBACK", state);
-                    }
-                } else if connected {
-                    state.styler.note_tap_ready();
-                }
-                }
             LRESULT(0)
         }
         WM_APP_DEFERRED_INIT => {
@@ -2796,28 +2792,14 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     }
     state.shutting_down = true;
     state.os_session_ending = true;
-    set_dock_hi_res_timer(state, false);
-    if state.config_dirty {
-        state.config_dirty = false;
-        flush_pending_config_save(&state.config);
-    }
     state.unhook_all();
-    if !state.clean_exit_event.0.is_null() {
-        unsafe {
-            let _ = SetEvent(state.clean_exit_event);
-        }
-    }
-    taskbar_hide::mark_os_session_ending();
-    state.styler.clear_shared_tap_only();
     state.widgets.prepare_os_shutdown();
     state.mac_dock.disable();
-    state.styler.hide_overlays();
     state.mac_dock.cleanup();
     state.widgets.cleanup();
-    crate::taskbar_styler::evict_all();
-    crate::dock_themes::clear_luxury_hud_caches();
-    crate::realistic_pbr::evict_all();
-    crate::horology_pbr::evict_all();
+    if !state.clean_exit_event.0.is_null() {
+        unsafe { let _ = SetEvent(state.clean_exit_event); }
+    }
 }
 
 fn restore_on_exit(state: &mut AppState) {
@@ -2829,68 +2811,21 @@ fn restore_on_exit(state: &mut AppState) {
         return;
     }
     state.shutting_down = true;
-    set_dock_hi_res_timer(state, false);
-    if state.config_dirty {
-        state.config_dirty = false;
-        flush_pending_config_save(&state.config);
-    }
     state.unhook_all();
-    // Restore Windows taskbar, workarea, and native surface IMMEDIATELY before slow COM/thread teardown
-    mac_dock::restore_tray_cloak_and_alpha();
     state.mac_dock.disable();
-    state.styler.hide_overlays();
-    TaskbarHider::uncloak_taskbar_windows();
-    if state.config.mac_dock_enabled
-        || state.hider.is_hidden
-        || (state.hider.main_taskbar_exists()
-            && (!TaskbarHider::is_main_taskbar_visible() || TaskbarHider::is_main_taskbar_cloaked()))
-    {
-        state.hider.show(!get_native_autohide());
-    }
-    state.styler.cleanup();
-    if state.styler.needs_explorer_restart()
-        || (state.hider.main_taskbar_exists()
-            && (!TaskbarHider::is_main_taskbar_visible() || TaskbarHider::is_main_taskbar_cloaked()))
-    {
-        TaskbarStyler::spawn_background_restore_explorer();
-    }
-    remove_tray_icon(state.hidden_hwnd);
-    write_status_snapshot("EXIT", state);
-    // Taskbar, work area, config, and tray icon are now 100% restored: arm a 4-second
-    // fail-safe watchdog before COM/MediaFoundation/D3D11 teardown so a wedged GPU driver
-    // (e.g. stuck MFShutdown / DXVA IRP) can never leave a headless zombie process.
-    // Uses TerminateProcess only if main-thread cleanup did NOT finish, avoiding concurrent
-    // CRT/LdrShutdownProcess races against D2D/D3D10Warp ThreadPool destruction (0xc000000d).
-    EXIT_CLEANUP_FINISHED.store(false, Ordering::SeqCst);
-    let _ = std::thread::Builder::new()
-        .name("autumn-exit-watchdog".to_string())
-        .spawn(|| {
-            std::thread::sleep(Duration::from_secs(4));
-            if !EXIT_CLEANUP_FINISHED.load(Ordering::SeqCst) {
-                unsafe {
-                    let _ = TerminateProcess(GetCurrentProcess(), 0);
-                }
-            }
-        });
     state.mac_dock.cleanup();
     state.widgets.cleanup();
-    crate::taskbar_styler::evict_all();
-    crate::dock_themes::clear_luxury_hud_caches();
-    crate::realistic_pbr::evict_all();
-    crate::horology_pbr::evict_all();
+    remove_tray_icon(state.hidden_hwnd);
+    write_status_snapshot("EXIT", state);
     if !state.clean_exit_event.0.is_null() {
-        unsafe {
-            let _ = SetEvent(state.clean_exit_event);
-        }
+        unsafe { let _ = SetEvent(state.clean_exit_event); }
     }
 }
 
 fn shutdown_app(state: &mut AppState) {
     restore_on_exit(state);
     if !state.hidden_hwnd.0.is_null() {
-        unsafe {
-            let _ = DestroyWindow(state.hidden_hwnd);
-        }
+        unsafe { let _ = DestroyWindow(state.hidden_hwnd); }
     }
 }
 
