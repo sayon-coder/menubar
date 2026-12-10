@@ -30,11 +30,8 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_WORD_WRAPPING_NO_WRAP,
 };
 use windows::Win32::Graphics::Dwm::{
-    DwmFlush, DwmGetWindowAttribute, DwmQueryThumbnailSourceSize, DwmRegisterThumbnail,
-    DwmSetWindowAttribute, DwmUnregisterThumbnail, DwmUpdateThumbnailProperties,
-    DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
-    DWMWCP_ROUND, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_OPACITY, DWM_TNP_RECTDESTINATION,
-    DWM_TNP_SOURCECLIENTAREAONLY, DWM_TNP_VISIBLE,
+    DwmFlush, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED,
+    DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
@@ -150,7 +147,6 @@ use crate::menu_bar_palette::effective_menu_bar_palette;
 use crate::theme::ThemePalette;
 
 pub const MAC_DOCK_WND_CLASS: PCWSTR = w!("AutumnMacDockWnd");
-pub const MAC_DOCK_THUMB_CLASS: PCWSTR = w!("AutumnDockThumbWnd");
 
 const IDM_DOCK_FOCUS: usize = 4101;
 const IDM_DOCK_NEW_INST: usize = 4102;
@@ -509,780 +505,6 @@ pub fn register_mac_dock_class(
         wc.lpszClassName = MAC_DOCK_WND_CLASS;
         let _ = RegisterClassExW(&wc);
 
-        let mut twc = WNDCLASSEXW::default();
-        twc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-        twc.lpfnWndProc = Some(wnd_proc);
-        twc.hInstance = hinst;
-        twc.hCursor = LoadCursorW(None, IDC_ARROW).unwrap_or_default();
-        twc.lpszClassName = MAC_DOCK_THUMB_CLASS;
-        let _ = RegisterClassExW(&twc);
-    }
-}
-
-struct ThumbCard {
-    win_hwnd: HWND,
-    title: String,
-    exe_path: String,
-    aumid: String,
-    icon_hwnd: HWND,
-    is_iconic: bool,
-    card_rect: D2D_RECT_F,
-    thumb_rect: D2D_RECT_F,
-    close_rect: D2D_RECT_F,
-    thumb_id: isize,
-}
-
-struct DockThumbPopup {
-    hinst: HINSTANCE,
-    hwnd: HWND,
-    visible: bool,
-    slot_key: String,
-    popup_rect: RECT,
-    bridge_rect: RECT,
-    cards: Vec<ThumbCard>,
-    icon_cache: HashMap<isize, Option<ID2D1Bitmap>>,
-    hovered_card: Option<usize>,
-    hovered_close: Option<usize>,
-    pressed_card: Option<usize>,
-    pressed_close: Option<usize>,
-    tracking_leave: bool,
-    surface: DibSurface,
-    dc_rt: Option<ID2D1DCRenderTarget>,
-    d2d: Option<ID2D1Factory>,
-    tf_title: Option<IDWriteTextFormat>,
-    last_u: f32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ThumbHoverAction {
-    KeepStable,
-    SwitchOrOpen,
-    HideNow,
-    ExpireGrace,
-}
-
-/// Computes the narrow cursor-travel corridor between a hovered dock slot and its DWM thumbnail
-/// popup. Crucially, this corridor NEVER swallows sibling app icons inside the dock bar so sliding
-/// horizontally from App A to App B always triggers an immediate preview switch.
-fn compute_thumb_bridge_rect(
-    anchor_screen: RECT,
-    popup_rect: RECT,
-    edge: MacDockEdge,
-) -> RECT {
-    match edge {
-        MacDockEdge::Bottom => {
-            let top = popup_rect.bottom - 2;
-            let bottom = (anchor_screen.top + 4).max(top);
-            RECT {
-                left: anchor_screen.left.min(popup_rect.left) - 4,
-                top,
-                right: anchor_screen.right.max(popup_rect.right) + 4,
-                bottom,
-            }
-        }
-        MacDockEdge::Top => {
-            let top = anchor_screen.bottom - 4;
-            let bottom = (popup_rect.top + 2).max(top);
-            RECT {
-                left: anchor_screen.left.min(popup_rect.left) - 4,
-                top,
-                right: anchor_screen.right.max(popup_rect.right) + 4,
-                bottom,
-            }
-        }
-        MacDockEdge::Left => {
-            let left = anchor_screen.right - 4;
-            let right = (popup_rect.left + 2).max(left);
-            RECT {
-                left,
-                top: anchor_screen.top.min(popup_rect.top) - 4,
-                right,
-                bottom: anchor_screen.bottom.max(popup_rect.bottom) + 4,
-            }
-        }
-        MacDockEdge::Right => {
-            let left = popup_rect.right - 2;
-            let right = (anchor_screen.left + 4).max(left);
-            RECT {
-                left,
-                top: anchor_screen.top.min(popup_rect.top) - 4,
-                right,
-                bottom: anchor_screen.bottom.max(popup_rect.bottom) + 4,
-            }
-        }
-    }
-}
-
-/// Resolves the live thumbnail hover state transition.
-/// Checks `in_thumb` first, then `in_band` BEFORE `in_bridge`, so moving the pointer directly from
-/// one running app icon to an adjacent app icon on the dock immediately switches DWM thumbnails
-/// without locking onto the previous app's preview.
-fn decide_thumb_hover_action(
-    in_thumb: bool,
-    in_band: bool,
-    in_bridge: bool,
-    has_preview_target: bool,
-    has_hovered_slot: bool,
-) -> ThumbHoverAction {
-    if in_thumb {
-        ThumbHoverAction::KeepStable
-    } else if in_band {
-        if has_preview_target {
-            ThumbHoverAction::SwitchOrOpen
-        } else if in_bridge && !has_hovered_slot {
-            ThumbHoverAction::KeepStable
-        } else {
-            ThumbHoverAction::HideNow
-        }
-    } else if in_bridge {
-        ThumbHoverAction::KeepStable
-    } else {
-        ThumbHoverAction::ExpireGrace
-    }
-}
-
-impl DockThumbPopup {
-    fn new(hinst: HINSTANCE) -> Self {
-        Self {
-            hinst,
-            hwnd: HWND::default(),
-            visible: false,
-            slot_key: String::new(),
-            popup_rect: RECT::default(),
-            bridge_rect: RECT::default(),
-            cards: Vec::new(),
-            icon_cache: HashMap::new(),
-            hovered_card: None,
-            hovered_close: None,
-            pressed_card: None,
-            pressed_close: None,
-            tracking_leave: false,
-            surface: DibSurface::new(),
-            dc_rt: None,
-            d2d: None,
-            tf_title: None,
-            last_u: 1.0,
-        }
-    }
-
-    fn ensure_window(&mut self) -> bool {
-        if !self.hwnd.0.is_null() && unsafe { IsWindow(Some(self.hwnd)).as_bool() } {
-            return true;
-        }
-        unsafe {
-            let Ok(hw) = CreateWindowExW(
-                WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-                MAC_DOCK_THUMB_CLASS,
-                w!("AutumnDockThumbs"),
-                WS_POPUP,
-                0,
-                0,
-                200,
-                140,
-                None,
-                None,
-                Some(self.hinst),
-                None,
-            ) else {
-                return false;
-            };
-            if hw.0.is_null() {
-                return false;
-            }
-            self.hwnd = hw;
-            self.visible = false;
-            true
-        }
-    }
-
-    fn ensure_graphics(&mut self, d2d_shared: Option<&ID2D1Factory>, dw_shared: Option<&IDWriteFactory>) -> bool {
-        if self.d2d.is_none() {
-            if let Some(f) = d2d_shared {
-                self.d2d = Some(f.clone());
-            } else {
-                self.d2d = unsafe {
-                    D2D1CreateFactory::<ID2D1Factory>(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).ok()
-                };
-            }
-        }
-        if self.tf_title.is_none() {
-            if let Some(dw) = dw_shared {
-                unsafe {
-                    if let Ok(tf) = dw.CreateTextFormat(
-                        w!("Segoe UI Variable Text"),
-                        None,
-                        DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                        DWRITE_FONT_STYLE_NORMAL,
-                        DWRITE_FONT_STRETCH_NORMAL,
-                        11.5,
-                        w!("en-US"),
-                    ) {
-                        let _ = tf.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                        let _ = tf.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-                        let _ = tf.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        self.tf_title = Some(tf);
-                    }
-                }
-            }
-        }
-        if self.dc_rt.is_none() {
-            if let Some(ref d2d) = self.d2d {
-                let props = D2D1_RENDER_TARGET_PROPERTIES {
-                    r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE,
-                    pixelFormat: D2D1_PIXEL_FORMAT {
-                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
-                    },
-                    dpiX: 96.0,
-                    dpiY: 96.0,
-                    usage: D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
-                    ..Default::default()
-                };
-                self.dc_rt = unsafe { d2d.CreateDCRenderTarget(&props).ok() };
-            }
-        }
-        self.d2d.is_some() && self.dc_rt.is_some()
-    }
-
-    fn unregister_thumbs(&mut self) {
-        unsafe {
-            for c in &mut self.cards {
-                if c.thumb_id != 0 {
-                    let _ = DwmUnregisterThumbnail(c.thumb_id);
-                    c.thumb_id = 0;
-                }
-            }
-        }
-    }
-
-    fn hide(&mut self) {
-        self.unregister_thumbs();
-        self.cards.clear();
-        self.slot_key.clear();
-        self.hovered_card = None;
-        self.hovered_close = None;
-        self.pressed_card = None;
-        self.pressed_close = None;
-        self.tracking_leave = false;
-        if self.visible && !self.hwnd.0.is_null() {
-            unsafe {
-                let _ = ShowWindow(self.hwnd, SW_HIDE);
-            }
-        }
-        self.visible = false;
-    }
-
-    fn destroy(&mut self) {
-        self.hide();
-        if !self.hwnd.0.is_null() {
-            unsafe {
-                let _ = DestroyWindow(self.hwnd);
-            }
-            self.hwnd = HWND::default();
-        }
-        self.icon_cache.clear();
-        if let Some(ref rt) = self.dc_rt {
-            crate::dock_themes::evict_luxury_hud_rt(rt);
-        }
-        self.dc_rt = None;
-        self.tf_title = None;
-        self.d2d = None;
-        self.surface.release();
-    }
-
-    fn contains_point(&self, pt: POINT) -> bool {
-        if !self.visible {
-            return false;
-        }
-        pt.x >= self.popup_rect.left
-            && pt.x <= self.popup_rect.right
-            && pt.y >= self.popup_rect.top
-            && pt.y <= self.popup_rect.bottom
-    }
-
-    fn in_bridge(&self, pt: POINT) -> bool {
-        if !self.visible {
-            return false;
-        }
-        pt.x >= self.bridge_rect.left
-            && pt.x <= self.bridge_rect.right
-            && pt.y >= self.bridge_rect.top
-            && pt.y <= self.bridge_rect.bottom
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn show_for_slot(
-        &mut self,
-        slot_key: &str,
-        windows: &[WinEntry],
-        anchor_screen: RECT,
-        shelf_screen: RECT,
-        edge: MacDockEdge,
-        mon_rect: RECT,
-        theme: TaskbarTheme,
-        u: f32,
-    ) {
-        if windows.is_empty() || !self.ensure_window() {
-            self.hide();
-            return;
-        }
-        let max_cards = windows.len().min(5);
-        // Reuse existing live thumbnails if slot + windows + titles didn't change
-        let same_set = self.visible
-            && self.slot_key == slot_key
-            && self.cards.len() == max_cards
-            && (self.last_u - u).abs() < 0.01
-            && self.cards.iter().zip(windows.iter().take(max_cards)).all(|(c, w)| {
-                c.win_hwnd == w.hwnd && c.title == w.title && c.is_iconic == w.is_iconic
-            });
-        if same_set {
-            // Keep bridge corridor synced smoothly in case dock slid
-            self.bridge_rect = compute_thumb_bridge_rect(anchor_screen, self.popup_rect, edge);
-            return;
-        }
-
-        self.unregister_thumbs();
-        self.cards.clear();
-        self.slot_key = slot_key.to_string();
-        self.hovered_card = None;
-        self.hovered_close = None;
-        self.last_u = u;
-
-        let is_vertical = matches!(edge, MacDockEdge::Left | MacDockEdge::Right);
-        let mon_w = (mon_rect.right - mon_rect.left) as f32;
-        let mon_h = (mon_rect.bottom - mon_rect.top) as f32;
-        let pad = (8.0 * u).round();
-        let gap = (8.0 * u).round();
-
-        let (card_w, card_h, pw, ph) = if is_vertical {
-            let max_h = (mon_h - 32.0 * u).max(150.0);
-            let ch = ((max_h - pad * 2.0 - gap * (max_cards as f32 - 1.0)) / max_cards as f32)
-                .clamp(92.0 * u, 134.0 * u)
-                .round();
-            let cw = (196.0 * u).round();
-            (
-                cw,
-                ch,
-                (cw + pad * 2.0).round() as i32,
-                (ch * max_cards as f32 + gap * (max_cards as f32 - 1.0) + pad * 2.0).round() as i32,
-            )
-        } else {
-            let max_w = (mon_w - 32.0 * u).max(200.0);
-            let cw = ((max_w - pad * 2.0 - gap * (max_cards as f32 - 1.0)) / max_cards as f32)
-                .clamp(136.0 * u, 202.0 * u)
-                .round();
-            let ch = (cw * 0.72).clamp(112.0 * u, 144.0 * u).round();
-            (
-                cw,
-                ch,
-                (cw * max_cards as f32 + gap * (max_cards as f32 - 1.0) + pad * 2.0).round() as i32,
-                (ch + pad * 2.0).round() as i32,
-            )
-        };
-
-        let anchor_cx = (anchor_screen.left + anchor_screen.right) / 2;
-        let anchor_cy = (anchor_screen.top + anchor_screen.bottom) / 2;
-        let margin = (8.0 * u).round() as i32;
-        let (mut px, mut py) = match edge {
-            MacDockEdge::Bottom => (anchor_cx - pw / 2, shelf_screen.top - ph - margin),
-            MacDockEdge::Top => (anchor_cx - pw / 2, shelf_screen.bottom + margin),
-            MacDockEdge::Left => (shelf_screen.right + margin, anchor_cy - ph / 2),
-            MacDockEdge::Right => (shelf_screen.left - pw - margin, anchor_cy - ph / 2),
-        };
-        px = px.clamp(mon_rect.left + 6, (mon_rect.right - pw - 6).max(mon_rect.left + 6));
-        py = py.clamp(mon_rect.top + 6, (mon_rect.bottom - ph - 6).max(mon_rect.top + 6));
-
-        self.popup_rect = RECT {
-            left: px,
-            top: py,
-            right: px + pw,
-            bottom: py + ph,
-        };
-        self.bridge_rect = compute_thumb_bridge_rect(anchor_screen, self.popup_rect, edge);
-
-        let spec = dock_spec(theme);
-        unsafe {
-            let corner_pref = match spec.shape {
-                DockShelfShape::Chamfer | DockShelfShape::Tile => DWMWCP_DONOTROUND,
-                _ => DWMWCP_ROUND,
-            };
-            let _ = DwmSetWindowAttribute(
-                self.hwnd,
-                DWMWA_WINDOW_CORNER_PREFERENCE,
-                (&corner_pref as *const _) as *const _,
-                size_of::<windows::Win32::Graphics::Dwm::DWM_WINDOW_CORNER_PREFERENCE>() as u32,
-            );
-            let _ = SetWindowPos(
-                self.hwnd,
-                Some(HWND_TOPMOST),
-                px,
-                py,
-                pw,
-                ph,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
-            );
-            let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
-        }
-        self.visible = true;
-
-        let hdr_h = (26.0 * u).round();
-        let card_pad = (6.0 * u).round();
-        for (i, w) in windows.iter().take(max_cards).enumerate() {
-            let (cx0, cy0) = if is_vertical {
-                (pad, pad + i as f32 * (card_h + gap))
-            } else {
-                (pad + i as f32 * (card_w + gap), pad)
-            };
-            let card_rect = D2D_RECT_F {
-                left: cx0,
-                top: cy0,
-                right: cx0 + card_w,
-                bottom: cy0 + card_h,
-            };
-            let close_sz = (18.0 * u).round();
-            let close_rect = D2D_RECT_F {
-                left: card_rect.right - close_sz - 5.0 * u,
-                top: card_rect.top + (hdr_h - close_sz) * 0.5,
-                right: card_rect.right - 5.0 * u,
-                bottom: card_rect.top + (hdr_h - close_sz) * 0.5 + close_sz,
-            };
-            let thumb_rect = D2D_RECT_F {
-                left: card_rect.left + card_pad,
-                top: card_rect.top + hdr_h + 2.0 * u,
-                right: card_rect.right - card_pad,
-                bottom: card_rect.bottom - card_pad,
-            };
-
-            let mut thumb_id = 0isize;
-            unsafe {
-                if let Ok(tid) = DwmRegisterThumbnail(self.hwnd, w.hwnd) {
-                    let tw_box = (thumb_rect.right - thumb_rect.left).max(16.0);
-                    let th_box = (thumb_rect.bottom - thumb_rect.top).max(16.0);
-                    let (sw, sh) = match DwmQueryThumbnailSourceSize(tid) {
-                        Ok(sz) if sz.cx > 0 && sz.cy > 0 => (sz.cx as f32, sz.cy as f32),
-                        _ => (tw_box, th_box),
-                    };
-                    let scale = (tw_box / sw).min(th_box / sh);
-                    let rw = (sw * scale).max(12.0);
-                    let rh = (sh * scale).max(12.0);
-                    let dx = thumb_rect.left + (tw_box - rw) * 0.5;
-                    let dy = thumb_rect.top + (th_box - rh) * 0.5;
-                    let props = DWM_THUMBNAIL_PROPERTIES {
-                        dwFlags: DWM_TNP_RECTDESTINATION
-                            | DWM_TNP_VISIBLE
-                            | DWM_TNP_OPACITY
-                            | DWM_TNP_SOURCECLIENTAREAONLY,
-                        rcDestination: RECT {
-                            left: dx.round() as i32,
-                            top: dy.round() as i32,
-                            right: (dx + rw).round() as i32,
-                            bottom: (dy + rh).round() as i32,
-                        },
-                        rcSource: RECT::default(),
-                        opacity: 255,
-                        fVisible: BOOL(1),
-                        fSourceClientAreaOnly: BOOL(0),
-                    };
-                    if DwmUpdateThumbnailProperties(tid, &props).is_ok() {
-                        thumb_id = tid;
-                    } else {
-                        let _ = DwmUnregisterThumbnail(tid);
-                    }
-                }
-            }
-
-            self.cards.push(ThumbCard {
-                win_hwnd: w.hwnd,
-                title: w.title.clone(),
-                exe_path: w.exe_path.clone(),
-                aumid: w.aumid.clone(),
-                icon_hwnd: w.icon_hwnd,
-                is_iconic: w.is_iconic,
-                card_rect,
-                thumb_rect,
-                close_rect,
-                thumb_id,
-            });
-        }
-        unsafe {
-            let _ = InvalidateRect(Some(self.hwnd), None, false);
-        }
-    }
-
-    fn hit_test_client(&self, lx: f32, ly: f32) -> (Option<usize>, Option<usize>) {
-        let slop = 5.0 * self.last_u.max(1.0);
-        for (i, c) in self.cards.iter().enumerate() {
-            if lx >= c.close_rect.left - slop
-                && lx <= c.close_rect.right + slop
-                && ly >= c.close_rect.top - slop
-                && ly <= c.close_rect.bottom + slop
-            {
-                return (Some(i), Some(i));
-            }
-            if lx >= c.card_rect.left
-                && lx <= c.card_rect.right
-                && ly >= c.card_rect.top
-                && ly <= c.card_rect.bottom
-            {
-                return (Some(i), None);
-            }
-        }
-        (None, None)
-    }
-
-    unsafe fn paint(
-        &mut self,
-        d2d_shared: Option<&ID2D1Factory>,
-        dw_shared: Option<&IDWriteFactory>,
-        wic_shared: Option<&IWICImagingFactory>,
-        cfg: &AppConfig,
-        pal: &ThemePalette,
-    ) {
-        if self.hwnd.0.is_null() {
-            return;
-        }
-        let mut ps = PAINTSTRUCT::default();
-        let hdc_win = BeginPaint(self.hwnd, &mut ps);
-        if hdc_win.0.is_null() {
-            return;
-        }
-        let cw = (self.popup_rect.right - self.popup_rect.left).max(16);
-        let ch = (self.popup_rect.bottom - self.popup_rect.top).max(16);
-        let u = self.last_u;
-        let mut paint_ok = true;
-        if self.ensure_graphics(d2d_shared, dw_shared) && self.surface.ensure_size(cw, ch) {
-            if let Some(ref rt) = self.dc_rt {
-                // Resolve per-card bitmaps on THIS popup's own dc_rt to prevent D2D cross-domain errors
-                if self.icon_cache.len() > 48 {
-                    self.icon_cache.clear();
-                }
-                let card_bmps: Vec<Option<ID2D1Bitmap>> = self
-                    .cards
-                    .iter()
-                    .map(|c| {
-                        let key = c.win_hwnd.0 as isize;
-                        if let Some(cached) = self.icon_cache.get(&key) {
-                            return cached.clone();
-                        }
-                        let b = if let Some(wic) = wic_shared {
-                            let w_tmp = WinEntry {
-                                hwnd: c.win_hwnd,
-                                title: c.title.clone(),
-                                exe_path: c.exe_path.clone(),
-                                aumid: c.aumid.clone(),
-                                icon_hwnd: c.icon_hwnd,
-                                is_iconic: c.is_iconic,
-                            };
-                            load_window_bitmap(wic, rt, &w_tmp).or_else(|| {
-                                if !c.aumid.is_empty() {
-                                    load_app_bitmap_for_path(
-                                        wic,
-                                        rt,
-                                        &format!("shell:AppsFolder\\{}", c.aumid),
-                                        false,
-                                    )
-                                } else if !c.exe_path.is_empty() {
-                                    load_app_bitmap_for_path(wic, rt, &c.exe_path, false)
-                                } else {
-                                    None
-                                }
-                            })
-                        } else {
-                            None
-                        };
-                        if b.is_some() {
-                            self.icon_cache.insert(key, b.clone());
-                        }
-                        b
-                    })
-                    .collect();
-
-                let rc = RECT {
-                    left: 0,
-                    top: 0,
-                    right: cw,
-                    bottom: ch,
-                };
-                if rt.BindDC(self.surface.mem_dc, &rc).is_ok() {
-                    let spec = dock_spec(cfg.tb_theme);
-                    rt.BeginDraw();
-                    rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-                    rt.Clear(Some(&dt_rgba(spec.bg_bot.0, spec.bg_bot.1, spec.bg_bot.2, 1.0)));
-
-                    if let Ok(br) = rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None) {
-                        let full_r = D2D_RECT_F {
-                            left: 0.5,
-                            top: 0.5,
-                            right: cw as f32 - 0.5,
-                            bottom: ch as f32 - 0.5,
-                        };
-                        br.SetColor(&dt_rgba(spec.bg_mid.0, spec.bg_mid.1, spec.bg_mid.2, 0.98));
-                        rt.FillRectangle(&full_r, &br);
-                        br.SetColor(&dt_rgba(
-                            spec.rim_outer.0,
-                            spec.rim_outer.1,
-                            spec.rim_outer.2,
-                            0.85,
-                        ));
-                        rt.DrawRectangle(&full_r, &br, 1.3 * u, None);
-
-                        let hdr_h = (26.0 * u).round();
-                        for (i, c) in self.cards.iter().enumerate() {
-                            let is_hov = self.hovered_card == Some(i);
-                            let is_close_hov = self.hovered_close == Some(i);
-                            let card_rad = match spec.shape {
-                                DockShelfShape::Chamfer | DockShelfShape::Tile => 4.0 * u,
-                                _ => 8.0 * u,
-                            };
-                            let c_rr = D2D1_ROUNDED_RECT {
-                                rect: c.card_rect,
-                                radiusX: card_rad,
-                                radiusY: card_rad,
-                            };
-                            br.SetColor(&dt_rgba(
-                                spec.bg_top.0,
-                                spec.bg_top.1,
-                                spec.bg_top.2,
-                                if is_hov { 0.96 } else { 0.72 },
-                            ));
-                            rt.FillRoundedRectangle(&c_rr, &br);
-                            br.SetColor(&dt_rgba(
-                                spec.rim_outer.0,
-                                spec.rim_outer.1,
-                                spec.rim_outer.2,
-                                if is_hov { 0.92 } else { 0.36 },
-                            ));
-                            rt.DrawRoundedRectangle(&c_rr, &br, if is_hov { 1.3 * u } else { 1.0 * u }, None);
-
-                            let ico_sz = 14.0 * u;
-                            let ico_r = D2D_RECT_F {
-                                left: c.card_rect.left + 6.0 * u,
-                                top: c.card_rect.top + (hdr_h - ico_sz) * 0.5,
-                                right: c.card_rect.left + 6.0 * u + ico_sz,
-                                bottom: c.card_rect.top + (hdr_h - ico_sz) * 0.5 + ico_sz,
-                            };
-                            if let Some(Some(ref bmp)) = card_bmps.get(i) {
-                                rt.DrawBitmap(
-                                    bmp,
-                                    Some(&ico_r),
-                                    1.0,
-                                    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
-                                    None,
-                                );
-                            }
-
-                            if let Some(ref tft) = self.tf_title {
-                                br.SetColor(&rgba(
-                                    pal.text_primary.0,
-                                    pal.text_primary.1,
-                                    pal.text_primary.2,
-                                    0.95,
-                                ));
-                                let tr = D2D_RECT_F {
-                                    left: ico_r.right + 5.0 * u,
-                                    top: c.card_rect.top + 1.0 * u,
-                                    right: c.close_rect.left - 4.0 * u,
-                                    bottom: c.card_rect.top + hdr_h,
-                                };
-                                let title_txt = if c.is_iconic {
-                                    format!("{} (Min)", c.title)
-                                } else {
-                                    c.title.clone()
-                                };
-                                let wt = to_wide(&truncate_title(&title_txt, 22));
-                                let len = wt.len().saturating_sub(1);
-                                rt.DrawText(
-                                    &wt[..len],
-                                    tft,
-                                    &tr,
-                                    &br,
-                                    windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_CLIP,
-                                    windows::Win32::Graphics::DirectWrite::DWRITE_MEASURING_MODE_NATURAL,
-                                );
-                            }
-
-                            if is_close_hov {
-                                br.SetColor(&rgba(222, 60, 62, 0.90));
-                                let xrr = D2D1_ROUNDED_RECT {
-                                    rect: c.close_rect,
-                                    radiusX: 4.0 * u,
-                                    radiusY: 4.0 * u,
-                                };
-                                rt.FillRoundedRectangle(&xrr, &br);
-                            }
-                            let x_pad = 5.0 * u;
-                            br.SetColor(&if is_close_hov {
-                                rgba(255, 255, 255, 0.98)
-                            } else {
-                                rgba(pal.text_muted.0, pal.text_muted.1, pal.text_muted.2, 0.85)
-                            });
-                            rt.DrawLine(
-                                Vector2 { X: c.close_rect.left + x_pad, Y: c.close_rect.top + x_pad },
-                                Vector2 { X: c.close_rect.right - x_pad, Y: c.close_rect.bottom - x_pad },
-                                &br,
-                                1.35 * u,
-                                None,
-                            );
-                            rt.DrawLine(
-                                Vector2 { X: c.close_rect.right - x_pad, Y: c.close_rect.top + x_pad },
-                                Vector2 { X: c.close_rect.left + x_pad, Y: c.close_rect.bottom - x_pad },
-                                &br,
-                                1.35 * u,
-                                None,
-                            );
-
-                            let matte_col = if spec.light_mode_paper {
-                                rgba(226, 220, 206, 0.95)
-                            } else {
-                                dt_rgba(spec.bg_bot.0, spec.bg_bot.1, spec.bg_bot.2, 0.96)
-                            };
-                            br.SetColor(&matte_col);
-                            rt.FillRoundedRectangle(
-                                &D2D1_ROUNDED_RECT {
-                                    rect: c.thumb_rect,
-                                    radiusX: 4.0 * u,
-                                    radiusY: 4.0 * u,
-                                },
-                                &br,
-                            );
-                            if c.thumb_id == 0 {
-                                if let Some(Some(ref bmp)) = card_bmps.get(i) {
-                                    let f_sz = 38.0 * u;
-                                    let cx = (c.thumb_rect.left + c.thumb_rect.right) * 0.5;
-                                    let cy = (c.thumb_rect.top + c.thumb_rect.bottom) * 0.5;
-                                    let f_r = D2D_RECT_F {
-                                        left: cx - f_sz * 0.5,
-                                        top: cy - f_sz * 0.5,
-                                        right: cx + f_sz * 0.5,
-                                        bottom: cy + f_sz * 0.5,
-                                    };
-                                    rt.DrawBitmap(
-                                        bmp,
-                                        Some(&f_r),
-                                        0.92,
-                                        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
-                                        None,
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    if rt.EndDraw(None, None).is_err() {
-                        paint_ok = false;
-                    }
-                }
-            }
-            if paint_ok {
-                let _ = BitBlt(hdc_win, 0, 0, cw, ch, Some(self.surface.mem_dc), 0, 0, SRCCOPY);
-            } else {
-                if let Some(ref rt) = self.dc_rt {
-                            crate::dock_themes::evict_luxury_hud_rt(rt);
-                }
-                self.dc_rt = None;
-                self.icon_cache.clear();
-            }
-        }
-        let _ = EndPaint(self.hwnd, &ps);
     }
 }
 
@@ -2063,11 +1285,6 @@ pub struct MacDockEngine {
     wheel_accum: i32,
     wheel_last_at: Option<Instant>,
 
-    thumb_popup: DockThumbPopup,
-    thumb_owner_hwnd: HWND,
-    hover_dwell_pane: HWND,
-    hover_dwell_key: String,
-    hover_dwell_since: Option<Instant>,
     last_active_app_hwnd: HWND,
     stable_group_order: Vec<String>,
     active_menu_target: (HWND, RECT),
@@ -2336,19 +1553,11 @@ pub(crate) fn dock_tray_battery_shimmer_flags(
     (actively_charging, bat_low)
 }
 
-fn compute_dock_timer_ms(
-    fast_active: bool,
-    hover_active: bool,
-    thumb_vis: bool,
-    ambient_idle: bool,
-    anim_fps: u32,
-) -> u32 {
+fn compute_dock_timer_ms(fast_active: bool, hover_active: bool, anim_fps: u32, ) -> u32 {
     let dock_fps = AppConfig::clamp_anim_fps(anim_fps).max(AppConfig::MIN_DOCK_FPS);
     let frame_ms = AppConfig::anim_frame_ms_for(dock_fps);
     if fast_active || hover_active || ambient_idle {
         frame_ms
-    } else if thumb_vis {
-        (frame_ms * 2).clamp(40, 80)
     } else {
         0
     }
@@ -2436,11 +1645,6 @@ impl MacDockEngine {
             vol_osd_until: None,
             wheel_accum: 0,
             wheel_last_at: None,
-            thumb_popup: DockThumbPopup::new(hinst),
-            thumb_owner_hwnd: HWND::default(),
-            hover_dwell_pane: HWND::default(),
-            hover_dwell_key: String::new(),
-            hover_dwell_since: None,
             last_active_app_hwnd: HWND::default(),
             stable_group_order: Vec::new(),
             active_menu_target: (
@@ -2529,10 +1733,6 @@ impl MacDockEngine {
             return None;
         }
         self.panes.iter().position(|p| p.top_hwnd == hwnd)
-    }
-
-    pub fn thumb_hwnd(&self) -> HWND {
-        self.thumb_popup.hwnd
     }
 
     pub fn shell_hook_msg(&self) -> u32 {
@@ -3087,7 +2287,6 @@ impl MacDockEngine {
         if self.panes.is_empty()
             || self.dirty_windows
             || self.menu_open
-            || self.hover_dwell_since.is_some()
             || !self.bounce_until.is_empty()
             || !self.pop_until.is_empty()
             || !self.flashing_hwnds.is_empty()
@@ -3254,9 +2453,6 @@ impl MacDockEngine {
                 bat_chg,
                 bat_low,
             );
-        let dwell_waiting = self.hover_dwell_since.is_some()
-            && cfg.dock_hover_preview_enabled()
-            && !self.thumb_popup.visible;
         let mut fast_16 = bouncing
             || osd_active
             || tray_reactive
@@ -3280,13 +2476,7 @@ impl MacDockEngine {
                 }
             }
         }
-        compute_dock_timer_ms(
-            fast_16,
-            slow_33,
-            self.thumb_popup.visible,
-            ambient_idle,
-            dock_fps,
-        )
+        compute_dock_timer_ms(fast_16, slow_33, ambient_idle, dock_fps)
     }
 
     fn ensure_graphics(&mut self) -> bool {
@@ -3455,15 +2645,6 @@ impl MacDockEngine {
             next.push(pane);
         }
         for mut unused in old {
-            if self.thumb_owner_hwnd == unused.hwnd {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
-            }
-            if self.hover_dwell_pane == unused.hwnd {
-                self.hover_dwell_pane = HWND::default();
-                self.hover_dwell_since = None;
-                self.hover_dwell_key.clear();
-            }
             let was_prim = unused.is_primary;
             unused.destroy(was_prim);
         }
@@ -3480,9 +2661,6 @@ impl MacDockEngine {
             }
         }
         self.top_popover.destroy();
-        self.thumb_popup.destroy();
-        self.thumb_owner_hwnd = HWND::default();
-        self.hover_dwell_pane = HWND::default();
         for mut pane in self.panes.drain(..) {
             let was_prim = pane.is_primary;
             pane.destroy(was_prim);
@@ -3501,8 +2679,6 @@ impl MacDockEngine {
         self.last_app_click.clear();
         self.flashing_hwnds.clear();
         self.vol_osd_until = None;
-        self.hover_dwell_since = None;
-        self.hover_dwell_key.clear();
         self.stable_group_order.clear();
     }
 
@@ -4307,9 +3483,6 @@ impl MacDockEngine {
                     && pt.x <= pane.mon_rect.right
                     && pt.y >= pane.mon_rect.bottom - stacked_lift_px - (10.0 * u).round() as i32
                     && pt.y <= pane.mon_rect.bottom));
-        let thumb_owned = self.thumb_owner_hwnd == pane.hwnd;
-        let in_thumb = thumb_owned && got_cursor && docked_open && self.thumb_popup.contains_point(pt);
-        let in_bridge = thumb_owned && got_cursor && docked_open && self.thumb_popup.in_bridge(pt);
         if got_cursor {
             let was_in = pane.cursor_in_dock;
             pane.cursor_in_dock = in_band;
@@ -4322,7 +3495,7 @@ impl MacDockEngine {
                 pane.hover_entered_at = None;
                 pane.tooltip_shown_after_dwell = false;
             }
-            if in_band_raw || tray_ov_open || in_thumb || in_bridge || in_stacked_bar {
+            if in_band_raw || tray_ov_open || in_stacked_bar {
                 pane.last_inside_time = Some(now);
             }
         }
@@ -4347,14 +3520,14 @@ impl MacDockEngine {
                     self.menu_open
                         || tray_ov_open
                         || on_edge
-                        || (docked_open && (in_band_raw || in_thumb || in_bridge || in_stacked_bar))
+                        || (docked_open && (in_band_raw || in_stacked_bar))
                 }
                 MacDockHideMode::SmartAutoHide => {
                     !has_maximized_or_fullscreen_on_monitor(pane.mon_rect)
                         || self.menu_open
                         || tray_ov_open
                         || on_edge
-                        || (docked_open && (in_band_raw || in_thumb || in_bridge || in_stacked_bar))
+                        || (docked_open && (in_band_raw || in_stacked_bar))
                 }
             }
         };
@@ -4380,15 +3553,6 @@ impl MacDockEngine {
         }
 
         if pane.slide_t <= 0.005 && !want_visible {
-            if thumb_owned {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
-            }
-            if self.hover_dwell_pane == pane.hwnd {
-                self.hover_dwell_pane = HWND::default();
-                self.hover_dwell_since = None;
-                self.hover_dwell_key.clear();
-            }
             if pane.window_shown {
                 pane.liquid_backdrop.hide();
                 unsafe {
@@ -4405,7 +3569,7 @@ impl MacDockEngine {
         }
 
         let target_hover = if cfg.tb_hover_react
-            && (pane.cursor_in_dock || in_thumb || in_bridge)
+            && pane.cursor_in_dock
             && pane.slide_t > 0.45
         {
             1.0
@@ -6017,148 +5181,6 @@ impl MacDockEngine {
                 ((mouse_rel + pane.last_dock_span * 0.5) / pane.last_dock_span).clamp(0.0, 1.0);
         }
 
-        // Update Live DWM Thumbnail Hover Popup BEFORE rendering so the pane paints at most once per tick
-        let was_thumb_vis = self.thumb_popup.visible;
-        let was_thumb_key = if was_thumb_vis {
-            Some(self.thumb_popup.slot_key.clone())
-        } else {
-            None
-        };
-        if !cfg.dock_hover_preview_enabled() || self.menu_open || !pane.window_shown || pane.slide_t < 0.70 {
-            if self.thumb_owner_hwnd == pane.hwnd {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
-            }
-            if self.hover_dwell_pane == pane.hwnd {
-                self.hover_dwell_pane = HWND::default();
-                self.hover_dwell_since = None;
-                self.hover_dwell_key.clear();
-            }
-        } else {
-            let mut preview_target: Option<(String, Vec<WinEntry>, RECT)> = None;
-            if in_band {
-                if let Some(hidx) = pane.hovered_idx {
-                    if let (Some(slot), Some(item)) =
-                        (self.slots.get(hidx).cloned(), pane.layout.get(hidx).cloned())
-                    {
-                        match &slot {
-                            DockSlotKind::PinnedApp { windows, .. }
-                            | DockSlotKind::RunningApp { windows, .. }
-                                if !windows.is_empty() =>
-                            {
-                                let key = self
-                                    .slot_keys
-                                    .get(hidx)
-                                    .cloned()
-                                    .unwrap_or_else(|| slot_id_key(&slot));
-                                let anchor = RECT {
-                                    left: pane.canvas_rect.left + item.slot_rect.left.round() as i32,
-                                    top: pane.canvas_rect.top + item.slot_rect.top.round() as i32,
-                                    right: pane.canvas_rect.left + item.slot_rect.right.round() as i32,
-                                    bottom: pane.canvas_rect.top + item.slot_rect.bottom.round() as i32,
-                                };
-                                preview_target = Some((key, windows.clone(), anchor));
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-            }
-            match decide_thumb_hover_action(
-                in_thumb,
-                in_band,
-                in_bridge,
-                preview_target.is_some(),
-                pane.hovered_idx.is_some(),
-            ) {
-                ThumbHoverAction::KeepStable => {
-                    // Cursor is inside the thumbnail popup itself, or crossing the open corridor
-                    // between the dock and the popup without hovering a different dock slot.
-                }
-                ThumbHoverAction::SwitchOrOpen => {
-                    if let Some((key, windows, anchor)) = preview_target {
-                        if !cfg.dock_hover_preview_enabled() {
-                            if self.hover_dwell_pane == pane.hwnd {
-                                self.hover_dwell_pane = HWND::default();
-                                self.hover_dwell_key.clear();
-                                self.hover_dwell_since = None;
-                            }
-                            if self.thumb_owner_hwnd == pane.hwnd {
-                                self.thumb_popup.hide();
-                                self.thumb_owner_hwnd = HWND::default();
-                            }
-                        } else {
-                            if self.hover_dwell_key != key || self.hover_dwell_pane != pane.hwnd {
-                                self.hover_dwell_pane = pane.hwnd;
-                                self.hover_dwell_key = key.clone();
-                                self.hover_dwell_since = Some(now);
-                            }
-                            let same_slot_open = should_keep_same_thumb_open(
-                                self.thumb_popup.visible,
-                                self.thumb_owner_hwnd == pane.hwnd,
-                                &self.thumb_popup.slot_key,
-                                &key,
-                            );
-                            if !same_slot_open
-                                && self.thumb_popup.visible
-                                && self.thumb_owner_hwnd == pane.hwnd
-                            {
-                                // Moving onto a different active app closes the previous app's
-                                // thumbnail so its name tooltip appears and the full dwell delay restarts.
-                                self.thumb_popup.hide();
-                            }
-                            let dwell_elapsed =
-                                self.hover_dwell_since.map(|t| now.duration_since(t));
-                            if is_thumb_dwell_ready(
-                                cfg.dock_thumb_delay_ms,
-                                same_slot_open,
-                                dwell_elapsed,
-                            ) {
-                                self.open_thumb_popup_for_pane(pane, &key, &windows, anchor, cfg);
-                            }
-                        }
-                    }
-                }
-                ThumbHoverAction::HideNow => {
-                    if self.hover_dwell_pane == pane.hwnd {
-                        self.hover_dwell_pane = HWND::default();
-                        self.hover_dwell_key.clear();
-                        self.hover_dwell_since = None;
-                    }
-                    if self.thumb_owner_hwnd == pane.hwnd {
-                        self.thumb_popup.hide();
-                        self.thumb_owner_hwnd = HWND::default();
-                    }
-                }
-                ThumbHoverAction::ExpireGrace => {
-                    let expired = (!self.thumb_popup.visible && !in_band)
-                        || pane
-                            .last_inside_time
-                            .map(|t| now.duration_since(t) > Duration::from_millis(180))
-                            .unwrap_or(true);
-                    if expired {
-                        if self.hover_dwell_pane == pane.hwnd {
-                            self.hover_dwell_pane = HWND::default();
-                            self.hover_dwell_key.clear();
-                            self.hover_dwell_since = None;
-                        }
-                        if self.thumb_owner_hwnd == pane.hwnd {
-                            self.thumb_popup.hide();
-                            self.thumb_owner_hwnd = HWND::default();
-                        }
-                    }
-                }
-            }
-        }
-        let now_thumb_key = if self.thumb_popup.visible {
-            Some(self.thumb_popup.slot_key.as_str())
-        } else {
-            None
-        };
-        if was_thumb_vis != self.thumb_popup.visible || was_thumb_key.as_deref() != now_thumb_key {
-            pane.dirty_paint = true;
-        }
-
         let live_ambient_pane =
             is_ambient_animated_cfg(cfg) && pane.window_shown && pane.slide_t > 0.25;
         if pane.dirty_paint
@@ -6169,43 +5191,6 @@ impl MacDockEngine {
             self.render_pane(pane, cfg, shelf_rect_f);
             pane.dirty_paint = false;
         }
-    }
-
-    fn open_thumb_popup_for_pane(
-        &mut self,
-        pane: &DockMonitorPane,
-        key: &str,
-        windows: &[WinEntry],
-        anchor: RECT,
-        cfg: &AppConfig,
-    ) {
-        let wing_top_s = pane
-            .hud_wing_local
-            .as_ref()
-            .map(|(r, _, _)| pane.canvas_rect.top + r.top.round() as i32)
-            .unwrap_or(pane.shelf_rect.top);
-        let wing_bot_s = pane
-            .hud_wing_local
-            .as_ref()
-            .map(|(r, _, _)| pane.canvas_rect.top + r.bottom.round() as i32)
-            .unwrap_or(pane.shelf_rect.bottom);
-        let eff_shelf = RECT {
-            left: pane.shelf_rect.left,
-            top: pane.shelf_rect.top.min(wing_top_s),
-            right: pane.shelf_rect.right,
-            bottom: pane.shelf_rect.bottom.max(wing_bot_s),
-        };
-        self.thumb_owner_hwnd = pane.hwnd;
-        self.thumb_popup.show_for_slot(
-            key,
-            windows,
-            anchor,
-            eff_shelf,
-            cfg.mac_dock_edge,
-            pane.mon_rect,
-            cfg.tb_theme,
-            pane.dpi_u,
-        );
     }
 
     pub fn handle_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
@@ -6470,8 +5455,6 @@ impl MacDockEngine {
                     let dist = ((lx - drag.start_x).hypot(ly - drag.start_y)).abs();
                     if !drag.dragging && dist >= 8.0 * u {
                         drag.dragging = true;
-                        self.thumb_popup.hide();
-                        self.thumb_owner_hwnd = HWND::default();
                         unsafe {
                             let _ = SetCapture(hwnd);
                         }
@@ -6534,152 +5517,12 @@ impl MacDockEngine {
             && self.panes[pi].window_shown
             && self.panes[pi].slide_t >= 0.12
             && self.panes[pi].is_point_in_dock_band(pt, pane_edge_lv, spec.layout, hud_wing_h, dpi_u);
-        let thumb_owned = self.thumb_owner_hwnd == hwnd;
-        let in_thumb = thumb_owned && got && self.thumb_popup.contains_point(pt);
-        let in_bridge = thumb_owned && got && self.thumb_popup.in_bridge(pt);
         if !in_band {
             self.panes[pi].cursor_in_dock = false;
             self.panes[pi].hover_entered_at = None;
             self.panes[pi].tooltip_shown_after_dwell = false;
-            if !in_thumb && !in_bridge {
-                self.panes[pi].hovered_idx = None;
-            }
+            self.panes[pi].hovered_idx = None;
             self.panes[pi].dirty_paint = true;
-        }
-    }
-
-    pub fn handle_thumb_set_cursor(&self) -> LRESULT {
-        unsafe {
-            let cur = if self.thumb_popup.hovered_card.is_some() {
-                IDC_HAND
-            } else {
-                IDC_ARROW
-            };
-            let _ = SetCursor(LoadCursorW(None, cur).ok());
-        }
-        LRESULT(1)
-    }
-
-    pub fn handle_thumb_paint(&mut self, cfg: &AppConfig) {
-        let pal = effective_menu_bar_palette(cfg);
-        unsafe {
-            self.thumb_popup.paint(
-                self.d2d.as_ref(),
-                self.dw.as_ref(),
-                self.wic.as_ref(),
-                cfg,
-                &pal,
-            );
-        }
-    }
-
-    pub fn handle_thumb_mouse_move(&mut self, cfg: &AppConfig) {
-        if !self.thumb_popup.tracking_leave && !self.thumb_popup.hwnd.0.is_null() {
-            let mut tme = TRACKMOUSEEVENT {
-                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
-                dwFlags: TME_LEAVE,
-                hwndTrack: self.thumb_popup.hwnd,
-                dwHoverTime: 0,
-            };
-            unsafe {
-                if TrackMouseEvent(&mut tme).is_ok() {
-                    self.thumb_popup.tracking_leave = true;
-                }
-            }
-        }
-        let mut pt = POINT::default();
-        if unsafe { GetCursorPos(&mut pt).is_ok() } {
-            if let Some(pi) = self.pane_idx_for_hwnd(self.thumb_owner_hwnd) {
-                self.panes[pi].last_inside_time = Some(Instant::now());
-            }
-            let lx = (pt.x - self.thumb_popup.popup_rect.left) as f32;
-            let ly = (pt.y - self.thumb_popup.popup_rect.top) as f32;
-            let (hc, hx) = self.thumb_popup.hit_test_client(lx, ly);
-            if hc != self.thumb_popup.hovered_card || hx != self.thumb_popup.hovered_close {
-                self.thumb_popup.hovered_card = hc;
-                self.thumb_popup.hovered_close = hx;
-                unsafe {
-                    let _ = InvalidateRect(Some(self.thumb_popup.hwnd), None, false);
-                }
-            }
-        }
-        let _ = cfg;
-    }
-
-    pub fn handle_thumb_mouse_leave(&mut self, cfg: &AppConfig) {
-        self.thumb_popup.tracking_leave = false;
-        self.thumb_popup.hovered_card = None;
-        self.thumb_popup.hovered_close = None;
-        if !self.thumb_popup.hwnd.0.is_null() {
-            unsafe {
-                let _ = InvalidateRect(Some(self.thumb_popup.hwnd), None, false);
-            }
-        }
-        self.tick(cfg);
-    }
-
-    pub fn handle_thumb_lbutton_down(&mut self, lx: f32, ly: f32) {
-        let (hc, hx) = self.thumb_popup.hit_test_client(lx, ly);
-        self.thumb_popup.pressed_card = hc;
-        self.thumb_popup.pressed_close = hx;
-    }
-
-    pub fn handle_thumb_lbutton_up(&mut self, lx: f32, ly: f32, cfg: &AppConfig) -> MacDockAction {
-        let (pc, px) = (
-            self.thumb_popup.pressed_card.take(),
-            self.thumb_popup.pressed_close.take(),
-        );
-        let (hc, hx) = self.thumb_popup.hit_test_client(lx, ly);
-        let close_idx = hx.or_else(|| if hc.is_some() && hc == px { px } else { None });
-        if let Some(ci) = close_idx {
-            if let Some(card) = self.thumb_popup.cards.get(ci) {
-                let target_hwnd = card.win_hwnd;
-                self.flashing_hwnds.remove(&(target_hwnd.0 as isize));
-                let closed_ok = close_window_gracefully(target_hwnd);
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
-                if !closed_ok {
-                    // Target is an elevated Administrator window (e.g. Task Manager) protected by
-                    // Windows UIPI; bring it forward so the user can interact with or close it directly.
-                    bring_window_to_front(target_hwnd);
-                }
-                self.dirty_windows = true;
-                self.mark_dirty_paint();
-                self.tick(cfg);
-            }
-            return MacDockAction::None;
-        }
-        if let Some(ci) = hc.or(pc) {
-            if let Some(card) = self.thumb_popup.cards.get(ci) {
-                let target_hwnd = card.win_hwnd;
-                self.flashing_hwnds.remove(&(target_hwnd.0 as isize));
-                let s_key = self.thumb_popup.slot_key.clone();
-                if !s_key.is_empty() {
-                    self.last_app_click.insert(s_key, Instant::now());
-                }
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
-                bring_window_to_front(target_hwnd);
-                self.dirty_windows = true;
-                self.mark_dirty_paint();
-            }
-        }
-        MacDockAction::None
-    }
-
-    pub fn handle_thumb_mbutton_up(&mut self, lx: f32, ly: f32, cfg: &AppConfig) {
-        let (hc, _) = self.thumb_popup.hit_test_client(lx, ly);
-        if let Some(ci) = hc {
-            if let Some(card) = self.thumb_popup.cards.get(ci) {
-                let target_hwnd = card.win_hwnd;
-                self.flashing_hwnds.remove(&(target_hwnd.0 as isize));
-                let _ = close_window_gracefully(target_hwnd);
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
-                self.dirty_windows = true;
-                self.mark_dirty_paint();
-                self.tick(cfg);
-            }
         }
     }
 
@@ -7170,8 +6013,6 @@ impl MacDockEngine {
                     return self.show_empty_dock_menu(POINT { x: anchor_x, y: anchor_y }, cfg);
                 }
                 CleanTopBarItem::HiddenTray => {
-                    self.thumb_popup.hide();
-                    self.thumb_owner_hwnd = HWND::default();
                     self.top_popover.hide();
                     let anchor_rc = slot_rect_opt
                         .map(|r| RECT {
@@ -7334,8 +6175,6 @@ impl MacDockEngine {
         let id_key = slot_id_key(&slot);
         match slot {
             DockSlotKind::StartLauncher => {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 if cfg.mac_dock_bounce {
                     self.pop_until
                         .insert(id_key, Instant::now() + Duration::from_millis(180));
@@ -7344,8 +6183,6 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::SearchButton => {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 if cfg.mac_dock_bounce {
                     self.pop_until
                         .insert(id_key, Instant::now() + Duration::from_millis(180));
@@ -7354,8 +6191,6 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::TaskViewButton | DockSlotKind::ActiveAppChip { .. } => {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 if cfg.mac_dock_bounce {
                     self.pop_until
                         .insert(id_key, Instant::now() + Duration::from_millis(180));
@@ -7364,9 +6199,7 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::HiddenTrayChevron => {
-                self.thumb_popup.hide();
                 self.top_popover.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 self.panes[pi].hovered_idx = None;
                 self.mark_dirty_paint();
                 if cfg.mac_dock_bounce {
@@ -7400,9 +6233,7 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::EmojiButton => {
-                self.thumb_popup.hide();
                 self.top_popover.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 self.panes[pi].hovered_idx = None;
                 self.mark_dirty_paint();
                 if cfg.mac_dock_bounce {
@@ -7415,9 +6246,7 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::InputIndicator { .. } => {
-                self.thumb_popup.hide();
                 self.top_popover.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 self.panes[pi].hovered_idx = None;
                 self.mark_dirty_paint();
                 if cfg.mac_dock_bounce {
@@ -7429,8 +6258,6 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::TrayStatusCluster => {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 self.panes[pi].hovered_idx = None;
                 self.mark_dirty_paint();
                 if cfg.mac_dock_bounce {
@@ -7460,8 +6287,6 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::ClockModule { .. } => {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 self.panes[pi].hovered_idx = None;
                 self.mark_dirty_paint();
                 if cfg.mac_dock_bounce {
@@ -7483,8 +6308,6 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::ShowDesktopSliver => {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 if cfg.mac_dock_bounce {
                     self.pop_until
                         .insert(id_key, Instant::now() + Duration::from_millis(180));
@@ -7493,15 +6316,11 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::StudioLauncher => {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 self.pop_until
                     .insert(id_key, Instant::now() + Duration::from_millis(180));
                 MacDockAction::OpenSettingsDock
             }
             DockSlotKind::TrashBin { .. } => {
-                self.thumb_popup.hide();
-                self.thumb_owner_hwnd = HWND::default();
                 self.pop_until
                     .insert(id_key, Instant::now() + Duration::from_millis(180));
                 launch_app_path("shell:RecycleBinFolder");
@@ -7545,36 +6364,7 @@ impl MacDockEngine {
                         }
                         launch_app_path(&path);
                     }
-                } else if windows.len() >= 2 {
-                    if within_dblclk
-                        || (self.thumb_popup.visible
-                            && self.thumb_owner_hwnd == hwnd
-                            && self.thumb_popup.slot_key == id_key)
-                    {
-                        self.thumb_popup.hide();
-                        self.thumb_owner_hwnd = HWND::default();
-                        activate_or_toggle_windows(&windows);
-                    } else if let Some(item) = self.panes[pi].layout.iter().find(|it| it.slot_idx == idx).cloned() {
-                        let pane = self.panes[pi].mon_rect;
-                        let _ = pane;
-                        let anchor = RECT {
-                            left: self.panes[pi].canvas_rect.left + item.slot_rect.left.round() as i32,
-                            top: self.panes[pi].canvas_rect.top + item.slot_rect.top.round() as i32,
-                            right: self.panes[pi].canvas_rect.left + item.slot_rect.right.round() as i32,
-                            bottom: self.panes[pi].canvas_rect.top + item.slot_rect.bottom.round() as i32,
-                        };
-                        let panes = std::mem::take(&mut self.panes);
-                        self.open_thumb_popup_for_pane(&panes[pi], &id_key, &windows, anchor, cfg);
-                        self.panes = panes;
-                    } else {
-                        activate_or_toggle_windows(&windows);
-                    }
-                    self.pop_until
-                        .insert(id_key, Instant::now() + Duration::from_millis(180));
-                    self.dirty_windows = true;
                 } else {
-                    self.thumb_popup.hide();
-                    self.thumb_owner_hwnd = HWND::default();
                     self.pop_until
                         .insert(id_key, Instant::now() + Duration::from_millis(180));
                     activate_or_toggle_windows(&windows);
@@ -7586,15 +6376,6 @@ impl MacDockEngine {
                 for w in &windows {
                     self.flashing_hwnds.remove(&(w.hwnd.0 as isize));
                 }
-                if self.last_app_click.len() > 64 {
-                    self.last_app_click.clear();
-                }
-                let within_dblclk = self
-                    .last_app_click
-                    .get(&id_key)
-                    .map(|t| t.elapsed() < Duration::from_millis(650))
-                    .unwrap_or(false);
-                self.last_app_click.insert(id_key.clone(), Instant::now());
                 let target = running_launch_target(&exe_path, &windows);
                 if ctrl_held && shift_held && !target.is_empty() {
                     unsafe { run_as_admin(&target); }
@@ -7602,34 +6383,7 @@ impl MacDockEngine {
                     self.pop_until
                         .insert(id_key, Instant::now() + Duration::from_millis(180));
                     launch_app_path(&target);
-                } else if windows.len() >= 2 {
-                    if within_dblclk
-                        || (self.thumb_popup.visible
-                            && self.thumb_owner_hwnd == hwnd
-                            && self.thumb_popup.slot_key == id_key)
-                    {
-                        self.thumb_popup.hide();
-                        self.thumb_owner_hwnd = HWND::default();
-                        activate_or_toggle_windows(&windows);
-                    } else if let Some(item) = self.panes[pi].layout.iter().find(|it| it.slot_idx == idx).cloned() {
-                        let anchor = RECT {
-                            left: self.panes[pi].canvas_rect.left + item.slot_rect.left.round() as i32,
-                            top: self.panes[pi].canvas_rect.top + item.slot_rect.top.round() as i32,
-                            right: self.panes[pi].canvas_rect.left + item.slot_rect.right.round() as i32,
-                            bottom: self.panes[pi].canvas_rect.top + item.slot_rect.bottom.round() as i32,
-                        };
-                        let panes = std::mem::take(&mut self.panes);
-                        self.open_thumb_popup_for_pane(&panes[pi], &id_key, &windows, anchor, cfg);
-                        self.panes = panes;
-                    } else {
-                        activate_or_toggle_windows(&windows);
-                    }
-                    self.pop_until
-                        .insert(id_key, Instant::now() + Duration::from_millis(180));
-                    self.dirty_windows = true;
                 } else {
-                    self.thumb_popup.hide();
-                    self.thumb_owner_hwnd = HWND::default();
                     self.pop_until
                         .insert(id_key, Instant::now() + Duration::from_millis(180));
                     activate_or_toggle_windows(&windows);
@@ -8032,9 +6786,7 @@ impl MacDockEngine {
         let hit = self.panes[pi].hit_slot_at_client(client_x, client_y);
         self.active_menu_target = (hwnd, self.panes[pi].mon_rect);
 
-        // Hide hover tooltip and thumbnail preview immediately and anchor menu outside shelf & wing
-        self.thumb_popup.hide();
-        self.thumb_owner_hwnd = HWND::default();
+        // Hide hover tooltip and anchor menu outside shelf & wing
         self.menu_open = true;
         self.panes[pi].dirty_paint = true;
         self.tick(cfg);
@@ -12515,12 +11267,7 @@ impl MacDockEngine {
                         .iter()
                         .find(|it| it.slot_idx == hidx && !it.is_divider && !it.is_spacer)
                     {
-                        if hitem.inline_alpha < 0.45
-                            && !(self.thumb_popup.visible
-                                && self.thumb_owner_hwnd == pane.hwnd
-                                && hitem.has_windows)
-                            && !hitem.label.trim().is_empty()
-                        {
+                        if hitem.inline_alpha < 0.45 && !hitem.label.trim().is_empty() {
                             self.draw_tooltip_pill_for_pane(
                                 pane,
                                 rt,
@@ -14221,31 +12968,6 @@ fn resolve_effective_dock_active_hwnd(
     raw_fg
 }
 
-fn should_keep_same_thumb_open(
-    popup_visible: bool,
-    same_owner_pane: bool,
-    open_slot_key: &str,
-    hovered_slot_key: &str,
-) -> bool {
-    popup_visible && same_owner_pane && open_slot_key == hovered_slot_key
-}
-
-fn is_thumb_dwell_ready(
-    delay_ms: u16,
-    already_open_on_slot: bool,
-    dwell_elapsed: Option<Duration>,
-) -> bool {
-    if delay_ms == 0 {
-        return false;
-    }
-    if already_open_on_slot {
-        return true;
-    }
-    dwell_elapsed
-        .map(|d| d >= Duration::from_millis(delay_ms as u64))
-        .unwrap_or(false)
-}
-
 fn dock_safe_max_scale(
     cfg: &AppConfig,
     spec: &DockVisualSpec,
@@ -14489,7 +13211,7 @@ fn bring_window_to_front(hwnd: HWND) {
             let _ = AttachThreadInput(cur_tid, fg_tid, false);
         }
         // Official Windows Alt+Tab activation fallback: reliably restores minimized windows and
-        // activates UWP/Electron/background apps even from our WS_EX_NOACTIVATE dock & thumb popup!
+        // activates UWP/Electron/background apps even from our WS_EX_NOACTIVATE dock!
         if IsIconic(hwnd).as_bool() || GetForegroundWindow() != target {
             SwitchToThisWindow(target, true);
         }
@@ -21592,83 +20314,6 @@ mod tests {
     }
 
     #[test]
-    fn thumb_bridge_corridor_never_swallows_adjacent_dock_icons() {
-        let anchor_a = RECT { left: 900, top: 1020, right: 944, bottom: 1064 };
-        let popup_a = RECT { left: 720, top: 860, right: 1124, bottom: 1004 };
-        let br = compute_thumb_bridge_rect(anchor_a, popup_a, MacDockEdge::Bottom);
-        // Point in the open air gap between App A and its popup is inside the bridge
-        let gap_pt = POINT { x: 922, y: 1012 };
-        assert!(
-            gap_pt.x >= br.left && gap_pt.x <= br.right && gap_pt.y >= br.top && gap_pt.y <= br.bottom,
-            "Air-gap point between hovered icon and popup must stay in bridge corridor"
-        );
-        // Center of adjacent App B icon right next to App A must NOT be swallowed by bridge_rect
-        let adj_app_b = POINT { x: 970, y: 1042 };
-        assert!(
-            !(adj_app_b.x >= br.left && adj_app_b.x <= br.right && adj_app_b.y >= br.top && adj_app_b.y <= br.bottom),
-            "Adjacent dock icon center must not be locked inside previous app's bridge_rect"
-        );
-
-        // Verify Top / Left / Right edges similarly exclude adjacent icon centers
-        let top_a = RECT { left: 900, top: 12, right: 944, bottom: 56 };
-        let top_p = RECT { left: 720, top: 70, right: 1124, bottom: 214 };
-        let br_top = compute_thumb_bridge_rect(top_a, top_p, MacDockEdge::Top);
-        assert!(br_top.top >= top_a.bottom - 4 && br_top.bottom >= top_p.top);
-        assert!(34 < br_top.top, "Adjacent top-dock icon center must remain above bridge");
-
-        let left_a = RECT { left: 12, top: 500, right: 56, bottom: 544 };
-        let left_p = RECT { left: 70, top: 380, right: 270, bottom: 660 };
-        let br_left = compute_thumb_bridge_rect(left_a, left_p, MacDockEdge::Left);
-        assert!(br_left.left >= left_a.right - 4 && br_left.right >= left_p.left);
-        assert!(34 < br_left.left, "Adjacent left-dock icon center must remain left of bridge");
-
-        let right_a = RECT { left: 1864, top: 500, right: 1908, bottom: 544 };
-        let right_p = RECT { left: 1650, top: 380, right: 1850, bottom: 660 };
-        let br_right = compute_thumb_bridge_rect(right_a, right_p, MacDockEdge::Right);
-        assert!(br_right.right <= right_a.left + 4 && br_right.left <= right_p.right);
-        assert!(1886 > br_right.right, "Adjacent right-dock icon center must remain right of bridge");
-    }
-
-    #[test]
-    fn thumb_hover_switches_immediately_app_to_app_even_in_bridge_rim() {
-        // Cursor directly inside popup -> keep stable
-        assert_eq!(
-            decide_thumb_hover_action(true, false, false, false, false),
-            ThumbHoverAction::KeepStable
-        );
-        // Cursor moves from App A onto adjacent App B inside dock (even if inside bridge rim!)
-        assert_eq!(
-            decide_thumb_hover_action(false, true, true, true, true),
-            ThumbHoverAction::SwitchOrOpen
-        );
-        // Cursor moves from App A onto adjacent App B outside bridge
-        assert_eq!(
-            decide_thumb_hover_action(false, true, false, true, true),
-            ThumbHoverAction::SwitchOrOpen
-        );
-        // Cursor moves from App A onto a non-running slot (Start/Search/pinned closed app)
-        assert_eq!(
-            decide_thumb_hover_action(false, true, true, false, true),
-            ThumbHoverAction::HideNow
-        );
-        // Cursor crosses empty dock rim inside bridge heading straight up to popup -> keep stable
-        assert_eq!(
-            decide_thumb_hover_action(false, true, true, false, false),
-            ThumbHoverAction::KeepStable
-        );
-        // Cursor in open air gap strictly between dock and popup -> keep stable
-        assert_eq!(
-            decide_thumb_hover_action(false, false, true, false, false),
-            ThumbHoverAction::KeepStable
-        );
-        // Cursor moved completely off dock & popup -> expire after grace period
-        assert_eq!(
-            decide_thumb_hover_action(false, false, false, false, false),
-            ThumbHoverAction::ExpireGrace
-        );
-    }
-
-    #[test]
     fn vertical_tray_cluster_shows_battery_with_balanced_three_item_layout() {
         let span3_v = tray_cluster_slot_span(
             true,
@@ -21751,19 +20396,15 @@ mod tests {
     fn dock_timer_cadence_drops_to_idle_and_obeys_anim_fps() {
         // Active dock motion always enforces a >= 60 FPS (<= 16ms) floor regardless of lower presets,
         // while still scaling up to 90 FPS (11ms) and 120 FPS (8ms) when requested.
-        assert_eq!(compute_dock_timer_ms(true, false, false, false, 45), 16);
-        assert_eq!(compute_dock_timer_ms(true, true, true, true, 24), 16);
-        assert_eq!(compute_dock_timer_ms(false, true, false, false, 30), 16);
-        assert_eq!(compute_dock_timer_ms(false, false, false, true, 60), 16);
-        assert_eq!(compute_dock_timer_ms(false, false, false, true, 90), 11);
-        assert_eq!(compute_dock_timer_ms(false, false, false, true, 120), 8);
-        // Thumbnail popup polls calmly at 2x frame interval clamped 40..=80ms
-        assert_eq!(compute_dock_timer_ms(false, false, true, false, 45), 40);
-        assert_eq!(compute_dock_timer_ms(false, false, true, false, 24), 40);
-        assert_eq!(compute_dock_timer_ms(false, false, true, false, 120), 40);
+        assert_eq!(compute_dock_timer_ms(true, false, false, 45), 16);
+        assert_eq!(compute_dock_timer_ms(true, true, true, 24), 16);
+        assert_eq!(compute_dock_timer_ms(false, true, false, 30), 16);
+        assert_eq!(compute_dock_timer_ms(false, false, true, 60), 16);
+        assert_eq!(compute_dock_timer_ms(false, false, true, 90), 11);
+        assert_eq!(compute_dock_timer_ms(false, false, true, 120), 8);
         // Settled static/tactile dock drops completely to 0ms (0% idle CPU)
-        assert_eq!(compute_dock_timer_ms(false, false, false, false, 45), 0);
-        assert_eq!(compute_dock_timer_ms(false, false, false, false, 120), 0);
+        assert_eq!(compute_dock_timer_ms(false, false, false, 45), 0);
+        assert_eq!(compute_dock_timer_ms(false, false, false, 120), 0);
 
         // Disabled dock engine always reports 0ms timer even on ambient themes
         let eng = MacDockEngine::new(HINSTANCE::default());
@@ -23033,8 +21674,8 @@ mod tests {
         assert_eq!(eng.fallback_full_sync_interval(), Duration::from_secs(4));
 
         // Dock always enforces >= 60 FPS (<= 16ms) even if a lower Eco FPS is passed
-        assert_eq!(compute_dock_timer_ms(false, false, false, true, 18), 16);
-        assert_eq!(compute_dock_timer_ms(false, false, false, true, 60), 16);
+        assert_eq!(compute_dock_timer_ms(false, false, true, 18), 16);
+        assert_eq!(compute_dock_timer_ms(false, false, true, 60), 16);
     }
 
     #[test]

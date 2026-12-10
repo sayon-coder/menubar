@@ -3,7 +3,7 @@
 Last updated: 2026-12-11  
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `66a515e8e654724e54b98151c4f9179308d61740`
+Checkpoint before this commit: `673a91e70a35640279155f2a80f34f194f679848`
 
 ## Product target
 
@@ -19,7 +19,7 @@ Required behaviour:
 
 ## Verified state at checkpoint
 
-- The original oversized AutumnDeck source tree has been reduced to **33 tracked files, approximately 2.88 MiB** (sum of tracked Git blob sizes; not the release executable size or installed size).
+- The original oversized AutumnDeck source tree has been reduced to **33 tracked files, approximately 2.84 MiB** (sum of tracked Git blob sizes; not the release executable size or installed size).
 - `README.md` and `assets/screenshots/` are absent.
 - Removed legacy wallpaper playback and wallpaper shaders, old Studio/settings UI, updater, smart rules, desktop-widget/Horology/Rainmeter/suite renderers, old TaskbarStyler renderer and TAP DLL build.
 - `src/menu_bar_ui.rs` is the active lightweight native settings window.
@@ -27,24 +27,25 @@ Required behaviour:
 - Unused old native-taskbar appearance INI fields have been removed: `tb_viz_opacity`, `tb_viz_mirror`, `tb_show_backdrop`, `tb_show_rim`, `tb_custom_bg_rgb` and `tb_custom_tray_bg_rgb`. Old INI keys are ignored.
 - Removed startup generation of the obsolete `Themes/Taskbar_Live_Themes` and `Themes/Taskbar_Music_Themes` folders. Removed the visualizer-mirror value from all 62 theme preset tuples.
 - Removed the dead onboarding command, first-run onboarding popup routing and persisted `onboarding_done` setting. Explicit `--settings`, normal launch and minimized launch remain.
-- The current commit removes the unused portable `.autumn` setup import/export helpers, native setup dialogs and their test. Normal `config.ini` persistence, atomic save, backup/recovery and custom dock-icon picker remain.
+- Removed the unused portable `.autumn` setup import/export helpers, native setup dialogs and their test. Normal `config.ini` persistence, atomic save, backup/recovery and custom dock-icon picker remain.
+- The current change removes the DWM live-thumbnail popup window/class, DWM thumbnail registration/painting, thumbnail input handlers, hover-dwell state and popup-only timer cadence. Grouped running-app clicks now activate/toggle their windows directly. Removed `dock_hover_preview` and `dock_thumb_delay_ms` from `AppConfig`; old INI keys are ignored.
 
 ### CI
 
 Last successful Windows MSVC workflow at the checkpoint:
-- Commit: `66a515e8e654724e54b98151c4f9179308d61740`
-- Workflow run: [48648610847](https://github.com/sayon-coder/menubar/actions/runs/48648610847)
+- Commit: `673a91e70a35640279155f2a80f34f194f679848`
+- Workflow run: [48649007341](https://github.com/sayon-coder/menubar/actions/runs/48649007341)
 - `cargo check --locked --all-targets`: passed
-- `cargo test --locked`: **99 passed, 0 failed**
+- `cargo test --locked`: **98 passed, 0 failed**
 
-The setup-transfer removal in this commit needs its own fresh CI run before it can be marked verified. No interactive Windows desktop smoke test has yet been performed for this final stripped product.
+The DWM thumbnail-preview removal in the current commit needs its own fresh CI run before it can be marked verified. No interactive Windows desktop smoke test has yet been performed for this final stripped product.
 
 ## Active architecture — do not delete blindly
 
 | File | Purpose / preservation rule |
 |---|---|
 | `src/main.rs` | Win32 message loop, lifecycle, tray, system hooks, top-bar timers and recovery coordination. Still contains legacy taskbar-hide branches to remove. |
-| `src/mac_dock.rs` | **Shared legacy engine.** Hosts the active top bar and Quick Settings, but still contains the old bottom dock, pinned-app model, thumbnail previews, drag/drop, hover/slot logic and dock menus. Extract top-bar paths before deleting this file. |
+| `src/mac_dock.rs` | **Shared legacy engine.** Hosts the active top bar and Quick Settings, but still contains the old bottom dock, pinned-app model, drag/drop, hover/slot logic and dock menus. The DWM thumbnail-preview subsystem has been removed. Extract top-bar paths before deleting this file. |
 | `src/dock_themes.rs` | Contains active top-bar acrylic/theme/layout/popover helpers mixed with large bottom-dock art/material/rendering code. Keep the top-bar paths. |
 | `src/menu_bar_ui.rs` | Active native settings UI. Keep. |
 | `src/menu_bar_palette.rs` | Active top-bar palette/visualizer. Keep. |
@@ -67,8 +68,8 @@ The setup-transfer removal in this commit needs its own fresh CI run before it c
 
 ## Remaining work — recommended order
 
-1. **Finish configuration trimming.** Continue removing dead import/export/setup flows and old dock/taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
-2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** Remove bottom-dock pin/window collection, DWM thumbnail preview popups, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
+1. **Finish configuration trimming.** Portable setup import/export and thumbnail-preview preferences are now removed. Continue removing old bottom-dock pin/layout/animation and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
+2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Remove unreachable hide/peek/stealth taskbar control, edge-hover state and stale taskbar mode branches. Keep top-bar visibility policy, work-area reserve, native taskbar recovery, watchdog and clean shutdown.
 5. **Reduce `AppConfig` to the AutumnBar schema.** Remove dead dock pin/layout/thumbnail/animation and old native taskbar settings. Keep backward-compatible reading/migration so existing users do not lose working settings. Keep the existing data directory.

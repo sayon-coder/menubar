@@ -1305,53 +1305,6 @@ unsafe extern "system" fn global_wnd_proc(
                 _ => return DefWindowProcW(hwnd, msg, wparam, lparam),
             }
         }
-        if !state.mac_dock.thumb_hwnd().0.is_null() && hwnd == state.mac_dock.thumb_hwnd() {
-            match msg {
-                0x0010 => return LRESULT(0),
-                0x0084 => return LRESULT(1), // HTCLIENT
-                0x0021 => return LRESULT(3), // MA_NOACTIVATE
-                0x0020 => return state.mac_dock.handle_thumb_set_cursor(),
-                0x0014 => return LRESULT(1),
-                0x000F => {
-                    state.mac_dock.handle_thumb_paint(&state.config);
-                    return LRESULT(0);
-                }
-                0x0200 => {
-                    state.mac_dock.handle_thumb_mouse_move(&state.config);
-                    return LRESULT(0);
-                }
-                0x02A3 => {
-                    state.mac_dock.handle_thumb_mouse_leave(&state.config);
-                    update_dock_timer(state);
-                    return LRESULT(0);
-                }
-                0x0201 => {
-                    let lx = (lparam.0 & 0xFFFF) as i16 as f32;
-                    let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                    state.mac_dock.handle_thumb_lbutton_down(lx, ly);
-                    return LRESULT(0);
-                }
-                0x0202 => {
-                    let lx = (lparam.0 & 0xFFFF) as i16 as f32;
-                    let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                    let act = state
-                        .mac_dock
-                        .handle_thumb_lbutton_up(lx, ly, &state.config);
-                    handle_dock_action(state, act);
-                    return LRESULT(0);
-                }
-                0x0208 => {
-                    let lx = (lparam.0 & 0xFFFF) as i16 as f32;
-                    let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                    state
-                        .mac_dock
-                        .handle_thumb_mbutton_up(lx, ly, &state.config);
-                    update_dock_timer(state);
-                    return LRESULT(0);
-                }
-                _ => return DefWindowProcW(hwnd, msg, wparam, lparam),
-            }
-        }
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
 
