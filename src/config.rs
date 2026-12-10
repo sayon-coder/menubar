@@ -2380,14 +2380,10 @@ pub struct AppConfig {
     pub amber_border: bool,
     pub corner_radius: i32,
     pub tb_viz_style: TaskbarVizStyle,
-    pub tb_viz_opacity: u8,
-    pub tb_viz_mirror: bool,
     pub tb_viz_color_mode: VizColorMode,
     pub tb_viz_accent_rgb: u32,
     pub tb_hover_react: bool,
     pub tb_ambient_anim: bool,
-    pub tb_show_backdrop: bool,
-    pub tb_show_rim: bool,
     pub tb_show_fx: bool,
     pub anim_fps: u32,
     pub performance_mode: PerformanceMode,
@@ -2456,8 +2452,6 @@ pub struct AppConfig {
     pub dock_custom_icons: Vec<(String, String)>,
 
     // Native Taskbar custom pill/tray background colors (e.g., Autumn Crystal / Split Pills)
-    pub tb_custom_bg_rgb: Option<u32>,
-    pub tb_custom_tray_bg_rgb: Option<u32>,
 
     // Phase 5b: Clean & Minimal macOS / Windhawk Bar & Status Menu Bar
     /// When true (`Bar: ON`), bottom dock uses pure macOS-style layout (no clock/tray clutter)
@@ -4084,14 +4078,10 @@ impl Default for AppConfig {
             amber_border: true,
             corner_radius: 20,
             tb_viz_style: TaskbarVizStyle::Off,
-            tb_viz_opacity: 80,
-            tb_viz_mirror: false,
             tb_viz_color_mode: VizColorMode::ThemeNative,
             tb_viz_accent_rgb: 0x00E8FF,
             tb_hover_react: true,
             tb_ambient_anim: true,
-            tb_show_backdrop: true,
-            tb_show_rim: true,
             tb_show_fx: true,
             anim_fps: AppConfig::DEFAULT_ANIM_FPS,
             performance_mode: PerformanceMode::Balanced,
@@ -4136,8 +4126,6 @@ impl Default for AppConfig {
             dock_sync_win_pins: true,
             mac_dock_pinned: default_dock_pinned(),
             dock_custom_icons: Vec::new(),
-            tb_custom_bg_rgb: None,
-            tb_custom_tray_bg_rgb: None,
 
             dock_bar_enabled: true,
             clean_top_bar_enabled: true,
@@ -4315,15 +4303,6 @@ impl AppConfig {
         }
         self.mac_dock_enabled = enable;
         if enable {
-            // Carry over any custom Main Pill / Right Tray Pill colors set in native mode
-            // so switching `AutumnCrystal` (or any Live & Crystal theme) to Super-Dock
-            // preserves the user's exact palette immediately.
-            if self.w_shelf.custom_bg_rgb.is_none() && self.tb_custom_bg_rgb.is_some() {
-                self.w_shelf.custom_bg_rgb = self.tb_custom_bg_rgb;
-            }
-            if self.w_tray.custom_bg_rgb.is_none() && self.tb_custom_tray_bg_rgb.is_some() {
-                self.w_tray.custom_bg_rgb = self.tb_custom_tray_bg_rgb;
-            }
             // Default to all-in-one dock (apps + ^ + tray + clock) matching the real Windows taskbar.
             // When the theme uses Split Pills, pin the System Tray + Clock pill to the right edge
             // so it mirrors native Windows 11 Split Pills 1:1.
@@ -4332,12 +4311,6 @@ impl AppConfig {
             self.mac_dock_split_tray_right = self.pill_mode == PillMode::SplitPills;
             self.sync_dock_hide_from_mode();
         } else {
-            if self.tb_custom_bg_rgb.is_none() && self.w_shelf.custom_bg_rgb.is_some() {
-                self.tb_custom_bg_rgb = self.w_shelf.custom_bg_rgb;
-            }
-            if self.tb_custom_tray_bg_rgb.is_none() && self.w_tray.custom_bg_rgb.is_some() {
-                self.tb_custom_tray_bg_rgb = self.w_tray.custom_bg_rgb;
-            }
             self.sync_hide_mode_from_dock();
         }
     }
@@ -4461,8 +4434,6 @@ impl AppConfig {
         self.w_tray = DockTrayWidgetConfig::default();
         self.w_hud = DockHudWidgetConfig::default();
         self.w_util = DockUtilityWidgetConfig::default();
-        self.tb_custom_bg_rgb = None;
-        self.tb_custom_tray_bg_rgb = None;
     }
 
     pub fn set_dock_custom_icon(&mut self, key: &str, icon_path: &str) {
@@ -4502,11 +4473,6 @@ impl AppConfig {
     }
 
     #[inline]
-    pub fn is_native_tb_all_elements_off(&self) -> bool {
-        !self.tb_show_backdrop && !self.tb_show_rim && !self.tb_show_fx
-    }
-
-    #[inline]
     pub fn is_dock_all_elements_off(&self) -> bool {
         self.w_shelf.is_all_elements_off()
             && self.w_apps.is_all_elements_off()
@@ -4528,10 +4494,7 @@ impl AppConfig {
         self.tint_alpha = tint;
         self.amber_border = amber;
         self.tb_viz_style = viz;
-        self.tb_viz_mirror = mirror;
-        self.tb_viz_opacity = 85;
-        self.tb_show_backdrop = true;
-        self.tb_show_rim = true;
+        let _legacy_mirror = mirror; // Retained only in theme preset compatibility data.
         self.tb_show_fx = true;
         self.corner_radius = match theme {
             TaskbarTheme::Retro95Classic
@@ -5822,12 +5785,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 }
                 "tb_theme" => cfg.tb_theme = TaskbarTheme::from_str(val),
                 "tb_viz_style" => cfg.tb_viz_style = TaskbarVizStyle::from_str(val),
-                "tb_viz_opacity" => {
-                    if let Ok(v) = val.parse::<u8>() {
-                        cfg.tb_viz_opacity = v.clamp(20, 100);
-                    }
-                }
-                "tb_viz_mirror" => cfg.tb_viz_mirror = parse_bool(val),
                 "tb_viz_color_mode" => {
                     cfg.tb_viz_color_mode = VizColorMode::from_str(val);
                     saw_viz_color_mode = true;
@@ -5839,8 +5796,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 }
                 "tb_hover_react" => cfg.tb_hover_react = parse_bool(val),
                 "tb_ambient_anim" => cfg.tb_ambient_anim = parse_bool(val),
-                "tb_show_backdrop" => cfg.tb_show_backdrop = parse_bool(val),
-                "tb_show_rim" => cfg.tb_show_rim = parse_bool(val),
                 "tb_show_fx" => cfg.tb_show_fx = parse_bool(val),
                 "anim_fps" => {
                     if let Ok(v) = val.parse::<u32>() {
@@ -5894,8 +5849,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "dock_thumb_delay_ms" => if let Ok(v) = val.parse::<u16>() { cfg.dock_thumb_delay_ms = v.min(5000); },
                 "mac_dock_align_left" => cfg.mac_dock_align_left = parse_bool(val),
                 "mac_dock_split_tray_right" => cfg.mac_dock_split_tray_right = parse_bool(val),
-                "tb_custom_bg" => cfg.tb_custom_bg_rgb = parse_hex_rgb(val),
-                "tb_custom_tray_bg" => cfg.tb_custom_tray_bg_rgb = parse_hex_rgb(val),
                 "dock_bar_enabled" => {
                     cfg.dock_bar_enabled = parse_bool(val);
                     saw_dock_bar_enabled = true;
@@ -6206,8 +6159,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("amber_border={}\n", b(cfg.amber_border)));
     out.push_str(&format!("corner_radius={}\n", cfg.corner_radius));
     out.push_str(&format!("tb_viz_style={}\n", cfg.tb_viz_style.as_str()));
-    out.push_str(&format!("tb_viz_opacity={}\n", cfg.tb_viz_opacity));
-    out.push_str(&format!("tb_viz_mirror={}\n", b(cfg.tb_viz_mirror)));
     out.push_str(&format!("tb_viz_color_mode={}\n", cfg.tb_viz_color_mode.as_str()));
     out.push_str(&format!(
         "tb_viz_accent_rgb=0x{:06X}\n",
@@ -6215,8 +6166,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     ));
     out.push_str(&format!("tb_hover_react={}\n", b(cfg.tb_hover_react)));
     out.push_str(&format!("tb_ambient_anim={}\n", b(cfg.tb_ambient_anim)));
-    out.push_str(&format!("tb_show_backdrop={}\n", b(cfg.tb_show_backdrop)));
-    out.push_str(&format!("tb_show_rim={}\n", b(cfg.tb_show_rim)));
     out.push_str(&format!("tb_show_fx={}\n", b(cfg.tb_show_fx)));
     out.push_str(&format!("performance_mode={}\n", cfg.performance_mode.as_str()));
     out.push_str(&format!(
@@ -6287,8 +6236,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
         Some(rgb) => format!("0x{:06X}", rgb & 0x00FF_FFFF),
         None => "none".to_string(),
     };
-    out.push_str(&format!("tb_custom_bg={}\n", opt_hex(cfg.tb_custom_bg_rgb)));
-    out.push_str(&format!("tb_custom_tray_bg={}\n", opt_hex(cfg.tb_custom_tray_bg_rgb)));
     out.push_str(&format!("top_bar_custom_bg={}\n", opt_hex(cfg.top_bar_custom_bg_rgb)));
     out.push_str(&format!("top_bar_custom_text={}\n", opt_hex(cfg.top_bar_custom_text_rgb)));
     let icnt = cfg.dock_custom_icons.len().min(MAX_DOCK_CUSTOM_ICONS);
