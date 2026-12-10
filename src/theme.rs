@@ -814,7 +814,7 @@ impl ThemePalette {
     }
 
     /// Photorealistic Haute Horlogerie native palette matching each `HorologyTheme`.
-    pub fn for_horology(ht: crate::horology_pbr::HorologyTheme) -> Self {
+    pub fn for_horology(ht: crate::horology_config::HorologyTheme) -> Self {
         let (bez, dial, hands, lume, jewel) = ht.default_colors();
         let light = ht.is_light_dial();
         let (br, bg, bb) = u32_to_rgb(bez);

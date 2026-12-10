@@ -6,7 +6,7 @@ mod dcomp_surface;
 mod diagnostics;
 mod dock_themes;
 mod glass_menu;
-mod horology_pbr;
+mod horology_config;
 mod liquid_backdrop;
 mod mac_dock;
 mod menu_bar_ui;
@@ -909,8 +909,7 @@ fn main() {
         crate::taskbar_styler::evict_all();
         crate::dock_themes::clear_luxury_hud_caches();
                 crate::realistic_pbr::evict_all();
-        crate::horology_pbr::evict_all();
-        CoUninitialize();
+                CoUninitialize();
         EXIT_CLEANUP_FINISHED.store(true, Ordering::SeqCst);
     }
 }
@@ -2992,8 +2991,7 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
         crate::realistic_pbr::evict_all();
-    crate::horology_pbr::evict_all();
-}
+    }
 
 fn restore_on_exit(state: &mut AppState) {
     if state.os_session_ending {
@@ -3052,8 +3050,7 @@ fn restore_on_exit(state: &mut AppState) {
     crate::taskbar_styler::evict_all();
     crate::dock_themes::clear_luxury_hud_caches();
         crate::realistic_pbr::evict_all();
-    crate::horology_pbr::evict_all();
-    if !state.clean_exit_event.0.is_null() {
+        if !state.clean_exit_event.0.is_null() {
         unsafe {
             let _ = SetEvent(state.clean_exit_event);
         }

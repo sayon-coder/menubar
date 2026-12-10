@@ -312,8 +312,8 @@ impl ExtWidgetTheme {
         ExtWidgetTheme::CarraraMarble,
     ];
 
-    pub fn horology_theme(self) -> Option<crate::horology_pbr::HorologyTheme> {
-        use crate::horology_pbr::HorologyTheme;
+    pub fn horology_theme(self) -> Option<crate::horology_config::HorologyTheme> {
+        use crate::horology_config::HorologyTheme;
         match self {
             ExtWidgetTheme::HoroRoyalOak => Some(HorologyTheme::RoyalOakSteel),
             ExtWidgetTheme::HoroPatekMoon => Some(HorologyTheme::PatekMoonphase),
@@ -440,7 +440,7 @@ impl ExtWidgetTheme {
     }
 
     pub fn from_str(s: &str) -> Self {
-        if let Some(ht) = crate::horology_pbr::HorologyTheme::from_str(s) {
+        if let Some(ht) = crate::horology_config::HorologyTheme::from_str(s) {
             return Self::HOROLOGY_FOLDER[ht.idx()];
         }
         match s.trim().to_ascii_lowercase().as_str() {
@@ -797,7 +797,7 @@ pub struct ExtWidgetConfig {
     pub hover_fx: TaskbarVizStyle,
     pub elem_transforms: [ClockElemTransform; 6],
     pub elem_fonts: [String; 6],
-    pub horology: crate::horology_pbr::HorologyPartConfig,
+    pub horology: crate::horology_config::HorologyPartConfig,
 }
 
 impl ExtWidgetConfig {
@@ -839,7 +839,7 @@ impl ExtWidgetConfig {
             hover_fx: TaskbarVizStyle::Off,
             elem_transforms: [ClockElemTransform::default(); 6],
             elem_fonts: std::array::from_fn(|_| String::new()),
-            horology: crate::horology_pbr::HorologyPartConfig::default(),
+            horology: crate::horology_config::HorologyPartConfig::default(),
         }
     }
 
@@ -1239,9 +1239,9 @@ impl ExtWidgetConfig {
                 self.font_style = if ht.is_light_dial()
                     || matches!(
                         ht,
-                        crate::horology_pbr::HorologyTheme::PatekMoonphase
-                            | crate::horology_pbr::HorologyTheme::TourbillonGold
-                            | crate::horology_pbr::HorologyTheme::WalnutRegulator
+                        crate::horology_config::HorologyTheme::PatekMoonphase
+                            | crate::horology_config::HorologyTheme::TourbillonGold
+                            | crate::horology_config::HorologyTheme::WalnutRegulator
                     ) {
                     ExtFontStyle::EditorialSerif
                 } else {
@@ -1253,7 +1253,7 @@ impl ExtWidgetConfig {
                 self.bg_rgb = dial;
                 self.show_shadow = true;
                 self.show_dividers = true;
-                self.horology = crate::horology_pbr::HorologyPartConfig::default();
+                self.horology = crate::horology_config::HorologyPartConfig::default();
             }
             _ => {}
         }

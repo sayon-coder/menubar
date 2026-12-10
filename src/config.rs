@@ -2583,8 +2583,8 @@ impl ClockStyle {
         ClockStyle::ZenMistClock,
     ];
 
-    pub fn horology_theme(self) -> Option<crate::horology_pbr::HorologyTheme> {
-        use crate::horology_pbr::HorologyTheme;
+    pub fn horology_theme(self) -> Option<crate::horology_config::HorologyTheme> {
+        use crate::horology_config::HorologyTheme;
         match self {
             ClockStyle::HoroRoyalOak => Some(HorologyTheme::RoyalOakSteel),
             ClockStyle::HoroPatekMoon => Some(HorologyTheme::PatekMoonphase),
@@ -2842,7 +2842,7 @@ impl ClockStyle {
     }
 
     pub fn from_str(s: &str) -> Self {
-        if let Some(ht) = crate::horology_pbr::HorologyTheme::from_str(s) {
+        if let Some(ht) = crate::horology_config::HorologyTheme::from_str(s) {
             return Self::HOROLOGY_FOLDER[ht.idx()];
         }
         match s.trim().to_ascii_lowercase().as_str() {
@@ -3066,8 +3066,8 @@ impl MusicStyle {
         MusicStyle::VacuumTubeAmp,
     ];
 
-    pub fn horology_theme(self) -> Option<crate::horology_pbr::HorologyTheme> {
-        use crate::horology_pbr::HorologyTheme;
+    pub fn horology_theme(self) -> Option<crate::horology_config::HorologyTheme> {
+        use crate::horology_config::HorologyTheme;
         match self {
             MusicStyle::HoroRoyalOakDeck => Some(HorologyTheme::RoyalOakSteel),
             MusicStyle::HoroPatekMoonDeck => Some(HorologyTheme::PatekMoonphase),
@@ -3193,7 +3193,7 @@ impl MusicStyle {
     }
 
     pub fn from_str(s: &str) -> Self {
-        if let Some(ht) = crate::horology_pbr::HorologyTheme::from_str(s) {
+        if let Some(ht) = crate::horology_config::HorologyTheme::from_str(s) {
             return Self::HOROLOGY_FOLDER[ht.idx()];
         }
         match s.trim().to_ascii_lowercase().as_str() {
@@ -3374,9 +3374,9 @@ pub fn vitals_styles_in_folder(folder: VitalsThemeFolder) -> &'static [u8] {
 }
 
 #[inline]
-pub fn vitals_style_horology(st: u8) -> Option<crate::horology_pbr::HorologyTheme> {
+pub fn vitals_style_horology(st: u8) -> Option<crate::horology_config::HorologyTheme> {
     if (5..15).contains(&st) {
-        crate::horology_pbr::HorologyTheme::from_idx((st - 5) as usize)
+        crate::horology_config::HorologyTheme::from_idx((st - 5) as usize)
     } else {
         None
     }
@@ -3456,9 +3456,9 @@ pub fn cc_styles_in_folder(folder: CcThemeFolder) -> &'static [u8] {
 }
 
 #[inline]
-pub fn cc_style_horology(st: u8) -> Option<crate::horology_pbr::HorologyTheme> {
+pub fn cc_style_horology(st: u8) -> Option<crate::horology_config::HorologyTheme> {
     if (4..14).contains(&st) {
-        crate::horology_pbr::HorologyTheme::from_idx((st - 4) as usize)
+        crate::horology_config::HorologyTheme::from_idx((st - 4) as usize)
     } else {
         None
     }
@@ -3530,9 +3530,9 @@ pub fn apps_styles_in_folder(folder: AppsThemeFolder) -> &'static [u8] {
 }
 
 #[inline]
-pub fn apps_style_horology(st: u8) -> Option<crate::horology_pbr::HorologyTheme> {
+pub fn apps_style_horology(st: u8) -> Option<crate::horology_config::HorologyTheme> {
     if (4..14).contains(&st) {
-        crate::horology_pbr::HorologyTheme::from_idx((st - 4) as usize)
+        crate::horology_config::HorologyTheme::from_idx((st - 4) as usize)
     } else {
         None
     }
@@ -4952,11 +4952,11 @@ pub struct AppConfig {
     pub cc_elem_fonts: [String; 6],
 
     // Per-Widget Horology Material & Hardware Part Customization
-    pub dt_horology: crate::horology_pbr::HorologyPartConfig,
-    pub apps_horology: crate::horology_pbr::HorologyPartConfig,
-    pub vitals_horology: crate::horology_pbr::HorologyPartConfig,
-    pub music_horology: crate::horology_pbr::HorologyPartConfig,
-    pub cc_horology: crate::horology_pbr::HorologyPartConfig,
+    pub dt_horology: crate::horology_config::HorologyPartConfig,
+    pub apps_horology: crate::horology_config::HorologyPartConfig,
+    pub vitals_horology: crate::horology_config::HorologyPartConfig,
+    pub music_horology: crate::horology_config::HorologyPartConfig,
+    pub cc_horology: crate::horology_config::HorologyPartConfig,
 
     // Phase 3: Hardware-Accelerated Video & Static Image Wallpaper Engine
     pub wallpaper_enabled: bool,
@@ -7592,11 +7592,11 @@ impl Default for AppConfig {
             cc_elem_transforms: [ClockElemTransform::default(); 6],
             cc_elem_fonts: std::array::from_fn(|_| String::new()),
 
-            dt_horology: crate::horology_pbr::HorologyPartConfig::default(),
-            apps_horology: crate::horology_pbr::HorologyPartConfig::default(),
-            vitals_horology: crate::horology_pbr::HorologyPartConfig::default(),
-            music_horology: crate::horology_pbr::HorologyPartConfig::default(),
-            cc_horology: crate::horology_pbr::HorologyPartConfig::default(),
+            dt_horology: crate::horology_config::HorologyPartConfig::default(),
+            apps_horology: crate::horology_config::HorologyPartConfig::default(),
+            vitals_horology: crate::horology_config::HorologyPartConfig::default(),
+            music_horology: crate::horology_config::HorologyPartConfig::default(),
+            cc_horology: crate::horology_config::HorologyPartConfig::default(),
 
             wallpaper_enabled: false,
             wallpaper_path: String::new(),
@@ -8139,7 +8139,7 @@ impl AppConfig {
         }
     }
 
-    pub fn horology_parts(&self, target: WidgetCanvasTarget) -> crate::horology_pbr::HorologyPartConfig {
+    pub fn horology_parts(&self, target: WidgetCanvasTarget) -> crate::horology_config::HorologyPartConfig {
         match target {
             WidgetCanvasTarget::DateTime => self.dt_horology,
             WidgetCanvasTarget::Apps => self.apps_horology,
@@ -8153,7 +8153,7 @@ impl AppConfig {
     pub fn horology_parts_mut(
         &mut self,
         target: WidgetCanvasTarget,
-    ) -> &mut crate::horology_pbr::HorologyPartConfig {
+    ) -> &mut crate::horology_config::HorologyPartConfig {
         match target {
             WidgetCanvasTarget::DateTime => &mut self.dt_horology,
             WidgetCanvasTarget::Apps => &mut self.apps_horology,
@@ -8167,7 +8167,7 @@ impl AppConfig {
     pub fn active_horology_theme(
         &self,
         target: WidgetCanvasTarget,
-    ) -> Option<crate::horology_pbr::HorologyTheme> {
+    ) -> Option<crate::horology_config::HorologyTheme> {
         match target {
             WidgetCanvasTarget::DateTime => self.dt_style.horology_theme(),
             WidgetCanvasTarget::Music => self.music_style.horology_theme(),
@@ -8664,7 +8664,7 @@ impl AppConfig {
                 self.music_rim_alpha = 215;
                 self.music_corner_radius = 18;
                 self.music_use_custom_color = false;
-                self.music_horology = crate::horology_pbr::HorologyPartConfig::default();
+                self.music_horology = crate::horology_config::HorologyPartConfig::default();
             }
             _ => {}
         }
@@ -8677,7 +8677,7 @@ impl AppConfig {
             self.dt_use_custom_color = false;
         }
         if style.horology_theme().is_some() {
-            self.dt_horology = crate::horology_pbr::HorologyPartConfig::default();
+            self.dt_horology = crate::horology_config::HorologyPartConfig::default();
         }
         self.dt_font_day.clear();
         self.dt_font_script.clear();
@@ -10225,7 +10225,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
     let mut legacy_dynamic_accent: Option<bool> = None;
     let mut pending_ext_elems: Vec<(usize, usize, ClockElemTransform)> = Vec::new();
     let mut pending_ext_fonts: Vec<(usize, usize, String)> = Vec::new();
-    let mut pending_ext_horology: Vec<(usize, crate::horology_pbr::HorologyPartConfig)> = Vec::new();
+    let mut pending_ext_horology: Vec<(usize, crate::horology_config::HorologyPartConfig)> = Vec::new();
 
     for raw in text.lines() {
         let line = raw.trim();
@@ -10413,7 +10413,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "apps_tile_shape" => {
                     if let Ok(v) = val.parse::<u8>() {
                         cfg.apps_tile_shape = v.min(13);
-                    } else if let Some(ht) = crate::horology_pbr::HorologyTheme::from_str(val) {
+                    } else if let Some(ht) = crate::horology_config::HorologyTheme::from_str(val) {
                         cfg.apps_tile_shape = 4 + ht.idx() as u8;
                     }
                 }
@@ -10461,7 +10461,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "vitals_style" => {
                     if let Ok(v) = val.parse::<u8>() {
                         cfg.vitals_style = v.min(14);
-                    } else if let Some(ht) = crate::horology_pbr::HorologyTheme::from_str(val) {
+                    } else if let Some(ht) = crate::horology_config::HorologyTheme::from_str(val) {
                         cfg.vitals_style = 5 + ht.idx() as u8;
                     }
                 }
@@ -10501,7 +10501,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "cc_tile_style" => {
                     if let Ok(v) = val.parse::<u8>() {
                         cfg.cc_tile_style = v.min(13);
-                    } else if let Some(ht) = crate::horology_pbr::HorologyTheme::from_str(val) {
+                    } else if let Some(ht) = crate::horology_config::HorologyTheme::from_str(val) {
                         cfg.cc_tile_style = 4 + ht.idx() as u8;
                     }
                 }
@@ -10520,11 +10520,11 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "cc_accent_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.cc_accent_rgb = c; },
                 "cc_text_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.cc_text_rgb = c; },
                 "cc_bg_rgb" => if let Some(c) = parse_hex_rgb(val) { cfg.cc_bg_rgb = c; },
-                "dt_horology" => cfg.dt_horology = crate::horology_pbr::HorologyPartConfig::from_csv(val),
-                "apps_horology" => cfg.apps_horology = crate::horology_pbr::HorologyPartConfig::from_csv(val),
-                "vitals_horology" => cfg.vitals_horology = crate::horology_pbr::HorologyPartConfig::from_csv(val),
-                "music_horology" => cfg.music_horology = crate::horology_pbr::HorologyPartConfig::from_csv(val),
-                "cc_horology" => cfg.cc_horology = crate::horology_pbr::HorologyPartConfig::from_csv(val),
+                "dt_horology" => cfg.dt_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
+                "apps_horology" => cfg.apps_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
+                "vitals_horology" => cfg.vitals_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
+                "music_horology" => cfg.music_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
+                "cc_horology" => cfg.cc_horology = crate::horology_config::HorologyPartConfig::from_csv(val),
                 "wallpaper_enabled" => cfg.wallpaper_enabled = parse_bool(val),
                 "wallpaper_path" if !val.is_empty() => cfg.wallpaper_path = val.to_string(),
                 "wallpaper_pause_maximized" => cfg.wallpaper_pause_maximized = parse_bool(val),
@@ -10887,7 +10887,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                         if let Ok(idx) = idx_s.parse::<usize>() {
                             pending_ext_horology.push((
                                 idx,
-                                crate::horology_pbr::HorologyPartConfig::from_csv(val),
+                                crate::horology_config::HorologyPartConfig::from_csv(val),
                             ));
                         }
                     } else if let Some(idx_s) = key.strip_prefix("ext_widget_") {

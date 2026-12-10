@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; the desktop-widget and Rainmeter renderer graph is removed from the build.** The desktop overlay, extended-widget drawing, widget phase-2, Horology widget renderer and Rainmeter skins are deleted. Data-only `widget_config.rs` remains to preserve legacy INI parsing; `horology_pbr.rs` remains temporarily because the old persisted clock/music style schema still references its Horology theme/config types. Windows CI for this renderer cleanup is pending. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Steps 1–4 advanced; obsolete widget/Rainmeter/Horology drawing engines are removed from the active build.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `widget_config.rs` and `AppConfig` still retain dormant widget preferences for legacy INI compatibility. Windows MSVC CI run `48610803680` passed the previous renderer removal; CI for the Horology extraction is pending. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -28,7 +28,7 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Suite Gallery, desktop overlay, extended-widget drawing, widget phase-2, Horology widget renderer and Rainmeter renderers removed; legacy data schemas and Horology PBR types remain |
+| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay, widget/Rainmeter/Horology renderers removed; legacy widget preference schema remains |
 | 5 | Repo / asset cleanup | 🟡 Partial — README, showcase assets, duplicate icon/build utilities and legacy installer scripts removed |
 | 6 | Verify | 🟡 Latest Windows MSVC all-target check + test-binary compilation passed; full suite execution and runtime smoke test pending |
 
@@ -116,6 +116,9 @@ Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, wid
 The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. The new Menu Bar settings panel no longer exposes desktop-wallpaper tint, and `apply_menu_bar_edition()` explicitly disables that wallpaper-dependent option. Later Windows MSVC CI runs `48603476469`, `48605402298`, `48607286883`, `48608033316` and `48608568230` passed all-target checking and test-binary compilation for successive cleanup stages; full tests and a manual Windows runtime check have not yet been executed.
 
 ### Step 4 — Legacy product runtime removal (partial) ✅
+
+**Horology renderer removal (current commit; Windows CI pending).** `HorologyTheme`, `HorologyBezelFinish`, `HorologyDialFinish` and `HorologyPartConfig` with its defaults and CSV parsing/serialization now live in `src/horology_config.rs`. The obsolete Direct2D `HorologyPartConfig::resolve` path, `ResolvedHorologyPalette`, GPU/bitmap caches and watch-dial rendering APIs were not carried over. `config.rs`, `widget_config.rs` and `theme.rs` now use `crate::horology_config`. `main.rs` no longer initializes the Horology renderer module or evicts its render-target cache. `src/horology_pbr.rs` is deleted.
+
 
 **Dormant renderer removal (current commit; Windows CI pending).** Deleted `widget_primitives.rs`, `widgets_extra.rs`, `widgets_phase2.rs`, `horology_widgets.rs` and all four Rainmeter renderer files (`rainmeter_skins.rs` plus its three nested renderer files). The matching top-level module declarations and `widget_primitives::evict_tf_cache()` calls are removed from `main.rs`. `theme.rs` now uses `widget_config::ExtWidgetTheme` directly. `horology_pbr.rs` no longer calls the deleted Rainmeter cache hooks. The active top-bar engine (`mac_dock.rs`, `dock_themes.rs`, `taskbar_styler.rs`, `system_media.rs`) had no direct imports from these removed drawing/rendering modules.
 
@@ -210,11 +213,11 @@ The two `settings_ui` test rows are omitted because their entire test module has
 
 ## 6. Suggested working order
 
-1. Run Windows MSVC CI for the dormant renderer removal; repair any references missed by source audit.
-2. Extract the data-only Horology theme/part config schema from `horology_pbr.rs` into a small config module. Remove unused Direct2D PBR dial rendering after only the serialized types remain.
-3. Trim `widget_config.rs` and matching `AppConfig` fields/parser/serializer while preserving legacy INI compatibility by ignoring obsolete keys or retaining a small migration shim.
-4. Inspect `mac_dock.rs` and `dock_themes.rs` to split invisible bottom-dock layout/theme/animation logic from active top-bar menus, popovers and Quick Settings.
-5. Run `cargo test --locked`, reconcile historical dock-layout failures and complete a manual Windows smoke test.
+1. Run Windows MSVC CI for the Horology data-only schema extraction and renderer deletion.
+2. Audit `widget_config.rs` and `config.rs` for persisted extended-widget preferences that are never read by the menu-bar runtime. Remove dead config fields and INI writer paths in small slices; preserve robust handling of unknown legacy keys.
+3. Reduce `config.rs` by removing inactive widget/Rainmeter/suite/Horology preference schemas after verifying no active settings panel consumes them.
+4. Inspect `mac_dock.rs` and `dock_themes.rs` to separate active top-bar/popover functionality from invisible bottom-dock and dock-only theme logic.
+5. Run `cargo test --locked` and complete a manual Windows runtime smoke test for top bar, native taskbar, Quick Settings, Wi-Fi/Bluetooth, battery, clock, media controls, settings and tray quit.
 
 Keep the app compiling after every slice.
 
