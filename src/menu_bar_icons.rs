@@ -27,17 +27,17 @@ use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
 use crate::config::{resolve_resources_dir, resolve_portable_app_path, to_wide};
 use crate::theme::AUTUMN_ICON_TINT;
 
-const EMBED_ICON_SETTINGS: &[u8] = include_bytes!(r"..\\assets\\icons\\App_settings_2.png");
-const EMBED_ICON_GEMINI: &[u8] = include_bytes!(r"..\\assets\\icons\\App_Gemini.png");
-const EMBED_ICON_WISPR: &[u8] = include_bytes!(r"..\\assets\\icons\\App_Wispr_Flow.png");
+const EMBED_ICON_SETTINGS: &[u8] = include_bytes!(r"..\assets\\icons\\App_settings_2.png");
+const EMBED_ICON_GEMINI: &[u8] = include_bytes!(r"..\assets\\icons\\App_Gemini.png");
+const EMBED_ICON_WISPR: &[u8] = include_bytes!(r"..\assets\\icons\\App_Wispr_Flow.png");
 
 fn resolve_executable_path(app_path: &str) -> String {
     let portable = resolve_portable_app_path(app_path);
     let trimmed = portable.trim();
-    if trimmed.is_empty() || trimmed.contains('\\\\') || trimmed.contains('/') || trimmed.contains(':') {
+    if trimmed.is_empty() || trimmed.contains('\\') || trimmed.contains('/') || trimmed.contains(':') {
         return trimmed.to_string();
     }
-    let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\\Windows".to_string());
+    let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".to_string());
     let cand1 = PathBuf::from(&windir).join(trimmed);
     if cand1.exists() {
         return cand1.to_string_lossy().to_string();
