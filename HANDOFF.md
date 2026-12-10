@@ -113,7 +113,7 @@ Wiring in `src/main.rs`:
 
 Removed from that menu: dock icon sizing, Dock Position, Auto-Hide Behavior, widget customization, Reset All Widgets, Add Dock Spacer, Sync Pins from Windows Taskbar and Windows Taskbar Settings. Removed the corresponding now-unreachable command handlers for dock positioning/hide modes, spacer/pin sync and dock exit.
 
-The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. No runtime or test claim is made from this source-only edit: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating the change as verified.
+The underlying dock engine and its broader dock-related helpers remain in the source tree pending Step 4 dependency removal. The system tray has also been narrowed to Menu Bar Settings, Start with Windows and Quit. The legacy Ctrl+Alt+T taskbar-toggle registration and `--toggle` / `--hide` IPC routes have been removed; `--show` / `--restore` recovery support remains. No runtime or test claim is made from these source-only edits: run `cargo +stable-msvc check` and `cargo +stable-msvc test` on Windows before treating them as verified.
 
 ### Step 4 audit — dependency map (product removals not yet started)
 
@@ -128,7 +128,7 @@ Source inspection confirms that deleting the old products as files alone will br
 
 `AutumnWatchdog.exe` is not dead weight: `main.rs` launches it as a crash/recovery and taskbar-restore helper. Keep it until that recovery path is deliberately redesigned.
 
-The starter wallpaper MP4 is still packaged by `package.ps1`, `package_msix.py` and `installer/AutumnDeck.iss`. Keep it until those distribution paths and the wallpaper feature are removed together. The large modules must be unwired in dependency-safe slices; do not delete them based only on their size.
+The starter wallpaper MP4 and live-scene assets remain referenced by the wallpaper implementation. The legacy `package.ps1`, `package_msix.py` and `installer/AutumnDeck.iss` files have since been deleted; `build.ps1` + `build.rs` remain as the source-build path. Remove the wallpaper assets only after the wallpaper modules and their references are unwired. The large modules must be refactored in dependency-safe slices; do not delete them based only on their size.
 
 ### Step 4 — Delete products and wire them out
 

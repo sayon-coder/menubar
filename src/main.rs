@@ -62,9 +62,6 @@ use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVE
 use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
-};
 use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
     NOTIFYICONDATAW,
@@ -79,7 +76,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     HWND_TOP, ICONINFO, MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG,
     SMTO_ABORTIFHUNG,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_HOTKEY,
+    TPM_RIGHTBUTTON, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION,
     WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_QUERYENDSESSION, WM_RBUTTONUP, WM_SETTINGCHANGE,
     WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
@@ -99,8 +96,6 @@ use taskbar_hide::{
 use taskbar_styler::TaskbarStyler;
 
 const WM_APP_TRAY: u32 = WM_APP + 1;
-const WM_APP_TOGGLE_HIDE: u32 = WM_APP + 10;
-const WM_APP_FORCE_HIDE: u32 = WM_APP + 11;
 const WM_APP_FORCE_SHOW: u32 = WM_APP + 12;
 const WM_APP_OPEN_SETTINGS: u32 = WM_APP + 13;
 const WM_APP_QUIT: u32 = WM_APP + 14;
@@ -149,9 +144,6 @@ static DOCK_SYNC_QUEUED: AtomicBool = AtomicBool::new(false);
 static EVAL_SCHED_QUEUED: AtomicBool = AtomicBool::new(false);
 static WIDGETS_Z_QUEUED: AtomicBool = AtomicBool::new(false);
 static LAST_FG_LOC_EVAL_MS: AtomicU64 = AtomicU64::new(0);
-
-const HOTKEY_TOGGLE_ID: i32 = 1;
-const VK_T: u32 = 0x54;
 
 const TRAY_ICON_ID: u32 = 1001;
 const IDM_TRAY_STARTUP: usize = 3006;
@@ -960,7 +952,6 @@ fn main() {
 
     unsafe {
         boxed.unhook_all();
-        let _ = UnregisterHotKey(Some(hidden_hwnd), HOTKEY_TOGGLE_ID);
         if !boxed.os_session_ending {
             remove_tray_icon(hidden_hwnd);
         }
@@ -1077,8 +1068,6 @@ fn handle_cli_ipc() -> Option<bool> {
             return Some(true);
         }
         let cmd_msg = match low.as_str() {
-            "--toggle" => Some(WM_APP_TOGGLE_HIDE),
-            "--hide" => Some(WM_APP_FORCE_HIDE),
             "--show" => Some(WM_APP_FORCE_SHOW),
             "--settings" => Some(WM_APP_OPEN_SETTINGS),
             "--onboarding" => Some(WM_APP_OPEN_ONBOARDING),
@@ -1603,28 +1592,6 @@ unsafe extern "system" fn global_wnd_proc(
     }
 
     match msg {
-        WM_HOTKEY if wparam.0 as i32 == HOTKEY_TOGGLE_ID => {
-            toggle_taskbar_manual(state);
-            LRESULT(0)
-        }
-        WM_APP_TOGGLE_HIDE => {
-            toggle_taskbar_manual(state);
-            LRESULT(0)
-        }
-        WM_APP_FORCE_HIDE => {
-            state.config.mode = TaskbarMode::StealthHide;
-            state.config.sync_dock_hide_from_mode();
-            schedule_config_save(state);
-            if state.hider.is_hidden
-                && state.hider.peek_visible
-                && !state.config.mac_dock_enabled
-                && state.config.mode == TaskbarMode::HoverReveal
-            {
-                state.hider.keep_peek_topmost(true);
-            }
-            evaluate_mode_and_apply(state, false);
-            LRESULT(0)
-        }
         WM_APP_FORCE_SHOW => {
             state.config.mode = TaskbarMode::AlwaysVisible;
             state.config.sync_dock_hide_from_mode();
@@ -1739,12 +1706,6 @@ unsafe extern "system" fn global_wnd_proc(
                     state.config.onboarding_done,
                 );
 
-                let _ = RegisterHotKey(
-                    Some(state.hidden_hwnd),
-                    HOTKEY_TOGGLE_ID,
-                    HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_ALT.0 | MOD_NOREPEAT.0),
-                    VK_T,
-                );
                 let hook_show = SetWinEventHook(
                     EVENT_OBJECT_SHOW,
                     EVENT_OBJECT_REORDER,
