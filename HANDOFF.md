@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-11
-Status: **The parser delimiter regression is fixed. Windows MSVC CI passed `cargo check --locked --all-targets` and `cargo test --locked --no-run` on commit `3ff1654`. The CI workflow is now being upgraded to execute the full test suite. Legacy playback engines, desktop-widget products, old app-list persistence and inactive Store/update preference plumbing are removed. Current Windows desktop-wallpaper sampling remains for translucent bar surfaces. Windows MSVC CI passed prior source slice `7e6304e`; this AppConfig cleanup requires a fresh CI run. Full test execution and interactive Windows smoke testing remain outstanding.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Current Windows MSVC CI compiles all targets. The full suite reached 110 passed / 2 failed on commit `728fc25`; both remaining failures exposed a real `menu_bar_only` bug in `MacDockEngine::rebuild_slots()`, now fixed by skipping dock-slot construction while preserving foreground-app state for the top bar. Fresh CI is pending.** Legacy wallpaper playback, desktop-widget products, Studio, updater, smart rules, Horology renderer and old app-list persistence have been removed. Current Windows desktop-wallpaper sampling remains for translucent bar surfaces. Full test execution and interactive Windows smoke testing remain outstanding. Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains dock-widget preference structs used by the shared dock/top-bar renderer. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored on legacy INI import and are no longer written. The last known green CI compile was `48625098351`; full test execution is now enabled.
 
 ---
 
@@ -28,9 +28,9 @@ the normal Windows taskbar untouched.
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
 | 3 | Bar menu cleanup | ✅ Done — removed dock-only menu entries and their dead handlers |
-| 4 | Delete products + wire-out | 🟡 Wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay renderers and desktop-widget preference schemas removed; shared dock configuration still needs extraction |
+| 4 | Delete products + wire-out | 🟡 Legacy wallpaper/Studio/updater/soundscape, Suite Gallery, desktop overlay renderers and widget preference schemas removed; dock renderer and taskbar styler/TAP extraction remains |
 | 5 | Repo / asset cleanup | 🟡 Partial — README/showcase assets, duplicate utilities, installer scripts and unused bundled fonts removed; privacy disclosure updated |
-| 6 | Verify | 🟡 Windows MSVC `cargo check --locked --all-targets` and `cargo test --locked --no-run` passed (`48625098351`); full suite execution and runtime smoke test pending |
+| 6 | Verify | 🟡 Windows MSVC compile passed on `728fc25`; 110 tests passed / 2 failed due dock slots still being built in menu-bar-only mode; fresh run pending |
 
 GitHub changes are committed snapshots. No uncommitted local working-tree state is required to continue in a new session.
 
@@ -330,3 +330,10 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Windows MSVC run `48631656260` passed both `cargo check --locked --all-targets` and `cargo test --locked --no-run` on commit `3ff1654` after repairing the parser delimiter.
 - The workflow step is being changed from test-binary compilation only to `cargo test --locked`, so the next push will expose the actual remaining runtime-independent test failures instead of hiding them behind `--no-run`.
 - Expected historical debt: six `mac_dock` tests asserting bottom-dock geometry that is disabled by `menu_bar_only`. Reconcile them against current AutumnBar behavior; do not restore bottom-dock defaults solely to satisfy obsolete tests.
+
+### Latest test-contract update and engine guard
+
+- The six obsolete dock-oriented tests were replaced with menu-bar-only tests covering top-bar defaults/popovers, top/bottom work-area reserves, multi-monitor reserves, high-DPI top-bar slot bounds and suppression of persisted legacy dock preferences. The diagnostics redaction test fixture was corrected to include the path it asserts is redacted.
+- Windows MSVC CI on commit `728fc25` compiled all targets and ran 112 tests: **110 passed, 2 failed**. Both failures were real: `MacDockEngine::rebuild_slots()` still built pinned/running-app and other bottom-dock slots even when `menu_bar_only` was true.
+- This commit adds an early `menu_bar_only` return after foreground-app discovery. It clears dock slots, slot keys, group order and per-pane dock animation maps, while retaining the foreground-app title and monitor panes required by the top bar. It does not disable the shared engine or top-bar popovers.
+- Fresh Windows MSVC `cargo check --locked --all-targets` and `cargo test --locked` are required to verify this guard.

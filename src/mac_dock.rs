@@ -3707,6 +3707,25 @@ impl MacDockEngine {
         self.fg_full_title = fg_name.clone();
         self.fg_app_title = truncate_title(&fg_name, 22);
 
+        // AutumnBar keeps the shared monitor panes for the top menu bar, but it must never
+        // build bottom-dock slots, resolve pinned shortcuts, or retain per-slot dock animation
+        // state. The early return is after foreground-app discovery because the top bar uses it.
+        if cfg.menu_bar_only {
+            let changed = !self.slots.is_empty() || !self.slot_keys.is_empty();
+            self.slots.clear();
+            self.slot_keys.clear();
+            self.stable_group_order.clear();
+            self.bounce_until.clear();
+            self.pop_until.clear();
+            self.pinned_drag = None;
+            for pane in &mut self.panes {
+                pane.cur_scales.clear();
+                pane.slot_expands.clear();
+            }
+            self.telemetry_visible = false;
+            return changed;
+        }
+
         let mut pinned_slots: Vec<DockSlotKind> = Vec::with_capacity(cfg.mac_dock_pinned.len());
         let mut matched_win_hwnds: HashSet<isize> = HashSet::new();
 
