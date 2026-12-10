@@ -165,19 +165,11 @@ const IDM_DOCK_PROPERTIES: usize = 4110;
 const IDM_DOCK_MORE_SHELL: usize = 4111;
 const IDM_DOCK_EMPTY_TRASH: usize = 4112;
 const IDM_DOCK_SETTINGS: usize = 4113;
-const IDM_DOCK_WIN_TB_SETTINGS: usize = 4114;
 const IDM_DOCK_EXIT_DOCK: usize = 4115;
 const IDM_DOCK_TASKMGR: usize = 4116;
 const IDM_DOCK_SHOW_DESKTOP: usize = 4117;
 const IDM_DOCK_EXPLORER: usize = 4118;
 const IDM_DOCK_RESTORE_ALL: usize = 4119;
-const IDM_DOCK_EDGE_BOTTOM: usize = 4120;
-const IDM_DOCK_EDGE_TOP: usize = 4126;
-const IDM_DOCK_EDGE_LEFT: usize = 4121;
-const IDM_DOCK_EDGE_RIGHT: usize = 4122;
-const IDM_DOCK_HIDE_HOVER: usize = 4124;
-const IDM_DOCK_HIDE_ALWAYS: usize = 4125;
-const IDM_DOCK_HIDE_STEALTH: usize = 4134;
 const IDM_DOCK_DATETIME: usize = 4127;
 const IDM_DOCK_TRAY_VOL_MIXER: usize = 4128;
 const IDM_DOCK_TRAY_SOUND: usize = 4129;
@@ -8560,37 +8552,7 @@ impl MacDockEngine {
                     }
                     let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
                 }
-
-                append_dock_icon_size_submenu(hmenu, cfg);
-
-                if let Ok(edge_sub) = CreatePopupMenu() {
-                    add_checked_item(edge_sub, IDM_DOCK_EDGE_BOTTOM, "Bottom Edge", cfg.mac_dock_edge == MacDockEdge::Bottom);
-                    add_checked_item(edge_sub, IDM_DOCK_EDGE_TOP, "Top Edge", cfg.mac_dock_edge == MacDockEdge::Top);
-                    add_checked_item(edge_sub, IDM_DOCK_EDGE_LEFT, "Left Edge", cfg.mac_dock_edge == MacDockEdge::Left);
-                    add_checked_item(edge_sub, IDM_DOCK_EDGE_RIGHT, "Right Edge", cfg.mac_dock_edge == MacDockEdge::Right);
-                    let lbl = to_wide("Dock Position");
-                    let _ = AppendMenuW(hmenu, MF_POPUP, edge_sub.0 as usize, PCWSTR(lbl.as_ptr()));
-                }
-                if let Ok(hide_sub) = CreatePopupMenu() {
-                    add_checked_item(hide_sub, IDM_DOCK_HIDE_ALWAYS, "Always Visible", cfg.mac_dock_hide == MacDockHideMode::AlwaysVisible);
-                    add_checked_item(hide_sub, IDM_DOCK_HIDE_HOVER, "Edge Hover Reveal", cfg.mac_dock_hide == MacDockHideMode::HoverReveal);
-                    add_checked_item(hide_sub, IDM_DOCK_HIDE_STEALTH, "Full Stealth Hide (Ctrl+Alt+T)", cfg.mac_dock_hide == MacDockHideMode::StealthHide);
-                    let lbl = to_wide("Auto-Hide Behavior");
-                    let _ = AppendMenuW(hmenu, MF_POPUP, hide_sub.0 as usize, PCWSTR(lbl.as_ptr()));
-                }
-
-                let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
-                append_widget_customize_submenu(hmenu, TaskbarWidgetId::ShelfFrame, cfg);
-                append_widget_customize_submenu(hmenu, TaskbarWidgetId::HudWing, cfg);
-                append_widget_customize_submenu(hmenu, TaskbarWidgetId::Utilities, cfg);
-                add_menu_item(hmenu, IDM_W_RESET_ALL, "Reset All Widgets to Theme Default");
-                let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
-                if cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
-                    add_menu_item(hmenu, IDM_DOCK_ADD_SPACER, "Add Dock Spacer");
-                }
-                add_menu_item(hmenu, IDM_DOCK_SYNC_WIN_PINS, "Sync Pins from Windows Taskbar");
                 add_menu_item(hmenu, IDM_DOCK_SETTINGS, "Menu Bar Settings...");
-                add_menu_item(hmenu, IDM_DOCK_WIN_TB_SETTINGS, "Windows Taskbar Settings...");
 
                 let cmd = self.track_glass_hmenu(menu_hw, hmenu, pt, cfg, menu_mon);
                 let _ = DestroyMenu(hmenu);
@@ -8649,69 +8611,7 @@ impl MacDockEngine {
                         save_config(cfg);
                         action = MacDockAction::ConfigUpdated;
                     }
-                    IDM_DOCK_EDGE_BOTTOM => {
-                        cfg.set_mac_dock_edge_smart(MacDockEdge::Bottom);
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
-                    IDM_DOCK_EDGE_TOP => {
-                        cfg.set_mac_dock_edge_smart(MacDockEdge::Top);
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
-                    IDM_DOCK_EDGE_LEFT => {
-                        cfg.set_mac_dock_edge_smart(MacDockEdge::Left);
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
-                    IDM_DOCK_EDGE_RIGHT => {
-                        cfg.set_mac_dock_edge_smart(MacDockEdge::Right);
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
-                    IDM_DOCK_HIDE_HOVER => {
-                        cfg.mac_dock_hide = MacDockHideMode::HoverReveal;
-                        cfg.sync_hide_mode_from_dock();
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
-                    IDM_DOCK_HIDE_ALWAYS => {
-                        cfg.mac_dock_hide = MacDockHideMode::AlwaysVisible;
-                        cfg.sync_hide_mode_from_dock();
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
-                    IDM_DOCK_HIDE_STEALTH => {
-                        cfg.mac_dock_hide = MacDockHideMode::StealthHide;
-                        cfg.sync_hide_mode_from_dock();
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
-                    IDM_DOCK_ADD_SPACER => {
-                        if cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
-                            cfg.mac_dock_pinned.push(make_dock_spacer_pin());
-                            cfg.dock_sync_win_pins = false;
-                            save_config(cfg);
-                            action = MacDockAction::ConfigUpdated;
-                        }
-                    }
-                    IDM_DOCK_SYNC_WIN_PINS => {
-                        let win_pins = read_windows_taskbar_pins();
-                        if !win_pins.is_empty() {
-                            cfg.mac_dock_pinned = win_pins;
-                        }
-                        cfg.dock_sync_win_pins = true;
-                        self.clear_icon_cache();
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
                     IDM_DOCK_SETTINGS => { keep_focus = true; action = MacDockAction::OpenSettingsDock; }
-                    IDM_DOCK_WIN_TB_SETTINGS => { keep_focus = true; launch_app_path("ms-settings:taskbar"); }
-                    IDM_DOCK_EXIT_DOCK => {
-                        cfg.apply_taskbar_theme_preset(TaskbarTheme::AutumnCrystal);
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
-                    }
                     _ => {}
                 }
                 }
