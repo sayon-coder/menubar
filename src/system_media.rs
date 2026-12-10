@@ -1,10 +1,9 @@
 use std::collections::{HashMap, HashSet};
-use std::f32::consts::TAU;
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
@@ -49,10 +48,8 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::{
     eCapture, eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive, ERole,
-    IAudioCaptureClient, IAudioClient, IAudioSessionControl2, IAudioSessionManager2,
-    IDeviceTopology, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_SHAREMODE_SHARED,
-    AUDCLNT_STREAMFLAGS_LOOPBACK, DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATE_UNPLUGGED,
-    WAVEFORMATEXTENSIBLE,
+    IAudioSessionControl2, IAudioSessionManager2, IDeviceTopology, IMMDeviceEnumerator,
+    MMDeviceEnumerator, DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATE_UNPLUGGED,
 };
 use windows::Win32::Media::KernelStreaming::{
     IKsControl, KSIDENTIFIER, KSIDENTIFIER_0, KSIDENTIFIER_0_0,
@@ -279,7 +276,6 @@ pub enum CcAction {
 struct SharedState {
     media: MediaSnapshot,
     cc: CcSnapshot,
-    bands: [f32; 12],
 }
 
 #[derive(Default)]
@@ -292,30 +288,14 @@ pub struct SystemMediaEngine {
     shared: Arc<Mutex<SharedState>>,
     tx: Sender<CcAction>,
     stop: Arc<AtomicBool>,
-    stop_wake: Arc<(Mutex<bool>, Condvar)>,
     action_wake: Arc<(Mutex<ActionSignal>, Condvar)>,
     cc_active: Arc<AtomicBool>,
     audio_outputs_active: Arc<AtomicBool>,
     audio_action_seq: Arc<AtomicU64>,
-    viz_frame_ms: Arc<AtomicU32>,
-    viz_needed: Arc<AtomicBool>,
     media_thread: Option<JoinHandle<()>>,
-    audio_thread: Option<JoinHandle<()>>,
 }
 
-fn sleep_or_stop(wake: &(Mutex<bool>, Condvar), dur: Duration) -> bool {
-    let Ok(guard) = wake.0.lock() else {
-        return false;
-    };
-    if *guard {
-        return false;
-    }
-    let res = wake.1.wait_timeout_while(guard, dur, |stopped| !*stopped);
-    match res {
-        Ok((g, _)) => !*g,
-        Err(_) => false,
-    }
-}
+
 
 fn wait_for_action_or_timeout(wake: &(Mutex<ActionSignal>, Condvar), dur: Duration) -> bool {
     let Ok(mut guard) = wake.0.lock() else {
@@ -349,18 +329,12 @@ impl SystemMediaEngine {
         let shared = Arc::new(Mutex::new(SharedState {
             media: MediaSnapshot::default(),
             cc: CcSnapshot::default(),
-            bands: [0.0; 12],
         }));
         let stop = Arc::new(AtomicBool::new(false));
-        let stop_wake = Arc::new((Mutex::new(false), Condvar::new()));
         let action_wake = Arc::new((Mutex::new(ActionSignal::default()), Condvar::new()));
         let cc_active = Arc::new(AtomicBool::new(false));
         let audio_outputs_active = Arc::new(AtomicBool::new(false));
         let audio_action_seq = Arc::new(AtomicU64::new(0));
-        let viz_frame_ms = Arc::new(AtomicU32::new(crate::config::AppConfig::anim_frame_ms_for(
-            crate::config::AppConfig::DEFAULT_ANIM_FPS,
-        )));
-        let viz_needed = Arc::new(AtomicBool::new(true));
         let (tx, rx) = mpsc::channel();
         let hwnd_raw = notify_hwnd.0 as isize;
 
@@ -377,42 +351,21 @@ impl SystemMediaEngine {
             })
             .ok();
 
-        let sh2 = Arc::clone(&shared);
-        let st2 = Arc::clone(&stop);
-        let wk2 = Arc::clone(&stop_wake);
-        let fms2 = Arc::clone(&viz_frame_ms);
-        let need2 = Arc::clone(&viz_needed);
-        let audio_thread = thread::Builder::new()
-            .name("autumn-wasapi-viz".to_string())
-            .spawn(move || {
-                run_wasapi_loopback_worker(sh2, st2, wk2, fms2, need2, hwnd_raw, notify_msg);
-            })
-            .ok();
-
         Self {
             shared,
             tx,
             stop,
-            stop_wake,
             action_wake,
             cc_active,
             audio_outputs_active,
             audio_action_seq,
-            viz_frame_ms,
-            viz_needed,
             media_thread,
-            audio_thread,
         }
     }
 
-    pub fn set_anim_fps(&self, fps: u32) {
-        let ms = crate::config::AppConfig::anim_frame_ms_for(fps);
-        self.viz_frame_ms.store(ms, Ordering::Relaxed);
-    }
 
-    pub fn set_viz_needed(&self, needed: bool) {
-        self.viz_needed.store(needed, Ordering::Relaxed);
-    }
+
+
 
     pub fn set_cc_active(&self, active: bool) {
         let prev = self.cc_active.swap(active, Ordering::Relaxed);
@@ -448,21 +401,9 @@ impl SystemMediaEngine {
             .unwrap_or_default()
     }
 
-    pub fn bands(&self) -> [f32; 12] {
-        self.shared
-            .lock()
-            .map(|g| g.bands)
-            .unwrap_or([0.0; 12])
-    }
 
-    pub fn is_audio_active(&self) -> bool {
-        if let Ok(g) = self.shared.lock() {
-            let muted_or_zero = g.cc.vol_muted || g.cc.vol_pct == 0;
-            let has_bands = g.bands.iter().any(|&b| b > 0.005);
-            return has_bands || (g.media.is_playing && !muted_or_zero);
-        }
-        false
-    }
+
+
 
     pub fn send_action(&self, act: CcAction) {
         if matches!(
@@ -525,15 +466,12 @@ impl SystemMediaEngine {
 
     fn signal_stop(&self) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Ok(mut g) = self.stop_wake.0.lock() {
-            *g = true;
-            self.stop_wake.1.notify_all();
-        }
         if let Ok(mut g) = self.action_wake.0.lock() {
             g.stop = true;
             self.action_wake.1.notify_all();
         }
     }
+
 
     /// Signals background media/audio workers to stop without blocking on `.join()`.
     /// Used on OS session shutdown (`WM_ENDSESSION`) so stuck WinRT/WASAPI COM calls
@@ -541,23 +479,22 @@ impl SystemMediaEngine {
     pub fn request_stop_no_block(&mut self) {
         self.signal_stop();
         let _ = self.media_thread.take();
-        let _ = self.audio_thread.take();
     }
+
 
     pub fn shutdown(&mut self) {
         self.signal_stop();
-        let deadline = Instant::now() + Duration::from_millis(250);
-        for maybe_h in [self.media_thread.take(), self.audio_thread.take()] {
-            if let Some(h) = maybe_h {
-                while !h.is_finished() && Instant::now() < deadline {
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-                if h.is_finished() {
-                    let _ = h.join();
-                }
+        if let Some(handle) = self.media_thread.take() {
+            let deadline = Instant::now() + Duration::from_millis(250);
+            while !handle.is_finished() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            if handle.is_finished() {
+                let _ = handle.join();
             }
         }
     }
+
 }
 
 impl Drop for SystemMediaEngine {
@@ -3524,104 +3461,6 @@ fn try_toggle_system_setting_bool(
 // 12-Band Hann-Windowed 1024-pt WASAPI Loopback Spectrum Analyzer
 // (with Fast Device-Switch Detection, Pink-Noise Tilt & AGC)
 // =========================================================================
-pub(crate) const WASAPI_FFT_LEN: usize = 1024;
-pub(crate) const WASAPI_BAND_FREQS: [f32; 12] = [
-    55.0, 95.0, 160.0, 270.0, 450.0, 750.0, 1250.0, 2100.0, 3500.0, 5800.0, 9000.0, 13000.0,
-];
-
-fn build_hann_window() -> [f32; WASAPI_FFT_LEN] {
-    let mut win = [0.0f32; WASAPI_FFT_LEN];
-    let denom = (WASAPI_FFT_LEN - 1) as f32;
-    for (i, slot) in win.iter_mut().enumerate() {
-        *slot = 0.5 * (1.0 - (TAU * i as f32 / denom).cos());
-    }
-    win
-}
-
-fn build_goertzel_coeffs(sample_rate: f32) -> [f32; 12] {
-    let sr = sample_rate.max(8000.0);
-    let mut coeffs = [0.0f32; 12];
-    for (bi, &freq) in WASAPI_BAND_FREQS.iter().enumerate() {
-        let clamped_f = freq.min(sr * 0.48);
-        let omega = TAU * clamped_f / sr;
-        coeffs[bi] = 2.0 * omega.cos();
-    }
-    coeffs
-}
-
-/// Smooth, strictly monotonic perceptual loudness curve derived from master endpoint volume.
-/// Guarantees 0% volume or Muted always maps to exact `0.0`, while 1%..100% increases smoothly.
-pub(crate) fn volume_visualizer_scale(vol_scalar: f32, muted: bool) -> f32 {
-    if muted || !vol_scalar.is_finite() || vol_scalar <= 0.005 {
-        return 0.0;
-    }
-    vol_scalar.clamp(0.0, 1.0).powf(0.55)
-}
-
-/// Computes 12 perceptually balanced, Hann-windowed Goertzel spectrum bands from a 1024-sample ring.
-pub(crate) fn compute_hann_goertzel_bands(
-    ring: &[f32; WASAPI_FFT_LEN],
-    ring_pos: usize,
-    hann: &[f32; WASAPI_FFT_LEN],
-    coeffs: &[f32; 12],
-    agc_ref: f32,
-) -> [f32; 12] {
-    let gain = (0.58 / agc_ref.max(0.08)).clamp(0.90, 5.5);
-    let mut windowed = [0.0f32; WASAPI_FFT_LEN];
-    let mut peak = 0.0f32;
-    for i in 0..WASAPI_FFT_LEN {
-        let s = (ring[(ring_pos + i) & (WASAPI_FFT_LEN - 1)] * gain).clamp(-1.4, 1.4);
-        peak = peak.max(s.abs());
-        windowed[i] = s * hann[i];
-    }
-    if peak < 0.0015 {
-        return [0.0; 12];
-    }
-    let mut out = [0.0f32; 12];
-    let inv_norm = 2.0 / (WASAPI_FFT_LEN as f32 * 0.5); // compensate 0.5 Hann coherent gain
-    for (bi, &coeff) in coeffs.iter().enumerate() {
-        let mut q1 = 0.0f32;
-        let mut q2 = 0.0f32;
-        for &s in &windowed {
-            let q0 = coeff * q1 - q2 + s;
-            q2 = q1;
-            q1 = q0;
-        }
-        let mag = (q1 * q1 + q2 * q2 - q1 * q2 * coeff).max(0.0).sqrt() * inv_norm;
-        // Compensate 1/f pink-noise rolloff so mid/treble instruments dance alongside kick bass
-        let p = bi as f32 / 11.0;
-        let tilt = 0.80 + p.powf(1.25) * 1.95;
-        let level = (mag * tilt * 2.15).clamp(0.0, 1.25);
-        out[bi] = if level < 0.022 {
-            0.0
-        } else {
-            ((level - 0.022) / 0.98).powf(0.74).clamp(0.0, 1.0)
-        };
-    }
-    out
-}
-
-/// Computes volume-aware spectrum bands so 0%/Muted is strictly flat (`0.0`) and 1%..100% scales monotonically.
-pub(crate) fn compute_volume_scaled_bands(
-    ring: &[f32; WASAPI_FFT_LEN],
-    ring_pos: usize,
-    hann: &[f32; WASAPI_FFT_LEN],
-    coeffs: &[f32; 12],
-    agc_ref: f32,
-    vol_scalar: f32,
-    muted: bool,
-) -> [f32; 12] {
-    let vol_scale = volume_visualizer_scale(vol_scalar, muted);
-    if vol_scale <= 0.0 {
-        return [0.0; 12];
-    }
-    let mut bands = compute_hann_goertzel_bands(ring, ring_pos, hann, coeffs, agc_ref);
-    for b in &mut bands {
-        *b = (*b * vol_scale).clamp(0.0, 1.0);
-    }
-    bands
-}
-
 unsafe fn query_endpoint_id(device: &windows::Win32::Media::Audio::IMMDevice) -> Option<String> {
     let pw = device.GetId().ok()?;
     if pw.0.is_null() {
@@ -3636,380 +3475,6 @@ unsafe fn query_endpoint_id(device: &windows::Win32::Media::Audio::IMMDevice) ->
     Some(s)
 }
 
-fn run_wasapi_loopback_worker(
-    shared: Arc<Mutex<SharedState>>,
-    stop: Arc<AtomicBool>,
-    stop_wake: Arc<(Mutex<bool>, Condvar)>,
-    viz_frame_ms: Arc<AtomicU32>,
-    viz_needed: Arc<AtomicBool>,
-    hwnd_raw: isize,
-    notify_msg: u32,
-) {
-    defer_on_fresh_boot(&stop);
-    if stop.load(Ordering::Relaxed) {
-        return;
-    }
-    unsafe {
-        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-    }
-
-    let hann = build_hann_window();
-    let mut smooth = [0.0f32; 12];
-    let mut agc_ref = 0.14f32;
-    let mut synth_phase = 0.0f32;
-
-    unsafe {
-        let Ok(enumerator) = CoCreateInstance::<_, IMMDeviceEnumerator>(
-            &MMDeviceEnumerator,
-            None,
-            CLSCTX_INPROC_SERVER,
-        ) else {
-            CoUninitialize();
-            return;
-        };
-
-        while !stop.load(Ordering::Relaxed) {
-            let device_opt = enumerator
-                .GetDefaultAudioEndpoint(eRender, eMultimedia)
-                .or_else(|_| enumerator.GetDefaultAudioEndpoint(eRender, eConsole))
-                .ok();
-            let Some(device) = device_opt else {
-                if !sleep_or_stop(&stop_wake, Duration::from_millis(500)) {
-                    break;
-                }
-                continue;
-            };
-            let active_dev_id = query_endpoint_id(&device);
-
-            let meter_opt = device
-                .Activate::<IAudioMeterInformation>(CLSCTX_INPROC_SERVER, None)
-                .ok();
-            let vol_ep_opt = device
-                .Activate::<IAudioEndpointVolume>(CLSCTX_INPROC_SERVER, None)
-                .ok();
-
-            let Ok(client) = device.Activate::<IAudioClient>(CLSCTX_INPROC_SERVER, None) else {
-                if !sleep_or_stop(&stop_wake, Duration::from_millis(500)) {
-                    break;
-                }
-                continue;
-            };
-            let Ok(fmt_ptr) = client.GetMixFormat() else {
-                if !sleep_or_stop(&stop_wake, Duration::from_millis(500)) {
-                    break;
-                }
-                continue;
-            };
-
-            let sample_rate = (*fmt_ptr).nSamplesPerSec.max(8000) as f32;
-            let channels = (*fmt_ptr).nChannels.max(1) as usize;
-            let bits = (*fmt_ptr).wBitsPerSample;
-            let block_align = (*fmt_ptr).nBlockAlign.max(1) as usize;
-            let fmt_tag = (*fmt_ptr).wFormatTag;
-            let is_float = fmt_tag == 3
-                || (fmt_tag == 0xFFFE
-                    && std::ptr::addr_of!((*fmt_ptr.cast::<WAVEFORMATEXTENSIBLE>()).SubFormat)
-                        .read_unaligned()
-                        == GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b71));
-
-            // Use a 100ms loopback buffer so variable FPS wakes never overflow or drop packets
-            let init_ok = client
-                .Initialize(
-                    AUDCLNT_SHAREMODE_SHARED,
-                    AUDCLNT_STREAMFLAGS_LOOPBACK,
-                    1_000_000,
-                    0,
-                    fmt_ptr,
-                    None,
-                )
-                .is_ok();
-            CoTaskMemFree(Some(fmt_ptr as *const c_void));
-            if !init_ok {
-                if !sleep_or_stop(&stop_wake, Duration::from_millis(500)) {
-                    break;
-                }
-                continue;
-            }
-            let Ok(capture) = client.GetService::<IAudioCaptureClient>() else {
-                if !sleep_or_stop(&stop_wake, Duration::from_millis(500)) {
-                    break;
-                }
-                continue;
-            };
-            if client.Start().is_err() {
-                if !sleep_or_stop(&stop_wake, Duration::from_millis(500)) {
-                    break;
-                }
-                continue;
-            }
-
-            let coeffs = build_goertzel_coeffs(sample_rate);
-            let mut ring = [0.0f32; WASAPI_FFT_LEN];
-            let mut ring_pos = 0usize;
-
-            let mut silent_ticks = 0u32;
-            let mut stream_started = true;
-            let mut written_zero = true;
-
-            while !stop.load(Ordering::Relaxed) {
-                if !viz_needed.load(Ordering::Relaxed) {
-                    if stream_started {
-                        let _ = client.Stop();
-                        stream_started = false;
-                    }
-                    if !written_zero {
-                        smooth = [0.0; 12];
-                        if let Ok(mut g) = shared.lock() {
-                            g.bands = smooth;
-                        }
-                        written_zero = true;
-                    }
-                    if !sleep_or_stop(&stop_wake, Duration::from_millis(220)) {
-                        break;
-                    }
-                    continue;
-                }
-                if !stream_started {
-                    if client.Start().is_err() {
-                        break;
-                    }
-                    stream_started = true;
-                    silent_ticks = 0;
-                    ring = [0.0; WASAPI_FFT_LEN];
-                    ring_pos = 0;
-                }
-                let mut peak = 0.0f32;
-                let mut pkt_err = false;
-                loop {
-                    match capture.GetNextPacketSize() {
-                        Ok(0) => break,
-                        Ok(_) => {
-                            let mut data_ptr = null_mut();
-                            let mut frames = 0u32;
-                            let mut flags = 0u32;
-                            if capture
-                                .GetBuffer(&mut data_ptr, &mut frames, &mut flags, None, None)
-                                .is_ok()
-                            {
-                                let silent_flag = (flags & 0x2) != 0;
-                                if silent_flag || data_ptr.is_null() {
-                                    for _ in 0..frames {
-                                        ring[ring_pos] = 0.0;
-                                        ring_pos = (ring_pos + 1) & (WASAPI_FFT_LEN - 1);
-                                    }
-                                } else if is_float && bits == 32 {
-                                    let slice = std::slice::from_raw_parts(
-                                        data_ptr as *const f32,
-                                        frames as usize * channels,
-                                    );
-                                    for f in 0..frames as usize {
-                                        let mut sum = 0.0f32;
-                                        for c in 0..channels {
-                                            sum += slice[f * channels + c];
-                                        }
-                                        let mono = sum / (channels as f32);
-                                        peak = peak.max(mono.abs());
-                                        ring[ring_pos] = mono;
-                                        ring_pos = (ring_pos + 1) & (WASAPI_FFT_LEN - 1);
-                                    }
-                                } else if bits == 16 {
-                                    let slice = std::slice::from_raw_parts(
-                                        data_ptr as *const i16,
-                                        frames as usize * channels,
-                                    );
-                                    for f in 0..frames as usize {
-                                        let mut sum = 0.0f32;
-                                        for c in 0..channels {
-                                            sum += slice[f * channels + c] as f32 / 32768.0;
-                                        }
-                                        let mono = sum / (channels as f32);
-                                        peak = peak.max(mono.abs());
-                                        ring[ring_pos] = mono;
-                                        ring_pos = (ring_pos + 1) & (WASAPI_FFT_LEN - 1);
-                                    }
-                                } else if bits == 32 && !is_float {
-                                    let slice = std::slice::from_raw_parts(
-                                        data_ptr as *const i32,
-                                        frames as usize * channels,
-                                    );
-                                    for f in 0..frames as usize {
-                                        let mut sum = 0.0f32;
-                                        for c in 0..channels {
-                                            sum += (slice[f * channels + c] as f32) / 2147483648.0;
-                                        }
-                                        let mono = sum / (channels as f32);
-                                        peak = peak.max(mono.abs());
-                                        ring[ring_pos] = mono;
-                                        ring_pos = (ring_pos + 1) & (WASAPI_FFT_LEN - 1);
-                                    }
-                                } else if bits == 24 && block_align >= channels * 3 {
-                                    let bytes = std::slice::from_raw_parts(
-                                        data_ptr as *const u8,
-                                        frames as usize * block_align,
-                                    );
-                                    for f in 0..frames as usize {
-                                        let base = f * block_align;
-                                        let mut sum = 0.0f32;
-                                        for c in 0..channels {
-                                            let o = base + c * 3;
-                                            let raw = ((bytes[o] as i32) << 8)
-                                                | ((bytes[o + 1] as i32) << 16)
-                                                | ((bytes[o + 2] as i8 as i32) << 24);
-                                            sum += (raw as f32) / 2147483648.0;
-                                        }
-                                        let mono = sum / (channels as f32);
-                                        peak = peak.max(mono.abs());
-                                        ring[ring_pos] = mono;
-                                        ring_pos = (ring_pos + 1) & (WASAPI_FFT_LEN - 1);
-                                    }
-                                }
-                                let _ = capture.ReleaseBuffer(frames);
-                            } else {
-                                break;
-                            }
-                        }
-                        Err(_) => {
-                            pkt_err = true;
-                            break;
-                        }
-                    }
-                }
-
-                if pkt_err {
-                    break;
-                }
-
-                let (vol_scalar, vol_muted) = vol_ep_opt
-                    .as_ref()
-                    .and_then(|ep| {
-                        let s = ep.GetMasterVolumeLevelScalar().ok()?;
-                        let m = ep.GetMute().ok()?.as_bool();
-                        Some((s.clamp(0.0, 1.0), m))
-                    })
-                    .unwrap_or((1.0, false));
-                let vol_scale = volume_visualizer_scale(vol_scalar, vol_muted);
-
-                if vol_scale <= 0.0 {
-                    // Master volume is 0% or Muted: guarantee flat zero bars (never fall back to pre-volume endpoint meter!)
-                    silent_ticks = silent_ticks.saturating_add(1);
-                    agc_ref = agc_ref * 0.92 + 0.18 * 0.08;
-                    for b in &mut smooth {
-                        *b *= 0.62;
-                        if *b < 0.004 {
-                            *b = 0.0;
-                        }
-                    }
-                } else if peak >= 0.00035 {
-                    silent_ticks = 0;
-                    if peak > agc_ref {
-                        agc_ref = agc_ref * 0.62 + peak * 0.38;
-                    } else {
-                        agc_ref = (agc_ref * 0.985 + peak * 0.015).max(0.08);
-                    }
-                    let raw_bands = compute_volume_scaled_bands(
-                        &ring,
-                        ring_pos,
-                        &hann,
-                        &coeffs,
-                        agc_ref,
-                        vol_scalar,
-                        vol_muted,
-                    );
-                    for bi in 0..12 {
-                        let target = raw_bands[bi];
-                        if target > smooth[bi] {
-                            smooth[bi] = smooth[bi] * 0.24 + target * 0.76;
-                        } else {
-                            smooth[bi] = smooth[bi] * 0.70 + target * 0.30;
-                        }
-                    }
-                } else {
-                    // Only query COM endpoint peak meter when loopback buffer was silent AND volume > 0% & unmuted.
-                    // When long-silent (>30 ticks), probe every other tick to cut idle COM RPCs in half.
-                    let hw_meter_peak = if silent_ticks <= 30 || silent_ticks % 2 == 0 {
-                        meter_opt
-                            .as_ref()
-                            .and_then(|m| m.GetPeakValue().ok())
-                            .unwrap_or(0.0)
-                    } else {
-                        0.0
-                    };
-                    if hw_meter_peak > 0.003 {
-                        // Fallback scaled monotonically by master endpoint volume so low volume never spikes full-up
-                        silent_ticks = 0;
-                        synth_phase = (synth_phase + 0.22) % (TAU * 32.0);
-                        let env = (hw_meter_peak * 2.0).max(0.0).powf(0.72).clamp(0.04, 1.0) * vol_scale;
-                        for (bi, s) in smooth.iter_mut().enumerate() {
-                            let p = bi as f32 / 11.0;
-                            let w1 =
-                                (synth_phase * (1.2 + p * 0.7) + bi as f32 * 0.85).sin() * 0.5 + 0.5;
-                            let w2 = (synth_phase * 1.9 - bi as f32 * 1.3).cos() * 0.5 + 0.5;
-                            let target =
-                                (env * (0.28 + 0.72 * (w1 * 0.6 + w2 * 0.4))).clamp(0.0, 1.0);
-                            *s = *s * 0.38 + target * 0.62;
-                        }
-                    } else {
-                        silent_ticks = silent_ticks.saturating_add(1);
-                        for b in &mut smooth {
-                            *b *= 0.68;
-                            if *b < 0.004 {
-                                *b = 0.0;
-                            }
-                        }
-                    }
-                }
-
-                let is_all_zero = smooth.iter().all(|&b| b == 0.0);
-                let woke_from_silence = written_zero && !is_all_zero;
-                if !(is_all_zero && written_zero) {
-                    if let Ok(mut g) = shared.lock() {
-                        g.bands = smooth;
-                    }
-                    written_zero = is_all_zero;
-                    if woke_from_silence && hwnd_raw != 0 {
-                        let _ = PostMessageW(
-                            Some(HWND(hwnd_raw as *mut c_void)),
-                            notify_msg,
-                            WPARAM(0),
-                            LPARAM(0),
-                        );
-                    }
-                }
-
-                // Fast default audio output switch detection (e.g., speakers -> Bluetooth/USB DAC)
-                if silent_ticks >= 16 && silent_ticks % 16 == 0 {
-                    if let Ok(cur_dev) = enumerator
-                        .GetDefaultAudioEndpoint(eRender, eMultimedia)
-                        .or_else(|_| enumerator.GetDefaultAudioEndpoint(eRender, eConsole))
-                    {
-                        let cur_id = query_endpoint_id(&cur_dev);
-                        if cur_id != active_dev_id {
-                            break;
-                        }
-                    }
-                }
-
-                let active_sleep_ms = viz_frame_ms.load(Ordering::Relaxed).clamp(8, 66) as u64;
-                if !sleep_or_stop(
-                    &stop_wake,
-                    Duration::from_millis(if silent_ticks > 30 { 250 } else { active_sleep_ms }),
-                ) {
-                    break;
-                }
-            }
-
-            if stream_started {
-                let _ = client.Stop();
-            }
-        }
-        CoUninitialize();
-    }
-}
-
-// =========================================================================
-// Native Rust UI Automation Quick Settings Flyout Helper (Accessibility / Bluetooth)
-// =========================================================================
 unsafe fn hwnd_class_name(hwnd: HWND) -> String {
     let mut buf = [0u16; 128];
     let n = GetClassNameW(hwnd, &mut buf);
@@ -5112,32 +4577,22 @@ mod tests {
     fn request_stop_no_block_returns_immediately_even_if_workers_stall() {
         let gate = Arc::new((Mutex::new(false), Condvar::new()));
         let g1 = Arc::clone(&gate);
-        let g2 = Arc::clone(&gate);
         let h1 = thread::spawn(move || {
             let guard = g1.0.lock().unwrap();
             let _wait_guard = g1.1.wait_while(guard, |release| !*release);
-        });
-        let h2 = thread::spawn(move || {
-            let guard = g2.0.lock().unwrap();
-            let _wait_guard = g2.1.wait_while(guard, |release| !*release);
         });
         let mut eng = SystemMediaEngine {
             shared: Arc::new(Mutex::new(SharedState {
                 media: MediaSnapshot::default(),
                 cc: CcSnapshot::default(),
-                bands: [0.0; 12],
-            })),
+                })),
             tx: mpsc::channel().0,
             stop: Arc::new(AtomicBool::new(false)),
-            stop_wake: Arc::new((Mutex::new(false), Condvar::new())),
             action_wake: Arc::new((Mutex::new(ActionSignal::default()), Condvar::new())),
             media_thread: Some(h1),
-            audio_thread: Some(h2),
             cc_active: Arc::new(AtomicBool::new(false)),
             audio_outputs_active: Arc::new(AtomicBool::new(false)),
             audio_action_seq: Arc::new(AtomicU64::new(0)),
-            viz_frame_ms: Arc::new(AtomicU32::new(22)),
-            viz_needed: Arc::new(AtomicBool::new(true)),
         };
         let t0 = Instant::now();
         eng.request_stop_no_block();
@@ -5151,92 +4606,9 @@ mod tests {
         gate.1.notify_all();
     }
 
-    #[test]
-    fn hann_goertzel_separates_bass_mid_treble_and_returns_zero_on_silence() {
-        let sr = 48_000.0f32;
-        let hann = build_hann_window();
-        let coeffs = build_goertzel_coeffs(sr);
 
-        // 1. Pure silence -> exact zero across all 12 bands
-        let silent = [0.0f32; WASAPI_FFT_LEN];
-        assert_eq!(
-            compute_hann_goertzel_bands(&silent, 0, &hann, &coeffs, 0.2),
-            [0.0; 12]
-        );
 
-        let make_sine = |freq_hz: f32| -> [f32; WASAPI_FFT_LEN] {
-            let mut buf = [0.0f32; WASAPI_FFT_LEN];
-            for (i, s) in buf.iter_mut().enumerate() {
-                *s = 0.5 * (TAU * freq_hz * (i as f32) / sr).sin();
-            }
-            buf
-        };
 
-        // 2. 95 Hz bass tone -> peaks on band 1, treble stays silent
-        let bass = compute_hann_goertzel_bands(&make_sine(95.0), 0, &hann, &coeffs, 0.5);
-        assert!(bass[1] > 0.55, "95 Hz should strongly excite band 1: {:?}", bass);
-        assert!(bass[10] < 0.05, "95 Hz must not leak into 9 kHz band: {:?}", bass);
-
-        // 3. 1250 Hz mid tone -> peaks on band 6
-        let mid = compute_hann_goertzel_bands(&make_sine(1250.0), 0, &hann, &coeffs, 0.5);
-        assert!(mid[6] > 0.65, "1250 Hz should strongly excite band 6: {:?}", mid);
-        assert!(mid[0] < 0.05 && mid[11] < 0.05, "1250 Hz should stay focused on mid band: {:?}", mid);
-
-        // 4. 9000 Hz treble tone -> peaks on band 10, bass stays silent
-        let treble = compute_hann_goertzel_bands(&make_sine(9000.0), 0, &hann, &coeffs, 0.5);
-        assert!(treble[10] > 0.65, "9000 Hz should strongly excite band 10: {:?}", treble);
-        assert!(treble[1] < 0.05, "9000 Hz must not leak into bass band: {:?}", treble);
-    }
-
-    #[test]
-    fn volume_scaling_zero_is_silent_and_increases_monotonically_to_100() {
-        let sr = 48_000.0f32;
-        let hann = build_hann_window();
-        let coeffs = build_goertzel_coeffs(sr);
-
-        let make_sine = |amp: f32, freq_hz: f32| -> [f32; WASAPI_FFT_LEN] {
-            let mut buf = [0.0f32; WASAPI_FFT_LEN];
-            for (i, s) in buf.iter_mut().enumerate() {
-                *s = amp * (TAU * freq_hz * (i as f32) / sr).sin();
-            }
-            buf
-        };
-
-        // 1. Volume 0% OR Muted at 100% must ALWAYS produce strict zero bands (never jump full up)
-        let full_pcm = make_sine(0.75, 160.0);
-        assert_eq!(
-            compute_volume_scaled_bands(&full_pcm, 0, &hann, &coeffs, 0.75, 0.0, false),
-            [0.0; 12]
-        );
-        assert_eq!(
-            compute_volume_scaled_bands(&full_pcm, 0, &hann, &coeffs, 0.75, 1.0, true),
-            [0.0; 12]
-        );
-
-        // 2. Pre-volume loopback driver (constant PCM amplitude): strictly increases 10% < 40% < 75% < 100%
-        let b10 = compute_volume_scaled_bands(&full_pcm, 0, &hann, &coeffs, 0.75, 0.10, false)[2];
-        let b40 = compute_volume_scaled_bands(&full_pcm, 0, &hann, &coeffs, 0.75, 0.40, false)[2];
-        let b75 = compute_volume_scaled_bands(&full_pcm, 0, &hann, &coeffs, 0.75, 0.75, false)[2];
-        let b100 = compute_volume_scaled_bands(&full_pcm, 0, &hann, &coeffs, 0.75, 1.00, false)[2];
-        assert!(
-            0.0 < b10 && b10 < b40 && b40 < b75 && b75 < b100,
-            "Pre-volume loopback must scale monotonically with volume: 10%={b10}, 40%={b40}, 75%={b75}, 100%={b100}"
-        );
-
-        // 3. Post-volume loopback driver (PCM scales with volume): strictly increases 10% < 40% < 75% < 100%
-        let p10 = make_sine(0.75 * 0.10, 160.0);
-        let p40 = make_sine(0.75 * 0.40, 160.0);
-        let p75 = make_sine(0.75 * 0.75, 160.0);
-        let p100 = make_sine(0.75 * 1.00, 160.0);
-        let v10 = compute_volume_scaled_bands(&p10, 0, &hann, &coeffs, (0.75 * 0.10_f32).max(0.08), 0.10, false)[2];
-        let v40 = compute_volume_scaled_bands(&p40, 0, &hann, &coeffs, 0.75 * 0.40, 0.40, false)[2];
-        let v75 = compute_volume_scaled_bands(&p75, 0, &hann, &coeffs, 0.75 * 0.75, 0.75, false)[2];
-        let v100 = compute_volume_scaled_bands(&p100, 0, &hann, &coeffs, 0.75 * 1.00, 1.00, false)[2];
-        assert!(
-            0.0 < v10 && v10 < v40 && v40 < v75 && v75 < v100,
-            "Post-volume loopback must scale monotonically (never reverse!): 10%={v10}, 40%={v40}, 75%={v75}, 100%={v100}"
-        );
-    }
 
     #[test]
     fn shorten_audio_device_name_formats_windows_endpoints_cleanly() {
@@ -5291,22 +4663,17 @@ mod tests {
                 ],
                 ..CcSnapshot::default()
             },
-            bands: [0.0; 12],
         }));
         let (tx, _rx) = mpsc::channel();
         let engine = SystemMediaEngine {
             shared: Arc::clone(&shared),
             tx,
             stop: Arc::new(AtomicBool::new(true)),
-            stop_wake: Arc::new((Mutex::new(true), Condvar::new())),
             action_wake: Arc::new((Mutex::new(ActionSignal::default()), Condvar::new())),
             cc_active: Arc::new(AtomicBool::new(false)),
             audio_outputs_active: Arc::new(AtomicBool::new(true)),
             audio_action_seq: Arc::new(AtomicU64::new(0)),
-            viz_frame_ms: Arc::new(AtomicU32::new(22)),
-            viz_needed: Arc::new(AtomicBool::new(false)),
             media_thread: None,
-            audio_thread: None,
         };
 
         engine.send_action(CcAction::SetVolume(72));

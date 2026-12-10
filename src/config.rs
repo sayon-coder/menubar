@@ -6,6 +6,12 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
+
+use crate::soundscapes::SoundscapeTrack;
+use crate::widgets_extra::{
+    default_ext_widgets, default_notes_items, default_world_clock_cities, ExtWidgetConfig,
+    ExtWidgetId, EXT_WIDGET_COUNT,
+};
 use windows::core::{s, w, Interface, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
 use windows::Win32::Storage::FileSystem::{
@@ -38,11 +44,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_SETTINGCHANGE,
 };
 
-use crate::soundscapes::SoundscapeTrack;
-use crate::widgets_extra::{
-    default_ext_widgets, default_notes_items, default_world_clock_cities, ExtWidgetConfig,
-    ExtWidgetId, EXT_WIDGET_COUNT,
-};
 
 const ABM_GETSTATE_CMD: u32 = 4;
 const ABS_AUTOHIDE_FLAG: isize = 1;
@@ -3718,7 +3719,6 @@ pub enum WidgetCanvasTarget {
     Music,
     ControlCenter,
     Apps,
-    Ext(ExtWidgetId),
 }
 
 impl WidgetCanvasTarget {
@@ -3727,8 +3727,7 @@ impl WidgetCanvasTarget {
             WidgetCanvasTarget::DateTime => 8,
             WidgetCanvasTarget::Vitals
             | WidgetCanvasTarget::Music
-            | WidgetCanvasTarget::ControlCenter
-            | WidgetCanvasTarget::Ext(_) => 6,
+            | WidgetCanvasTarget::ControlCenter => 6,
             WidgetCanvasTarget::Apps => 5,
         }
     }
@@ -3738,8 +3737,7 @@ impl WidgetCanvasTarget {
             WidgetCanvasTarget::DateTime => idx == ClockElemId::Card.idx(),
             WidgetCanvasTarget::Vitals
             | WidgetCanvasTarget::Music
-            | WidgetCanvasTarget::ControlCenter
-            | WidgetCanvasTarget::Ext(_) => idx == 5,
+            | WidgetCanvasTarget::ControlCenter => idx == 5,
             WidgetCanvasTarget::Apps => idx == 4,
         }
     }
@@ -3754,7 +3752,6 @@ impl WidgetCanvasTarget {
             WidgetCanvasTarget::Vitals => matches!(idx, 3 | 4),
             WidgetCanvasTarget::Music => matches!(idx, 0 | 3 | 4),
             WidgetCanvasTarget::ControlCenter => matches!(idx, 0 | 3 | 4),
-            WidgetCanvasTarget::Ext(_) => matches!(idx, 3 | 4),
         }
     }
 
@@ -3780,25 +3777,6 @@ impl WidgetCanvasTarget {
                 .get(idx)
                 .copied()
                 .unwrap_or("Elem"),
-            WidgetCanvasTarget::Ext(id) => {
-                let labels: [&str; 6] = match id {
-                    ExtWidgetId::Weather => ["City/Hdr", "Temp", "Details", "Icon/Pills", "Divider", "Card"],
-                    ExtWidgetId::SearchBar => ["Engine", "Query", "Hint", "Action", "Focus", "Card"],
-                    ExtWidgetId::Greeting => ["Greeting", "Quote", "Author", "Icon/Btns", "Divider", "Card"],
-                    ExtWidgetId::Network => ["Header", "Speed", "Stats", "Sparkline", "Divider", "Card"],
-                    ExtWidgetId::Gpu => ["Header", "Load", "Stats", "Bars", "Divider", "Card"],
-                    ExtWidgetId::AudioSwitcher => ["Header", "Volume", "Devices", "Controls", "Meter", "Card"],
-                    ExtWidgetId::Notes => ["Header", "Tasks", "Checks", "Buttons", "Divider", "Card"],
-                    ExtWidgetId::Calendar => ["Month", "Weekdays", "Days", "Today/Btn", "Agenda", "Card"],
-                    ExtWidgetId::Pomodoro => ["Header", "Timer", "Streak", "Ring/Btns", "Badge", "Card"],
-                    ExtWidgetId::WorldClock => ["Header", "Cities", "Times", "Buttons", "Dials", "Card"],
-                    ExtWidgetId::Clipboard => ["Header", "Snippets", "Length", "Rows/Btn", "Divider", "Card"],
-                    ExtWidgetId::Drives => ["Header", "Percent", "Space", "Rings/Bar", "Divider", "Card"],
-                    ExtWidgetId::Processes => ["Header", "App Name", "Memory", "Kill/Bars", "Divider", "Card"],
-                    ExtWidgetId::RecycleBin => ["Header", "Items", "Size", "Ring/Icon", "Buttons", "Card"],
-                };
-                labels.get(idx).copied().unwrap_or("Elem")
-            }
         }
     }
 
@@ -3809,7 +3787,6 @@ impl WidgetCanvasTarget {
             WidgetCanvasTarget::Music => "Music Canvas Editor".to_string(),
             WidgetCanvasTarget::ControlCenter => "Control Center Canvas Editor".to_string(),
             WidgetCanvasTarget::Apps => "Apps Dock Canvas Editor".to_string(),
-            WidgetCanvasTarget::Ext(id) => format!("{} Canvas Editor", id.short_title()),
         }
     }
 }
@@ -4851,7 +4828,8 @@ pub struct AppConfig {
     pub auto_check_updates: bool,
     pub last_update_check_epoch: u64,
 
-    // Phase 4: Extended Desktop Widgets Suite (14 widgets + Sticky Notes checklist + World Clock cities)
+    // Legacy serialized desktop-widget settings are retained for backward-compatible INI parsing only.
+    // No desktop-widget renderer or background service is present in AutumnBar.
     pub ext_widgets: [ExtWidgetConfig; EXT_WIDGET_COUNT],
     pub notes_title: String,
     pub notes_items: Vec<(bool, String)>,
@@ -7289,7 +7267,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             active_suite: String::new(),
-            mode: TaskbarMode::AlwaysVisible,
+                    mode: TaskbarMode::AlwaysVisible,
             tb_theme: TaskbarTheme::LiquidGlassClear,
             pill_mode: PillMode::SplitPills,
             surface_mode: SurfaceMode::ClearTint,
@@ -7953,10 +7931,6 @@ impl AppConfig {
             WidgetCanvasTarget::Music => *self.music_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
             WidgetCanvasTarget::ControlCenter => *self.cc_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
             WidgetCanvasTarget::Apps => *self.apps_elem_transforms.get(idx).unwrap_or(&ClockElemTransform::default()),
-            WidgetCanvasTarget::Ext(id) => *self.ext_widgets[id.idx()]
-                .elem_transforms
-                .get(idx)
-                .unwrap_or(&ClockElemTransform::default()),
         }
     }
 
@@ -7969,7 +7943,6 @@ impl AppConfig {
             WidgetCanvasTarget::Music => &mut self.music_elem_transforms[i],
             WidgetCanvasTarget::ControlCenter => &mut self.cc_elem_transforms[i],
             WidgetCanvasTarget::Apps => &mut self.apps_elem_transforms[i],
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].elem_transforms[i],
         }
     }
 
@@ -7982,7 +7955,6 @@ impl AppConfig {
             WidgetCanvasTarget::Music => &self.music_elem_fonts[i],
             WidgetCanvasTarget::ControlCenter => &self.cc_elem_fonts[i],
             WidgetCanvasTarget::Apps => &self.apps_elem_fonts[i],
-            WidgetCanvasTarget::Ext(id) => &self.ext_widgets[id.idx()].elem_fonts[i],
         }
     }
 
@@ -7995,7 +7967,6 @@ impl AppConfig {
             WidgetCanvasTarget::Music => &mut self.music_elem_fonts[i],
             WidgetCanvasTarget::ControlCenter => &mut self.cc_elem_fonts[i],
             WidgetCanvasTarget::Apps => &mut self.apps_elem_fonts[i],
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].elem_fonts[i],
         }
     }
 
@@ -8017,7 +7988,6 @@ impl AppConfig {
             WidgetCanvasTarget::Vitals => self.vitals_horology,
             WidgetCanvasTarget::Music => self.music_horology,
             WidgetCanvasTarget::ControlCenter => self.cc_horology,
-            WidgetCanvasTarget::Ext(id) => self.ext_widgets[id.idx()].horology,
         }
     }
 
@@ -8031,7 +8001,6 @@ impl AppConfig {
             WidgetCanvasTarget::Vitals => &mut self.vitals_horology,
             WidgetCanvasTarget::Music => &mut self.music_horology,
             WidgetCanvasTarget::ControlCenter => &mut self.cc_horology,
-            WidgetCanvasTarget::Ext(id) => &mut self.ext_widgets[id.idx()].horology,
         }
     }
 
@@ -8045,7 +8014,6 @@ impl AppConfig {
             WidgetCanvasTarget::Vitals => vitals_style_horology(self.vitals_style),
             WidgetCanvasTarget::ControlCenter => cc_style_horology(self.cc_tile_style),
             WidgetCanvasTarget::Apps => apps_style_horology(self.apps_tile_shape),
-            WidgetCanvasTarget::Ext(id) => self.ext_widgets[id.idx()].theme.horology_theme(),
         }
     }
 
@@ -8152,10 +8120,6 @@ impl AppConfig {
                     self.cc_glass_alpha = card_glass;
                     self.cc_corner_radius = card_rad;
                 }
-                WidgetCanvasTarget::Ext(id) => {
-                    self.ext_widgets[id.idx()].glass_alpha = card_glass;
-                    self.ext_widgets[id.idx()].corner_radius = card_rad;
-                }
             }
         } else if !is_box {
             *self.canvas_elem_font_mut(target, idx) = font_name.to_string();
@@ -8168,9 +8132,6 @@ impl AppConfig {
         self.vitals_hover_fx = fx;
         self.music_hover_fx = fx;
         self.cc_hover_fx = fx;
-        for w in &mut self.ext_widgets {
-            w.hover_fx = fx;
-        }
     }
 
     #[inline]
@@ -8246,7 +8207,7 @@ impl AppConfig {
             || self.vitals_match_wallpaper
             || self.music_match_wallpaper
             || self.cc_match_wallpaper
-            || self.ext_widgets.iter().any(|w| w.match_wallpaper)
+
     }
 
     pub fn apply_taskbar_theme_preset(&mut self, theme: TaskbarTheme) {
@@ -11591,7 +11552,6 @@ pub fn ensure_theme_folders_on_disk() {
             let _ = fs::write(clock_dir.join(format!("{}.ini", c.as_str())), content);
         }
     }
-    crate::suites::ensure_suite_themes_on_disk();
 }
 
 pub fn to_wide(s: &str) -> Vec<u16> {
@@ -12264,79 +12224,7 @@ ext_elem_0_4=0,0,100,0,0x778899,100,1
         assert_eq!(migrated.ext_widgets[0].elem_transforms[4].color_rgb, None);
     }
 
-    #[test]
-    fn realistic_suites_survive_atomic_save_and_reload() {
-        let dir = std::env::temp_dir().join(format!(
-            "autumn_cfg_roundtrip_{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let ini_path = dir.join("config.ini");
-        let bak_path = config_sibling_path(&ini_path, ".bak");
-
-        let real_suites: Vec<_> = crate::suites::SUITES
-            .iter()
-            .filter(|s| s.category == crate::suites::SuiteCategory::Realistic)
-            .collect();
-        assert_eq!(real_suites.len(), 18, "expected all 18 Realistic suites");
-
-        for suite in real_suites {
-            let mut cfg = AppConfig::default();
-            crate::suites::apply_suite_to_config(suite, &mut cfg);
-            save_config_to_path(&cfg, &ini_path);
-            assert!(ini_path.exists(), "primary config missing for {}", suite.id);
-            assert!(bak_path.exists(), "backup config missing for {}", suite.id);
-
-            let loaded = load_config_from_path(&ini_path);
-            assert_eq!(loaded.active_suite, suite.id, "active_suite lost on {}", suite.id);
-            assert_eq!(loaded.tb_theme, suite.tb_theme, "tb_theme lost on {}", suite.id);
-            assert!(loaded.mac_dock_enabled, "mac_dock_enabled lost on {}", suite.id);
-            assert_eq!(loaded.mode, cfg.mode, "mode lost on {}", suite.id);
-            assert_eq!(loaded.mac_dock_edge, cfg.mac_dock_edge, "dock_edge lost on {}", suite.id);
-            assert_eq!(loaded.dt_style, cfg.dt_style, "dt_style lost on {}", suite.id);
-            assert_eq!(loaded.music_style, cfg.music_style, "music_style lost on {}", suite.id);
-            assert_eq!(loaded.ext_widgets[0].enabled, cfg.ext_widgets[0].enabled);
-        }
-
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn corrupt_or_truncated_config_recovers_realistic_suite_from_backup() {
-        let dir = std::env::temp_dir().join(format!(
-            "autumn_cfg_bak_recover_{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let ini_path = dir.join("config.ini");
-
-        let suite = crate::suites::find_suite_by_id("real_crystal_water")
-            .expect("real_crystal_water suite");
-        let mut cfg = AppConfig::default();
-        crate::suites::apply_suite_to_config(suite, &mut cfg);
-        save_config_to_path(&cfg, &ini_path);
-
-        // Simulate 0-byte truncation during mid-shutdown crash
-        fs::write(&ini_path, "").unwrap();
-        let recovered_empty = load_config_from_path(&ini_path);
-        assert_eq!(recovered_empty.active_suite, "real_crystal_water");
-        assert_eq!(recovered_empty.tb_theme, suite.tb_theme);
-        assert!(recovered_empty.mac_dock_enabled);
-        assert!(has_valid_config_header(&fs::read_to_string(&ini_path).unwrap()));
-
-        // Simulate partial garbage truncation without [AutumnStudioV5] header
-        fs::write(&ini_path, "mode=always\ntb_theme=broken_partial\n").unwrap();
-        let recovered_corrupt = load_config_from_path(&ini_path);
-        assert_eq!(recovered_corrupt.active_suite, "real_crystal_water");
-        assert_eq!(recovered_corrupt.tb_theme, suite.tb_theme);
-        assert!(recovered_corrupt.mac_dock_enabled);
-
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
+            #[test]
     fn always_visible_defaults_and_cross_folder_edge_hover_sync() {
         // 1. Fresh default config uses AlwaysVisible for both native taskbar and virtual docks,
         // and keeps Reclaim RAM When Covered OFF by default for instant resume & Win11 26H2 continuity
@@ -12346,11 +12234,6 @@ ext_elem_0_4=0,0,100,0,0x778899,100,1
         assert!(!def.wallpaper_trim_memory, "Reclaim RAM When Covered must default OFF");
 
         // 2. All 54 Suite Gallery presets default to AlwaysVisible
-        for s in &crate::suites::SUITES {
-            assert_eq!(s.tb_mode, TaskbarMode::AlwaysVisible, "Suite '{}' tb_mode must be AlwaysVisible", s.id);
-            assert_eq!(s.dock_hide, MacDockHideMode::AlwaysVisible, "Suite '{}' dock_hide must be AlwaysVisible", s.id);
-        }
-
         // 3. Edge Hover Reveal carries seamlessly from Realistic/Interactive dock to ALL 5 native folders and back
         let mut cfg = AppConfig::default();
         cfg.apply_taskbar_theme_preset(TaskbarTheme::RealisticWaterDock);

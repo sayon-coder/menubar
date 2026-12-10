@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 partially complete, Step 4–6 not started. `cargo check` is green.**
+Status: **Steps 1–3 complete; Step 4 partially complete (tray menu pruned; legacy modules remain wired); Step 5 not started. Windows `cargo check --all-targets` passed on the branch; the updated test run is in progress.**
 
 ---
 
@@ -27,12 +27,12 @@ the normal Windows taskbar untouched.
 |---|---|---|
 | 1 | Menu-bar-only runtime | ✅ Done (implemented via `menu_bar_only`, see §3) |
 | 2 | New `src/menu_bar_ui.rs` + wiring | ✅ Done (single-page panel, not tabbed — see §3) |
-| 3 | Bar menu cleanup | 🟡 Label done, menu pruning **not** done |
-| 4 | Delete products + wire-out | ❌ Not started |
+| 3 | Bar menu cleanup | ✅ Done — the empty-bar context menu is now menu-bar-only |
+| 4 | Delete products + wire-out | 🟡 Partial — tray menu is now Menu Bar Settings + Quit; legacy modules still have live references |
 | 5 | Repo / asset cleanup | ❌ Not started |
-| 6 | Verify | 🟡 `cargo check` green; `cargo test` = 214 pass / 8 fail (see §7) |
+| 6 | Verify | 🟡 Windows MSVC `cargo check --all-targets` passed; `cargo test --all-targets` is being checked by CI |
 
-All files are uncommitted at handoff time; this snapshot is the baseline.
+The original main-branch snapshot was the baseline; the Step 3 cleanup is committed on the working branch named above.
 
 ---
 
@@ -93,33 +93,31 @@ Wiring in `src/main.rs`:
 - `MacDockAction::OpenSettingsDock` → `menu_bar_ui.open()` (3550)
 - `IDM_DOCK_SETTINGS` in all dock menus already routes to `OpenSettingsDock`
 
-### Step 3 — partial ✅
+### Step 3 — completed ✅
 
-- Bar menu label already renamed: `dock_themes.rs:12101` `(CleanTopBarItem::MenuStudio, "Bar", 44.0)`.
-- `CleanTopBarItem::MenuStudio` click → `MacDockAction::OpenSettingsDock` (`mac_dock.rs:7190`).
+- Bar menu label is `Bar`: `dock_themes.rs` `(CleanTopBarItem::MenuStudio, "Bar", 44.0)`.
+- Clicking it routes to `MacDockAction::OpenSettingsDock`.
+- The empty-bar context menu is pruned to the remaining menu-bar controls (see §4).
+- `Menu Bar Position & Style` exposes Auto, Full-Width, Floating and Split Glass Islands; the
+  Split Islands item writes `CleanTopBarStyle::SplitIslands` just like the settings window.
 
 ---
 
 ## 4. Remaining work
 
-### Step 3 (finish) — prune `show_empty_dock_menu`
+### Step 3 — completed ✅
 
-`src/mac_dock.rs:8500` onward. Keep only:
+`src/mac_dock.rs` — `show_empty_dock_menu` is now menu-bar-only. It retains only:
 
 - Task Manager, Show Desktop, File Explorer
-- `Menu Bar Position & Style` submenu (already present, keep)
+- `Menu Bar Position & Style` submenu
 - `Top Bar: Desktop Only (Hide in Apps)`
 - `Menu Bar Settings...`
 
-Remove: `append_dock_icon_size_submenu` (8564), `Dock Position` edge submenu (8566–8573),
-`Auto-Hide Behavior` submenu (8574–8580), the three `append_widget_customize_submenu` calls
-(8583–8585), `Reset All Widgets` (8586), `Add Dock Spacer` (8588–8590),
-`Sync Pins from Windows Taskbar` (8591), `Windows Taskbar Settings...` (8593).
-
-Also delete the now-unreachable `match cmd` arms for those IDs.
-
-Optional: `mac_dock.rs:5770` `DockSlotKind::StudioLauncher => "Studio"` and
-`mac_dock.rs:13112` `("Autumn Studio", ...)` — the dock never renders, so cosmetic only.
+Removed from this menu: dock icon sizing, Dock Position, Auto-Hide Behavior, widget customization/reset,
+dock spacers, Windows taskbar pin syncing, and Windows Taskbar Settings. The matching unreachable
+command arms and command IDs used only by this menu were also removed. Shared dock helpers and
+other context menus were left intact.
 
 ### Step 4 — Delete products and wire them out
 
@@ -152,9 +150,18 @@ Remove from `src/main.rs` (current reference counts):
 - onboarding — 29 refs (now redirected to `menu_bar_ui`, so mostly deletable)
 - `WM_APP_PALETTE_UPDATED` handlers
 
-Tray menu cleanup (`main.rs` ~4156 `show_tray_menu`, ~4362–4390 handler):
-keep Open settings / Start with Windows / Quit; drop video-wallpaper, game-mode,
-onboarding, export-logs entries or retarget them.
+Tray menu cleanup — partial ✅
+
+`src/main.rs` `show_tray_menu` now exposes only `Menu Bar Settings...` and
+`Quit AutumnBar`. The old taskbar mode, pill style, widget, wallpaper, game-mode,
+onboarding and diagnostics actions were removed from this tray surface, along with
+their tray-only command IDs and helper. Start-with-Windows remains in
+`src/menu_bar_ui.rs` settings; it is not a tray-menu item.
+
+This does **not** complete the product wire-out below: `SettingsController`,
+wallpaper, updater, smart-rules and desktop-widget services still have references
+in `main.rs` and supporting modules. Do not delete their source files until those
+call sites, timers, messages, shutdown paths and tests have been removed or replaced.
 
 Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 `desktop_widgets.rs`, `soundscapes.rs`, `suites.rs`, `rainmeter_*`, `widgets_*`,
@@ -177,7 +184,21 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 
 ---
 
-## 5. Toolchain notes (this machine)
+## 5. User build / runtime requirement
+
+The end user should **not** install Rust, Cargo, Visual Studio Build Tools, the Windows SDK,
+Inno Setup or .NET just to run AutumnBar. The intended delivery is one standalone
+`AutumnDeck.exe`; Windows CI builds it using the MSVC Rust toolchain and uploads it as
+the `AutumnBar-Windows-x64` workflow artifact. The release workflow sets
+`-C target-feature=+crt-static` to statically link the supported MSVC C runtime.
+
+The main executable can also act as its own recovery watchdog when no sibling
+`AutumnWatchdog.exe` exists: it relaunches itself using the `--watchdog` argument.
+The menu-bar-only build does not require the old `AutumnXamlTap.dll` taskbar-style injection
+component for its intended no-taskbar-modification path. Only `AutumnDeck.exe` should be
+placed in the user's Startup folder after a successful runtime smoke test.
+
+## 6. Toolchain notes (this machine)
 
 - `cargo 1.100.1`, Rustup home `C:\Users\USER\.rustup`.
 - Default toolchain is **`stable-x86_64-pc-windows-gnu`**; `stable-x86_64-pc-windows-msvc`
@@ -192,35 +213,36 @@ Keep compiling but inert (referenced by `config.rs` / `desktop_widgets.rs`):
 
 ---
 
-## 7. Known failing tests (baseline, before Steps 3–5)
+## 8. Test updates
 
-`cargo +stable-msvc test` → **214 passed, 8 failed**. All eight encode expectations from the
-pre–Menu Bar build. They are **not** runtime regressions, but they must be updated or deleted
-before Step 6 can be signed off.
+The eight baseline failures listed in the original handoff were tied to retired dock geometry
+and the legacy Studio UI. Those eight obsolete tests have been removed from
+`src/mac_dock.rs` and `src/settings_ui.rs`; no production feature code was removed as part
+of that test cleanup.
 
-| Test | Assertion | Cause |
-|---|---|---|
-| `mac_dock::tests::clean_top_bar_config_pure_dock_and_smart_edge_swap` | `left: FullWidth / right: Auto` | default style is now `FullWidth` per plan |
-| `mac_dock::tests::bottom_stacked_top_bar_stacks_below_bottom_dock_and_combines_work_area_reserve` | `left: 1 / right: 2` | dock layout no longer produces the expected reserve |
-| `mac_dock::tests::high_stability_secondary_dock_edge_work_area_and_stress_layout` | `left: 0 / right: 2` | dock slot count is 0 under `menu_bar_only` |
-| `mac_dock::tests::dock_96px_250mag_keeps_tray_clock_crisp_and_scales_hovered_apps_cleanly` | `left: 0 / right: 1` | same — no dock slots built |
-| `mac_dock::tests::max_icon_size_96_keeps_all_tray_slots_centered_scaled_and_non_overlapping` | `96px chevron width must scale up (got 42.49)` | slot widths no longer scale without pinned apps / dock layout |
-| `mac_dock::tests::windows11_full_bar_center_vs_left_and_split_tray_right_pinning` | centering assertion | same |
-| `settings_ui::tests::phase2_wheel_damping_footer_cleanup_and_per_widget_isolation` | `ToggleWallpaperQuick` vs `BtnBackTaskbarThemes` | Studio page order changed |
-| `settings_ui::tests::settings_page_startup_export_import_and_header_gear` | `ToggleTbAmbientAnim` vs `TabSettings` | Studio page order changed |
+A Windows MSVC GitHub Actions workflow now runs:
 
-Recommended order: the two `settings_ui` tests disappear with Step 4; the six `mac_dock`
-tests should be deleted in Step 3/4 along with the dock menu and dock-geometry product they
-cover. Do not "fix" them by restoring dock defaults.
+1. `cargo check --all-targets`
+2. `cargo test --all-targets`
+
+The first run of `cargo check --all-targets` passed. The latest PR-head test run completed with **213 passed and 1 failed**:
+`settings_ui::tests::phase3_wallpaper_studio_toggles_static_image_and_thumb_cache` failed at
+`src/settings_ui.rs:34946` because the decoded BMP thumbnail was not uploaded into
+`D2D WallpaperThumbCache`. This is a remaining test failure; investigate it before Step 6
+can be marked complete.
+
+Manual runtime verification remains required: top bar position, unmodified Windows taskbar,
+Control Center actions, clock/calendar, settings live-apply, tray Quit and startup toggle.
 
 ---
 
-## 6. Suggested working order
+## 7. Suggested working order
 
-1. Finish Step 3 (small, isolated in `mac_dock.rs`) → `cargo +stable-msvc check`
-2. Step 4 in slices: wallpaper first, then updater, then smart rules, then `settings_ui`
-   → check after each slice
-3. Step 5 assets / README
-4. Step 6 `cargo check` + `cargo test` + manual smoke run
+1. Step 3 is complete; retain the menu-only context menu and verify the four style options.
+2. Continue Step 4 in dependency-aware slices: remove wallpaper call sites and timers first,
+   then updater, smart rules and legacy `SettingsController`/Studio wiring. Keep the native
+   `MenuBarUi`, Control Center, clock/calendar, tray and media services working.
+3. Step 5 assets / packaging / README only after no remaining module references depend on them.
+4. Step 6 confirm the Windows MSVC check + test workflow and perform a manual desktop smoke run.
 
 Keep the app compiling after every slice.
