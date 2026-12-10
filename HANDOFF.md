@@ -293,4 +293,12 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Old wallpaper/soundscape/smart-rule INI keys are ignored during load and are no longer written back. A regression test checks this while preserving secondary dock-edge parsing.
 - Removed wallpaper-cache directory migration and setup-import wallpaper fallback logic/tests; portable mode continues to migrate Themes, Diagnostics, Shortcuts and pill-cache data.
 - Preserved Windows desktop wallpaper sampling and blurred backdrop generation for translucent bar surfaces. Removed obsolete guards for animated wallpaper playback, which no longer exists.
-- Windows CI for this source slice is pending. The workflow compiles all targets and test binaries but does not run the full test suite; interactive Windows smoke testing remains outstanding.
+- Initial Windows CI run `48624540603` exposed three stale refactor references: a duplicate `secondary_dock_edge` field, an obsolete live-wallpaper backdrop test, and a diagnostics test fixture that still set the removed `wallpaper_path`. These are corrected in the follow-up commit. CI must be rerun; the workflow compiles all targets and test binaries but does not run the full test suite. Interactive Windows smoke testing remains outstanding.
+
+
+### CI correction — follow-up to `d054237`
+
+- Removed the accidentally duplicated `secondary_dock_edge` field while retaining its original declaration and parser/writer support.
+- Deleted the now-invalid bottom-dock test that asserted animated-wallpaper cache eviction; the removed runtime no longer has an animated wallpaper mode.
+- Removed a diagnostics export test fixture that assigned the deleted custom wallpaper path. The path-sanitization test now uses a generic sample-file path.
+- The failed check run was `48624540603`; it stopped at `cargo check --locked --all-targets`, so the test-binary build step was skipped. New Windows CI is required before proceeding.

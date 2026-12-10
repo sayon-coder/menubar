@@ -2506,8 +2506,6 @@ pub struct AppConfig {
 
     /// Optional independent dock edge for Secondary Monitors (`None` = match Display 1).
     pub secondary_dock_edge: Option<MacDockEdge>,
-    /// Optional independent dock edge for Secondary Monitors (`None` = match Display 1).
-    pub secondary_dock_edge: Option<MacDockEdge>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
