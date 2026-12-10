@@ -8,7 +8,7 @@
 
 AutumnBar does not include telemetry, analytics, advertising trackers, or an application-managed HTTP client. The current menu-bar runtime does not automatically send configuration, diagnostic information, window information, audio levels, or device identifiers to the maintainer or to third parties.
 
-Some settings and support actions may open a web page in the user's default browser after the user explicitly selects the related link. Once the browser opens the external site, that site handles the connection under its own privacy policy. The application does not silently contact those sites in the background.
+The current menu-bar UI does not include support, Store-update or web-browsing panels. The application does not make background HTTP requests or open external pages automatically.
 
 ## 2. Local Windows capabilities
 

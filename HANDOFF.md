@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-11
-Status: **Legacy playback engines, desktop-widget products and their dormant configuration schemas are removed. Current Windows desktop-wallpaper sampling remains for translucent bar surfaces. Windows MSVC CI passed the latest code slice (`48625098351`); full test execution and interactive Windows smoke testing remain outstanding.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
+Status: **Legacy playback engines, desktop-widget products, old app-list persistence and inactive Store/update preference plumbing are removed. Current Windows desktop-wallpaper sampling remains for translucent bar surfaces. Windows MSVC CI passed prior source slice `7e6304e`; this AppConfig cleanup requires a fresh CI run. Full test execution and interactive Windows smoke testing remain outstanding.** Serialized Horology enums and `HorologyPartConfig` defaults/CSV persistence now live in `horology_config.rs`; the 148 KB Direct2D `horology_pbr.rs` renderer and cache-eviction calls are deleted. `AppConfig` still retains only the dock-widget preference structs used by the shared dock/top-bar renderer; the independent extended-desktop-widget catalogue and per-widget INI schema are now removed. Old `ext_widget_*`, `ext_elem_*`, `ext_horology_*`, notes and world-clock keys are ignored when loading legacy INI files and are no longer written. Windows MSVC CI run `48610803680` passed the previous renderer removal; Windows CI for the Horology extraction and extended-widget schema cleanup passed on `e1f1e4b`; full test execution remains outstanding. Full test execution and manual runtime smoke testing remain outstanding.
 
 ---
 
@@ -310,3 +310,12 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - Successful steps: `cargo check --locked --all-targets` and `cargo test --locked --no-run` on Windows MSVC.
 - The following commit `61e1ecb` only removes unreferenced font assets and updates `PRIVACY.md` / `HANDOFF.md`; no Rust source changed after the successful build.
 - CI does not execute unit tests. The historical 214-pass / 8-fail baseline and the removed bottom-dock-only expectations still need a full test reconciliation before enabling `cargo test --locked` as a required gate.
+
+### Legacy launcher and Store/update configuration cleanup — this commit
+
+- Removed `AppConfig.apps` and `default_apps`; these only served legacy `app_count` / `app_N_*` INI parsing, portable localization and serialization. The active bar launcher pins remain `mac_dock_pinned`.
+- Old `app_count`, `app_N_*` and `app1_*` keys are ignored. Updated regression tests verify that `dock_pin_count` and `dock_pin_N_*` still load and round-trip.
+- Removed inactive Store-rating fields, their first-run startup write gate, and obsolete auto-update preference fields/INI persistence. The updater runtime/UI had already been removed.
+- Removed unreferenced Store rating/product/update URLs, developer tip URLs, generic shell/browser helpers and their tests. Preserved MSIX package identity and Windows startup-registration helpers because Start with Windows still depends on them.
+- `dock_custom_icons` and their helpers remain because active launcher icon customization still consumes them.
+- Fresh Windows MSVC CI is required for this source change. The workflow compiles all targets and the test binary but does not execute unit tests. Manual Windows runtime verification remains outstanding.

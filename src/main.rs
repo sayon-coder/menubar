@@ -796,13 +796,6 @@ fn main() {
     config::migrate_legacy_appdata_if_needed();
     let mut config = load_config();
     config.apply_menu_bar_edition();
-    config.app_launch_count = config.app_launch_count.saturating_add(1);
-    if config::is_msix_packaged()
-        && !config.store_review_dismissed
-        && config.app_launch_count <= config::STORE_RATING_MIN_LAUNCHES
-    {
-        save_config_async(&config);
-    }
     let mut hider = TaskbarHider::new();
     hider.include_secondary = config.secondary_display_enabled;
     let styler = TaskbarStyler::new(hinst, hidden_hwnd, WM_APP_PILLS_READY, WM_APP_TAP_READY);

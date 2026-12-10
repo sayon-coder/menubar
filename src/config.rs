@@ -30,11 +30,11 @@ use windows::Win32::UI::Shell::PropertiesSystem::{
     IPropertyStore, SHGetPropertyStoreFromIDList, GPS_DEFAULT,
 };
 use windows::Win32::UI::Shell::{
-    SHAppBarMessage, SHGetNameFromIDList, ShellExecuteW, APPBARDATA, SIGDN_DESKTOPABSOLUTEPARSING,
+    SHAppBarMessage, SHGetNameFromIDList, APPBARDATA, SIGDN_DESKTOPABSOLUTEPARSING,
     SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, SendNotifyMessageW, HWND_BROADCAST, SMTO_ABORTIFHUNG, SW_SHOWNORMAL,
+    FindWindowW, SendNotifyMessageW, HWND_BROADCAST, SMTO_ABORTIFHUNG,
     WM_SETTINGCHANGE,
 };
 
@@ -2321,10 +2321,6 @@ pub fn make_dock_spacer_pin() -> AppShortcut {
     }
 }
 
-pub fn default_apps() -> Vec<AppShortcut> {
-    Vec::new()
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PerformanceMode {
     Smooth,
@@ -2405,7 +2401,6 @@ pub struct AppConfig {
     // Per-component Match Wallpaper accent flags (independent per widget & taskbar)
     pub tb_match_wallpaper: bool,
 
-    pub apps: Vec<AppShortcut>,
 
 
     // Phase 2: NowPlaying Music Bar
@@ -2419,10 +2414,6 @@ pub struct AppConfig {
     pub game_mode_pause: bool,
     pub start_minimized: bool,
     pub onboarding_done: bool,
-    pub app_launch_count: u32,
-    pub store_review_dismissed: bool,
-    pub auto_check_updates: bool,
-    pub last_update_check_epoch: u64,
 
     // Phase 5: Virtual Mac Dock Engine (Pure Win32 Shell Hook + Direct2D)
     pub mac_dock_enabled: bool,
@@ -4137,7 +4128,6 @@ impl Default for AppConfig {
 
             tb_match_wallpaper: false,
 
-            apps: default_apps(),
 
 
 
@@ -4147,10 +4137,6 @@ impl Default for AppConfig {
             game_mode_pause: true,
             start_minimized: true,
             onboarding_done: false,
-            app_launch_count: 0,
-            store_review_dismissed: false,
-            auto_check_updates: true,
-            last_update_check_epoch: 0,
 
             mac_dock_enabled: true,
             menu_bar_only: true,
@@ -4254,7 +4240,6 @@ impl AppConfig {
         self.clean_top_bar_enabled = true;
         self.onboarding_done = true;
         self.tb_match_wallpaper = false;
-        self.auto_check_updates = false;
         if self.mac_dock_hide == MacDockHideMode::StealthHide {
             self.mac_dock_hide = MacDockHideMode::AlwaysVisible;
         }
@@ -4911,7 +4896,6 @@ fn migrate_data_tree(src_dir: &Path, dst_dir: &Path, cfg: &AppConfig) -> Result<
     let mut updated_cfg = cfg.clone();
     if is_portable_data_dir(dst_dir) {
         let _ = localize_pins_for_portable_in(&mut updated_cfg.mac_dock_pinned, dst_dir);
-        let _ = localize_pins_for_portable_in(&mut updated_cfg.apps, dst_dir);
     }
     let ini = serialize_config_ini(&updated_cfg);
     let dst_ini = dst_dir.join("config.ini");
@@ -5394,7 +5378,7 @@ pub fn parse_config_ini(text: &str) -> Option<AppConfig> {
     if !is_v5 && !is_v4 {
         return None;
     }
-    let (cfg, _, _, _) = parse_config_body(text, is_v5);
+    let (cfg, _, _) = parse_config_body(text, is_v5);
     Some(cfg)
 }
 
@@ -5489,7 +5473,6 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
         if let Some(dir) = path.parent() {
             if is_portable_data_dir(dir) {
                 let _ = localize_pins_for_portable_in(&mut cfg.mac_dock_pinned, dir);
-                let _ = localize_pins_for_portable_in(&mut cfg.apps, dir);
             }
         }
         // Never overwrite an existing user config.ini if Windows logon AV/indexer merely held a lock.
@@ -5500,7 +5483,7 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
     };
 
     let is_v5 = text.contains("[AutumnStudioV5]");
-    let (mut cfg, app_count, saw_tb_match_wallpaper, saw_dock_sync_flag) =
+    let (mut cfg, saw_tb_match_wallpaper, saw_dock_sync_flag) =
         parse_config_body(&text, is_v5);
     let mut pins_changed = false;
     if !saw_dock_sync_flag || cfg.dock_sync_win_pins {
@@ -5517,7 +5500,6 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
     if let Some(dir) = path.parent() {
         if is_portable_data_dir(dir) {
             pins_changed |= localize_pins_for_portable_in(&mut cfg.mac_dock_pinned, dir);
-            pins_changed |= localize_pins_for_portable_in(&mut cfg.apps, dir);
         }
     }
 
@@ -5529,7 +5511,6 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
     if recovered_from_bak
         || !bak_exists
         || !is_v5
-        || app_count.is_none()
         || !saw_tb_match_wallpaper
         || !saw_dock_sync_flag
         || pins_changed
@@ -5561,18 +5542,14 @@ pub fn backup_config_before_import(current: &AppConfig) {
 
 /// Imports and validates a `.autumn` / `.ini` setup file while preserving local startup/review state.
 #[allow(dead_code)]
-pub fn import_setup_from_path(src: &Path, current: &AppConfig) -> Result<AppConfig, String> {
+pub fn import_setup_from_path(src: &Path) -> Result<AppConfig, String> {
     let text = fs::read_to_string(src).map_err(|e| format!("Could not read setup file: {e}"))?;
     if !has_valid_config_header(&text) {
         return Err("Not a valid AutumnDeck setup file (missing [AutumnStudioV5] header).".to_string());
     }
     let is_v5 = text.contains("[AutumnStudioV5]");
-    let (mut imported, _, _, saw_dock_sync_flag) = parse_config_body(&text, is_v5);
+    let (mut imported, _, saw_dock_sync_flag) = parse_config_body(&text, is_v5);
     imported.onboarding_done = true;
-    imported.app_launch_count = current.app_launch_count;
-    imported.store_review_dismissed = current.store_review_dismissed;
-    imported.auto_check_updates = current.auto_check_updates;
-    imported.last_update_check_epoch = current.last_update_check_epoch;
     if imported.tb_theme.uses_virtual_dock() {
         imported.mac_dock_enabled = true;
     } else if !imported.tb_theme.supports_super_dock() {
@@ -5728,34 +5705,6 @@ pub fn pick_custom_rgb_color(owner: HWND, initial_rgb: u32) -> Option<u32> {
     }
 }
 
-/// Canonical URL for optional one-time developer tips on Ko-fi.
-pub const KOFI_SUPPORT_URL: &str = "https://ko-fi.com/autumndeck";
-/// Canonical URL for optional one-time INR / UPI developer tips on Razorpay.
-pub const RAZORPAY_SUPPORT_URL: &str = "https://razorpay.me/@AutumnDeck";
-/// Canonical Microsoft Store Product ID and direct review links for AutumnDeck.
-#[allow(dead_code)]
-pub const MS_STORE_PRODUCT_ID: &str = "9P6NTH74WSMD";
-pub const MS_STORE_REVIEW_URI: &str = "ms-windows-store://review/?ProductId=9P6NTH74WSMD";
-pub const MS_STORE_PDP_URI: &str = "ms-windows-store://pdp/?productid=9P6NTH74WSMD";
-pub const MS_STORE_UPDATES_URI: &str = "ms-windows-store://downloadsAndUpdates";
-pub const MS_STORE_WEB_URL: &str = "https://apps.microsoft.com/detail/9P6NTH74WSMD";
-pub const GITHUB_RELEASES_URL: &str = "https://github.com/Shreyas123g/AutumnDeck/releases";
-/// Minimum app launches before displaying the one-time Microsoft Store rating card.
-pub const STORE_RATING_MIN_LAUNCHES: u32 = 3;
-
-fn open_shell_target(target_wide: &[u16]) {
-    unsafe {
-        let _ = ShellExecuteW(
-            None,
-            w!("open"),
-            PCWSTR(target_wide.as_ptr()),
-            PCWSTR::null(),
-            PCWSTR::null(),
-            SW_SHOWNORMAL,
-        );
-    }
-}
-
 /// Returns the current MSIX `PackageFamilyName` when running as a Store/MSIX package.
 pub fn current_package_family_name() -> Option<String> {
     static CACHED: OnceLock<Option<String>> = OnceLock::new();
@@ -5857,147 +5806,14 @@ pub fn is_msix_packaged() -> bool {
     })
 }
 
-/// Pure eligibility predicate for showing the one-time Microsoft Store rating card in Studio.
-/// Shown only on Store/MSIX installs, after 3+ launches, never during onboarding, and never after dismissal.
-pub fn should_show_store_rating_card(
-    is_msix: bool,
-    launch_count: u32,
-    dismissed: bool,
-    onboarding_active: bool,
-) -> bool {
-    is_msix && !dismissed && !onboarding_active && launch_count >= STORE_RATING_MIN_LAUNCHES
-}
-
-/// Opens the Microsoft Store review dialog for AutumnDeck, falling back to the Store web page
-/// if the `ms-windows-store:` protocol handler is unavailable.
-pub fn open_microsoft_store_review() {
-    #[cfg(not(test))]
-    {
-        let wuri = to_wide(MS_STORE_REVIEW_URI);
-        let res = unsafe {
-            ShellExecuteW(
-                None,
-                w!("open"),
-                PCWSTR(wuri.as_ptr()),
-                PCWSTR::null(),
-                PCWSTR::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-        if (res.0 as isize) <= 32 {
-            let wweb = to_wide(MS_STORE_WEB_URL);
-            open_shell_target(&wweb);
-        }
-    }
-}
-
-/// Opens AutumnDeck's Microsoft Store product page (for Store updates), falling back to web.
-pub fn open_microsoft_store_page() {
-    #[cfg(not(test))]
-    {
-        let wuri = to_wide(MS_STORE_PDP_URI);
-        let res = unsafe {
-            ShellExecuteW(
-                None,
-                w!("open"),
-                PCWSTR(wuri.as_ptr()),
-                PCWSTR::null(),
-                PCWSTR::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-        if (res.0 as isize) <= 32 {
-            let wweb = to_wide(MS_STORE_WEB_URL);
-            open_shell_target(&wweb);
-        }
-    }
-}
-
-/// Opens Microsoft Store directly to the Downloads & Updates queue so paused/metered Store
-/// updates can be resumed in one click, falling back to AutumnDeck's Store product page.
-pub fn open_microsoft_store_updates_page() {
-    #[cfg(not(test))]
-    {
-        let wuri = to_wide(MS_STORE_UPDATES_URI);
-        let res = unsafe {
-            ShellExecuteW(
-                None,
-                w!("open"),
-                PCWSTR(wuri.as_ptr()),
-                PCWSTR::null(),
-                PCWSTR::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-        if (res.0 as isize) <= 32 {
-            open_microsoft_store_page();
-        }
-    }
-}
-
-/// Opens an HTTPS URL in the user's default web browser.
-pub fn open_url_in_browser(url: &str) {
-    #[cfg(not(test))]
-    {
-        let trimmed = url.trim();
-        if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
-            let wurl = to_wide(trimmed);
-            open_shell_target(&wurl);
-        }
-    }
-    #[cfg(test)]
-    {
-        let _ = url;
-    }
-}
-
-/// Returns current Unix timestamp in seconds (0 if system clock predates Unix epoch).
-pub fn unix_epoch_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
-/// Opens `%APPDATA%\AutumnDeck` in Windows File Explorer.
-pub fn open_app_data_folder() {
-    let dir = app_data_dir();
-    let _ = fs::create_dir_all(&dir);
-    let wdir = path_to_wide(&dir);
-    open_shell_target(&wdir);
-}
-
-/// Opens the developer's one-time Ko-fi tip page in the default browser.
-pub fn open_kofi_support_page() {
-    #[cfg(not(test))]
-    {
-        let wurl = to_wide(KOFI_SUPPORT_URL);
-        open_shell_target(&wurl);
-    }
-}
-
-/// Opens the developer's one-time Razorpay (INR / UPI) tip page in the default browser.
-pub fn open_razorpay_support_page() {
-    #[cfg(not(test))]
-    {
-        let wurl = to_wide(RAZORPAY_SUPPORT_URL);
-        open_shell_target(&wurl);
-    }
-}
-
-fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool, bool) {
+fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
     let mut cfg = AppConfig::default();
-    let mut app_count: Option<usize> = None;
-    let mut dynamic_slots: Vec<(String, String, i32, i32)> =
-        vec![(String::new(), String::new(), 0, 0); 12];
     let mut dock_pin_count: Option<usize> = None;
     let mut dock_pin_slots: Vec<(String, String)> =
         vec![(String::new(), String::new()); MAX_PINNED_APPS];
     let mut dock_custom_icon_count: Option<usize> = None;
     let mut dock_custom_icon_slots: Vec<(String, String)> =
         vec![(String::new(), String::new()); MAX_DOCK_CUSTOM_ICONS];
-    let mut legacy_slots: [(String, String); 3] = Default::default();
-    let mut saw_legacy = false;
     let mut saw_tb_match_wallpaper = false;
     let mut saw_dock_sync_flag = false;
     let mut saw_onboarding = false;
@@ -6067,17 +5883,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                     cfg.tb_match_wallpaper = parse_bool(val);
                     saw_tb_match_wallpaper = true;
                 }
-                "app_count" => {
-                    if let Ok(n) = val.parse::<usize>() {
-                        app_count = Some(n.min(12));
-                    }
-                }
-                "app1_name" if !val.is_empty() => { legacy_slots[0].0 = val.to_string(); saw_legacy = true; }
-                "app1_path" if !val.is_empty() => { legacy_slots[0].1 = val.to_string(); saw_legacy = true; }
-                "app2_name" if !val.is_empty() => { legacy_slots[1].0 = val.to_string(); saw_legacy = true; }
-                "app2_path" if !val.is_empty() => { legacy_slots[1].1 = val.to_string(); saw_legacy = true; }
-                "app3_name" if !val.is_empty() => { legacy_slots[2].0 = val.to_string(); saw_legacy = true; }
-                "app3_path" if !val.is_empty() => { legacy_slots[2].1 = val.to_string(); saw_legacy = true; }
                 "secondary_dock_edge" => {
                     let t = val.trim().to_ascii_lowercase();
                     cfg.secondary_dock_edge = if t.is_empty() || t == "inherit" || t == "none" || t == "match" {
@@ -6091,14 +5896,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                 "onboarding_done" => {
                     cfg.onboarding_done = parse_bool(val);
                     saw_onboarding = true;
-                }
-                "app_launch_count" => if let Ok(v) = val.parse::<u32>() { cfg.app_launch_count = v; },
-                "store_review_dismissed" => cfg.store_review_dismissed = parse_bool(val),
-                "auto_check_updates" => cfg.auto_check_updates = parse_bool(val),
-                "last_update_check_epoch" => {
-                    if let Ok(v) = val.parse::<u64>() {
-                        cfg.last_update_check_epoch = v;
-                    }
                 }
                 "mac_dock_enabled" => cfg.mac_dock_enabled = parse_bool(val),
                 "mac_dock_edge" => cfg.mac_dock_edge = MacDockEdge::from_str(val),
@@ -6285,29 +6082,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
                                 }
                             }
                         }
-                    } else if let Some(rest) = key.strip_prefix("app_") {
-                        if let Some((idx_str, field)) = rest.split_once('_') {
-                            if let Ok(idx) = idx_str.parse::<usize>() {
-                                if idx < dynamic_slots.len() {
-                                    match field {
-                                        "name" => dynamic_slots[idx].0 = val.to_string(),
-                                        "path" => dynamic_slots[idx].1 = val.to_string(),
-                                        "dx" => {
-                                            if let Ok(d) = val.parse::<i32>() {
-                                                dynamic_slots[idx].2 = d.clamp(-1280, 1280);
-                                            }
-                                        }
-                                        "dy" => {
-                                            if let Ok(d) = val.parse::<i32>() {
-                                                dynamic_slots[idx].3 = d.clamp(-800, 800);
-                                            }
-                                        }
-                                        _ => {}
-                                    }
-                                }
-                            }
-                        }
-                    }
+
                 }
             }
         }
@@ -6321,32 +6096,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
     }
     if cfg.mac_dock_enabled && cfg.mac_dock_hide == MacDockHideMode::SmartAutoHide {
         cfg.mac_dock_hide = MacDockHideMode::AlwaysVisible;
-    }
-
-    if let Some(cnt) = app_count {
-        cfg.apps.clear();
-        for (name, p, dx, dy) in dynamic_slots.into_iter().take(cnt) {
-            if !name.is_empty() || !p.is_empty() {
-                cfg.apps.push(AppShortcut {
-                    name,
-                    path: p,
-                    offset_x: dx,
-                    offset_y: dy,
-                });
-            }
-        }
-    } else if saw_legacy {
-        cfg.apps.clear();
-        for (name, p) in legacy_slots {
-            if !name.is_empty() || !p.is_empty() {
-                cfg.apps.push(AppShortcut {
-                    name,
-                    path: p,
-                    offset_x: 0,
-                    offset_y: 0,
-                });
-            }
-        }
     }
 
     if !saw_tb_match_wallpaper {
@@ -6387,7 +6136,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, Option<usize>, bool
             }
         }
     }
-    (cfg, app_count, saw_tb_match_wallpaper, saw_dock_sync_flag)
+    (cfg, saw_tb_match_wallpaper, saw_dock_sync_flag)
 }
 
 static SAVE_IO_LOCK: Mutex<()> = Mutex::new(());
@@ -6430,7 +6179,6 @@ fn serialize_config_for_target_path(cfg: &AppConfig, path: &Path) -> String {
         if is_portable_data_dir(dir) {
             let mut localized = cfg.clone();
             let _ = localize_pins_for_portable_in(&mut localized.mac_dock_pinned, dir);
-            let _ = localize_pins_for_portable_in(&mut localized.apps, dir);
             return serialize_config_ini(&localized);
         }
     }
@@ -6504,14 +6252,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     ));
     out.push_str(&format!("widgets_24h={}\n", b(cfg.widgets_24h)));
 
-    let cnt = cfg.apps.len().min(12);
-    out.push_str(&format!("app_count={}\n", cnt));
-    for (i, app) in cfg.apps.iter().take(cnt).enumerate() {
-        out.push_str(&format!("app_{}_name={}\n", i, clean(&app.name)));
-        out.push_str(&format!("app_{}_path={}\n", i, clean(&app.path)));
-        out.push_str(&format!("app_{}_dx={}\n", i, app.offset_x));
-        out.push_str(&format!("app_{}_dy={}\n", i, app.offset_y));
-    }
     out.push_str(&format!("tb_match_wallpaper={}\n", b(cfg.tb_match_wallpaper)));
     out.push_str(&format!(
         "secondary_dock_edge={}\n",
@@ -6522,19 +6262,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("game_mode_pause={}\n", b(cfg.game_mode_pause)));
     out.push_str(&format!("start_minimized={}\n", b(cfg.start_minimized)));
     out.push_str(&format!("onboarding_done={}\n", b(cfg.onboarding_done)));
-    out.push_str(&format!("app_launch_count={}\n", cfg.app_launch_count));
-    out.push_str(&format!(
-        "store_review_dismissed={}\n",
-        b(cfg.store_review_dismissed)
-    ));
-    out.push_str(&format!(
-        "auto_check_updates={}\n",
-        b(cfg.auto_check_updates)
-    ));
-    out.push_str(&format!(
-        "last_update_check_epoch={}\n",
-        cfg.last_update_check_epoch
-    ));
     out.push_str(&format!("mac_dock_enabled={}\n", b(cfg.mac_dock_enabled)));
     out.push_str(&format!("mac_dock_edge={}\n", cfg.mac_dock_edge.as_str()));
     out.push_str(&format!("mac_dock_hide={}\n", cfg.mac_dock_hide.as_str()));
@@ -7523,21 +7250,16 @@ mod tests {
         exported.game_mode_pause = false;
         export_setup_to_path(&exported, &setup_file).expect("export must succeed");
         assert!(setup_file.is_file());
-        let mut current = AppConfig::default();
-        current.app_launch_count = 12;
-        current.store_review_dismissed = true;
-        let imported = import_setup_from_path(&setup_file, &current).expect("import must succeed");
+        let imported = import_setup_from_path(&setup_file).expect("import must succeed");
         assert_eq!(imported.tb_theme, TaskbarTheme::KatanaGlassDock);
         assert!(imported.mac_dock_enabled);
         assert!(imported.widgets_24h);
         assert_eq!(imported.anim_fps, 60);
         assert!(!imported.game_mode_pause);
         assert!(imported.onboarding_done);
-        assert_eq!(imported.app_launch_count, 12);
-        assert!(imported.store_review_dismissed);
         let bad_file = dir.join("not_a_setup.txt");
         fs::write(&bad_file, "hello world\nnot an autumn setup\n").unwrap();
-        assert!(import_setup_from_path(&bad_file, &current).is_err());
+        assert!(import_setup_from_path(&bad_file).is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -7551,7 +7273,7 @@ mod tests {
         cfg.set_tb_viz_color_mode(VizColorMode::CustomAccent);
         cfg.tb_viz_accent_rgb = 0xFF38A8;
         let ini = serialize_config_ini(&cfg);
-        let (parsed, _, _, _) = parse_config_body(&ini, true);
+        let (parsed, _, _) = parse_config_body(&ini, true);
         assert_eq!(parsed.tb_viz_color_mode, VizColorMode::CustomAccent);
         assert_eq!(parsed.tb_viz_accent_rgb, 0xFF38A8);
         assert!(!parsed.tb_match_wallpaper);
@@ -7559,43 +7281,9 @@ mod tests {
         cfg.set_tb_viz_color_mode(VizColorMode::MatchWallpaper);
         assert!(cfg.tb_match_wallpaper);
         let ini_wp = serialize_config_ini(&cfg);
-        let (parsed_wp, _, _, _) = parse_config_body(&ini_wp, true);
+        let (parsed_wp, _, _) = parse_config_body(&ini_wp, true);
         assert_eq!(parsed_wp.tb_viz_color_mode, VizColorMode::MatchWallpaper);
         assert!(parsed_wp.tb_match_wallpaper);
-    }
-
-    #[test]
-    fn store_rating_eligibility_and_ini_roundtrip() {
-        // Never shown on non-MSIX installs regardless of launch count
-        assert!(!should_show_store_rating_card(false, 0, false, false));
-        assert!(!should_show_store_rating_card(false, 10, false, false));
-
-        // MSIX install must wait until 3+ launches and never interrupt onboarding
-        assert!(!should_show_store_rating_card(true, 0, false, false));
-        assert!(!should_show_store_rating_card(true, 1, false, false));
-        assert!(!should_show_store_rating_card(true, 2, false, false));
-        assert!(!should_show_store_rating_card(true, 3, false, true));
-        assert!(should_show_store_rating_card(true, 3, false, false));
-        assert!(should_show_store_rating_card(true, 9, false, false));
-
-        // Once dismissed or rated, must never show again
-        assert!(!should_show_store_rating_card(true, 3, true, false));
-        assert!(!should_show_store_rating_card(true, 50, true, false));
-
-        // Round-trip persistence in config.ini
-        let mut cfg = AppConfig::default();
-        assert_eq!(cfg.app_launch_count, 0);
-        assert!(!cfg.store_review_dismissed);
-        cfg.app_launch_count = 4;
-        cfg.store_review_dismissed = true;
-        let ini = serialize_config_ini(&cfg);
-        let (parsed, _, _, _) = parse_config_body(&ini, true);
-        assert_eq!(parsed.app_launch_count, 4);
-        assert!(parsed.store_review_dismissed);
-
-        // Verify canonical Store links reference AutumnDeck's real ProductId
-        assert!(MS_STORE_REVIEW_URI.contains(MS_STORE_PRODUCT_ID));
-        assert!(MS_STORE_WEB_URL.contains(MS_STORE_PRODUCT_ID));
     }
 
     #[test]
@@ -7624,7 +7312,7 @@ mod tests {
         let mut last_parsed = None;
         while std::time::Instant::now() < deadline {
             if let Ok(body) = fs::read_to_string(&path) {
-                let (parsed, _, _, _) = parse_config_body(&body, true);
+                let (parsed, _, _) = parse_config_body(&body, true);
                 if parsed.tint_alpha == cfg.tint_alpha
                     && parsed.mac_dock_icon_size == cfg.mac_dock_icon_size
                     && bak_path.is_file()
@@ -7712,7 +7400,7 @@ mod tests {
                 assert!(cfg.tb_match_wallpaper);
             }
             let ini = serialize_config_ini(&cfg);
-            let (parsed, _, _, _) = parse_config_body(&ini, true);
+            let (parsed, _, _) = parse_config_body(&ini, true);
             assert_eq!(parsed.tb_theme, th);
         }
 
@@ -7806,7 +7494,7 @@ mod tests {
 
         // Clamp guard verification for dock icon size (24..=96), shelf/card opacity (0..=100), padding/spacing, and label font size (10..=20)
         let clamp_ini = "[Taskbar]\nmac_dock_icon_size=140\nw_apps_label_font_size=28\nw_apps_card_opacity=220\nw_shelf_glass_pct=150\nw_shelf_frame_pad=50\nw_shelf_icon_gap=50\nw_shelf_edge_margin=99\nw_apps_icon_inset=99\n";
-        let (clamped_hi, _, _, _) = parse_config_body(clamp_ini, true);
+        let (clamped_hi, _, _) = parse_config_body(clamp_ini, true);
         assert_eq!(clamped_hi.mac_dock_icon_size, 96);
         assert_eq!(clamped_hi.w_apps.label_font_size_px, 20);
         assert_eq!(clamped_hi.w_apps.card_opacity_pct, 100);
@@ -7816,7 +7504,7 @@ mod tests {
         assert_eq!(clamped_hi.w_shelf.edge_margin_px, 32);
         assert_eq!(clamped_hi.w_apps.icon_inset_pct, 22);
         let clamp_lo_ini = "[Taskbar]\nmac_dock_icon_size=12\nw_apps_label_font_size=4\nw_apps_card_opacity=45\nw_shelf_glass_pct=0\nmac_dock_enabled=1\nmac_dock_hide=smart\n";
-        let (clamped_lo, _, _, _) = parse_config_body(clamp_lo_ini, true);
+        let (clamped_lo, _, _) = parse_config_body(clamp_lo_ini, true);
         assert_eq!(clamped_lo.mac_dock_icon_size, 24);
         assert_eq!(clamped_lo.w_apps.label_font_size_px, 10);
         assert_eq!(clamped_lo.w_apps.card_opacity_pct, 45);
@@ -7856,7 +7544,6 @@ mod tests {
     #[test]
     fn tray_clock_card_style_hidden_emoji_input_ini_roundtrip() {
         let mut cfg = AppConfig::default();
-        assert_eq!(RAZORPAY_SUPPORT_URL, "https://razorpay.me/@AutumnDeck");
         assert!(cfg.w_tray.show_hidden_chevron);
         assert!(cfg.w_tray.show_emoji, "Emoji key must default ON");
         assert!(cfg.w_tray.show_input, "Input indicator must default ON");
@@ -8090,28 +7777,36 @@ mod tests {
     }
 
     #[test]
-    fn auto_update_settings_ini_roundtrip_and_version_check() {
-        assert_eq!(env!("CARGO_PKG_VERSION"), "2.2.1");
-        let mut cfg = AppConfig::default();
-        // Auto-check updates defaults ON (user can toggle Off anytime in App Settings)
-        assert!(cfg.auto_check_updates);
-        assert_eq!(cfg.last_update_check_epoch, 0);
-
-        cfg.auto_check_updates = false;
-        cfg.last_update_check_epoch = 1_796_500_000;
-        let ini = serialize_config_ini(&cfg);
-        assert!(ini.contains("auto_check_updates=0"));
-        assert!(ini.contains("last_update_check_epoch=1796500000"));
-
-        let parsed = parse_config_ini(&ini).expect("parse auto_update ini");
-        assert!(!parsed.auto_check_updates);
-        assert_eq!(parsed.last_update_check_epoch, 1_796_500_000);
-
-        cfg.auto_check_updates = true;
-        let ini_on = serialize_config_ini(&cfg);
-        assert!(ini_on.contains("auto_check_updates=1"));
-        assert!(parse_config_ini(&ini_on).expect("parse on").auto_check_updates);
-        assert!(MS_STORE_PDP_URI.contains(MS_STORE_PRODUCT_ID));
+    fn retired_launcher_store_and_update_ini_keys_are_ignored() {
+        let legacy_ini = r#"[AutumnStudioV5]
+app_count=1
+app_0_name=Legacy launcher
+app_0_path=explorer.exe
+app1_name=Older launcher
+app1_path=explorer.exe
+app_launch_count=8
+store_review_dismissed=1
+auto_check_updates=1
+last_update_check_epoch=1796500000
+dock_sync_win_pins=0
+dock_pin_count=1
+dock_pin_0_name=Explorer
+dock_pin_0_path=explorer.exe
+"#;
+        let (parsed, _, saw_dock_sync) = parse_config_body(legacy_ini, true);
+        assert!(saw_dock_sync);
+        assert_eq!(parsed.mac_dock_pinned.len(), 1);
+        assert_eq!(parsed.mac_dock_pinned[0].name, "Explorer");
+        assert_eq!(parsed.mac_dock_pinned[0].path, "explorer.exe");
+        let saved = serialize_config_ini(&parsed);
+        for retired_key in [
+            "app_count=", "app_0_name=", "app_0_path=", "app1_name=", "app1_path=",
+            "app_launch_count=", "store_review_dismissed=", "auto_check_updates=",
+            "last_update_check_epoch=",
+        ] {
+            assert!(!saved.contains(retired_key), "retired key was re-emitted: {retired_key}");
+        }
+        assert!(saved.contains("dock_pin_count=1"));
     }
 
     #[test]
@@ -8211,24 +7906,23 @@ secondary_dock_edge=left
 
     #[test]
     fn legacy_desktop_widget_preferences_are_ignored_but_menu_bar_prefs_survive() {
-        let legacy_ini = "[AutumnStudioV5]\nwidgets_24h=0\ndt_style=signature\ndt_match_wallpaper=1\ndt_tr_0=12,8,100,0,0xFF0000,100,1\napps_style=horology\nmusic_style=vinyl_deck\nstudio_theme=warm_dark\nwidgets_locked=1\nvitals_show_cpu=1\nmusic_elem_0=obsolete\ncc_horology=obsolete\napp_count=1\napp_0_name=Explorer\napp_0_path=explorer.exe\n";
-        let (cfg, app_count, _, _) = parse_config_body(legacy_ini, true);
-        assert_eq!(app_count, Some(1));
+        let legacy_ini = "[AutumnStudioV5]\nwidgets_24h=0\ndt_style=signature\ndt_match_wallpaper=1\ndt_tr_0=12,8,100,0,0xFF0000,100,1\napps_style=horology\nmusic_style=vinyl_deck\nstudio_theme=warm_dark\nwidgets_locked=1\nvitals_show_cpu=1\nmusic_elem_0=obsolete\ncc_horology=obsolete\napp_count=1\napp_0_name=Legacy launcher\napp_0_path=explorer.exe\ndock_sync_win_pins=0\ndock_pin_count=1\ndock_pin_0_name=Explorer\ndock_pin_0_path=explorer.exe\n";
+        let (cfg, _, saw_dock_sync) = parse_config_body(legacy_ini, true);
+        assert!(saw_dock_sync);
         assert!(!cfg.widgets_24h, "the menu-bar 24-hour preference must still load");
-        assert_eq!(cfg.apps.len(), 1, "menu-bar pinned applications must still load");
-        assert_eq!(cfg.apps[0].name, "Explorer");
-        assert_eq!(cfg.apps[0].path, "explorer.exe");
-
+        assert_eq!(cfg.mac_dock_pinned.len(), 1, "the actual menu-bar launcher pins must load");
+        assert_eq!(cfg.mac_dock_pinned[0].name, "Explorer");
+        assert_eq!(cfg.mac_dock_pinned[0].path, "explorer.exe");
         let saved = serialize_config_ini(&cfg);
         for removed_key in [
             "dt_style=", "dt_match_wallpaper=", "dt_tr_", "apps_style=",
             "music_style=", "studio_theme=", "widgets_locked=", "vitals_show_cpu=",
-            "music_elem_", "cc_horology=",
+            "music_elem_", "cc_horology=", "app_count=", "app_0_name=",
         ] {
-            assert!(!saved.contains(removed_key), "removed overlay key was re-emitted: {removed_key}");
+            assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
         }
         assert!(saved.contains("widgets_24h=0"));
-        assert!(saved.contains("app_count=1"));
+        assert!(saved.contains("dock_pin_count=1"));
     }
 
 }
