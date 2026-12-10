@@ -1,6 +1,6 @@
 param(
-    [string]$OutIco = (Join-Path $PSScriptRoot "AutumnTaskbar.ico"),
-    [string]$OutPreviewPng = (Join-Path $PSScriptRoot "AutumnTaskbar_256.png")
+    [string]$OutIco = (Join-Path $PSScriptRoot "AutumnDeck.ico"),
+    [string]$OutPreviewPng = ""
 )
 
 Add-Type -AssemblyName System.Drawing
