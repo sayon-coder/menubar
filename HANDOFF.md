@@ -1,9 +1,9 @@
 # AutumnBar — Continuation Handoff
 
-Last updated: 2026-12-11 02:52 IST
+Last updated: 2026-12-11
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `673a91e70a35640279155f2a80f34f194f679848`
+Checkpoint before this commit: `4e0752a26c5d4d4f4b37eb4bf35fcdb77ad92b21`
 
 ## Product target
 
@@ -28,7 +28,8 @@ Required behaviour:
 - Removed startup generation of the obsolete `Themes/Taskbar_Live_Themes` and `Themes/Taskbar_Music_Themes` folders. Removed the visualizer-mirror value from all 62 theme preset tuples.
 - Removed the dead onboarding command, first-run onboarding popup routing and persisted `onboarding_done` setting. Explicit `--settings`, normal launch and minimized launch remain.
 - Removed the unused portable `.autumn` setup import/export helpers, native setup dialogs and their test. Normal `config.ini` persistence, atomic save, backup/recovery and custom dock-icon picker remain.
-- The current change removes the DWM live-thumbnail popup window/class, DWM thumbnail registration/painting, thumbnail input handlers, hover-dwell state and popup-only timer cadence. Grouped running-app clicks now activate/toggle their windows directly. Removed `dock_hover_preview` and `dock_thumb_delay_ms` from `AppConfig`; old INI keys are ignored.
+- Removed the DWM live-thumbnail popup window/class, DWM thumbnail registration/painting, thumbnail input handlers, hover-dwell state and popup-only timer cadence. Grouped running-app clicks now activate/toggle their windows directly. Removed `dock_hover_preview` and `dock_thumb_delay_ms` from `AppConfig`; old INI keys are ignored.
+- Removed unused per-app dock custom-icon override config and the retired Studio font discovery/catalog code; native system icons and the custom Menu Bar UI remain.
 
 ### CI
 
@@ -70,7 +71,7 @@ The DWM thumbnail-preview removal in the current commit needs its own fresh CI r
 
 - Removed the unused DirectWrite system/embedded font discovery and categorization subsystem from `src/theme.rs`. It belonged to the removed Studio font picker and had no remaining callers. The active wallpaper palette sampling and menu-bar palette resolver are preserved.
 - Removed unused per-app bottom-dock custom icon override state, INI parsing and serialization from `AppConfig`. Legacy `dock_custom_icon_*` keys are now ignored rather than retained and re-emitted. This does not affect Windows tray icons or the menu bar's own glyphs.
-- Last verified Windows CI before these edits: commit `673a91e70a35640279155f2a80f34f194f679848`, run `48649007341`; `cargo check --locked --all-targets` passed and `cargo test --locked` passed **98 tests, 0 failed**. A new CI run is required for the current config/theme cleanup.
+- Last verified Windows CI before the thumbnail/config/font cleanup: commit `673a91e70a35640279155f2a80f34f194f679848`, run `48649007341`; `cargo check --locked --all-targets` passed and `cargo test --locked` passed **98 tests, 0 failed**. The thumbnail-removal commit exposed stale timer/hover call sites in its first Windows CI run. This commit removes those references and restores the ambient-animation timer input; fresh CI required.
 
 ## Remaining work — recommended order
 

@@ -31,7 +31,7 @@ use windows::Win32::Graphics::DirectWrite::{
 };
 use windows::Win32::Graphics::Dwm::{
     DwmFlush, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED,
-    DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
+    DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
@@ -120,7 +120,7 @@ use crate::bar_render_support::{
 };
 use crate::dock_themes::{
     bind_active_dock_backdrop_full, bind_active_dock_backdrop_wp, chamfer_geo,
-    clean_acrylic_tint_abgr_for_cfg, dock_spec, draw_clean_top_bar, draw_custom_pill_backdrop,
+    clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar, draw_custom_pill_backdrop,
     draw_d2d_text, draw_dock_clock_module, draw_dock_divider_styled, draw_dock_indicator_styled,
     draw_dock_shelf_and_art_with_ripple, draw_dock_slot_fx_styled, draw_dock_tooltip,
     draw_top_bar_popover, draw_unified_floating_tray_capsule, effective_dock_surface_luma,
@@ -1553,7 +1553,7 @@ pub(crate) fn dock_tray_battery_shimmer_flags(
     (actively_charging, bat_low)
 }
 
-fn compute_dock_timer_ms(fast_active: bool, hover_active: bool, anim_fps: u32, ) -> u32 {
+fn compute_dock_timer_ms(fast_active: bool, hover_active: bool, ambient_idle: bool, anim_fps: u32) -> u32 {
     let dock_fps = AppConfig::clamp_anim_fps(anim_fps).max(AppConfig::MIN_DOCK_FPS);
     let frame_ms = AppConfig::anim_frame_ms_for(dock_fps);
     if fast_active || hover_active || ambient_idle {
@@ -2456,7 +2456,6 @@ impl MacDockEngine {
         let mut fast_16 = bouncing
             || osd_active
             || tray_reactive
-            || dwell_waiting
             || (any_shown
                 && cfg.tb_show_fx
                 && cfg.tb_viz_style != crate::config::TaskbarVizStyle::Off);
@@ -5423,7 +5422,6 @@ impl MacDockEngine {
         }
         let triggered_hover = (!was_in && self.panes[pi].cursor_in_dock)
             || ((cfg.tb_hover_react
-                || cfg.dock_hover_preview_enabled()
                 || cfg.w_apps.label_mode == DockRunningLabelMode::HoverExpandMorph)
                 && moved_enough);
         if triggered_hover {
