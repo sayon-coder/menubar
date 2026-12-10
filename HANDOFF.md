@@ -266,3 +266,10 @@ The initial Windows CI run for this commit (`48613923249`) exposed one missing c
 - `any_match_wallpaper()` now refers only to the active top-bar wallpaper palette preference. Legacy `dynamic_accent_enabled` migrates only to that top-bar preference.
 - Removed desktop Clock/Music theme-file generation and legacy Canvas slot migration. Legacy overlay INI keys are ignored and are not re-emitted; a regression test checks that menu-bar clock and app-pin settings still round-trip.
 - Latest known Windows MSVC CI pass is for `380f5172`; this commit requires a fresh CI run. Full `cargo test --locked` execution and a manual runtime smoke test remain pending.
+
+### CI repair — stale `viz_eco_fps` references
+
+- Windows CI for `66d818e` failed because the removed legacy `viz_eco_fps` compatibility field was still written in `AppConfig::set_anim_fps` and asserted in the FPS/config export tests.
+- The field was not part of the active animation model: `anim_fps`, `anim_frame_ms`, `dock_anim_fps` and `effective_anim_fps` provide the actual runtime behavior. Removed only the orphaned write and old-field assertions; all frame-rate cadence, clamping, INI `anim_fps` round-trip and legacy unknown-key handling remain tested.
+- The old `viz_eco_fps=1` INI test fixture remains deliberately, confirming that this removed legacy key is harmless and ignored.
+- Follow-up Windows CI is pending for this repair commit.

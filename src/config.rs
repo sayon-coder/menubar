@@ -5344,10 +5344,9 @@ impl AppConfig {
         }
     }
 
-    /// Updates `anim_fps` (clamped 15..=120) and keeps legacy `viz_eco_fps` synced (`<= 24`).
+    /// Updates the global animation frame rate, clamped to 15..=120.
     pub fn set_anim_fps(&mut self, fps: u32) {
         self.anim_fps = Self::clamp_anim_fps(fps);
-        self.viz_eco_fps = self.anim_fps <= 24;
     }
 
     /// Computes effective animation FPS after applying `PerformanceMode` auto-throttling:
@@ -8510,7 +8509,6 @@ mod tests {
         let mut cfg = AppConfig::default();
         assert_eq!(cfg.anim_fps, 60, "Animation FPS must default to 60 FPS");
         assert_eq!(cfg.dock_anim_fps(), 60, "Dock FPS must default to 60 FPS");
-        assert!(!cfg.viz_eco_fps, "60 FPS default is above Eco 24 FPS threshold");
         assert_eq!(cfg.anim_frame_ms(), 16);
         assert_eq!(cfg.viz_audio_frame_ms(), 16);
         assert_eq!(cfg.viz_island_frame_ms(), 16);
@@ -8524,7 +8522,6 @@ mod tests {
         assert_eq!(AppConfig::anim_frame_ms_for(120), 8);
 
         cfg.set_anim_fps(24);
-        assert!(cfg.viz_eco_fps);
         assert_eq!(cfg.anim_frame_ms(), 41);
         assert_eq!(cfg.dock_anim_fps(), 60, "Dock must stay at >= 60 FPS even at 24 FPS global cap");
         let ini_24 = serialize_config_ini(&cfg);
@@ -8532,10 +8529,8 @@ mod tests {
         let parsed_24 = parse_config_body(&ini_24, true).0;
         assert_eq!(parsed_24.anim_fps, 24);
         assert_eq!(parsed_24.dock_anim_fps(), 60);
-        assert!(parsed_24.viz_eco_fps);
 
         cfg.set_anim_fps(120);
-        assert!(!cfg.viz_eco_fps);
         assert_eq!(cfg.anim_frame_ms(), 8);
         assert_eq!(cfg.dock_anim_fps(), 120);
         let ini_120 = serialize_config_ini(&cfg);
@@ -8543,14 +8538,12 @@ mod tests {
         let parsed_120 = parse_config_body(&ini_120, true).0;
         assert_eq!(parsed_120.anim_fps, 120);
         assert_eq!(parsed_120.dock_anim_fps(), 120);
-        assert!(!parsed_120.viz_eco_fps);
 
-        // Legacy config without anim_fps migrates cleanly to 60 FPS default
+        // Legacy viz_eco_fps is now an ignored key; a missing anim_fps still defaults to 60 FPS.
         let legacy = "[AutumnStudioV5]\nviz_eco_fps=1\n";
         let parsed_legacy = parse_config_body(legacy, true).0;
         assert_eq!(parsed_legacy.anim_fps, 60);
         assert_eq!(parsed_legacy.dock_anim_fps(), 60);
-        assert!(!parsed_legacy.viz_eco_fps);
     }
 
     #[test]
@@ -8588,7 +8581,6 @@ mod tests {
         assert!(imported.mac_dock_enabled);
         assert!(imported.widgets_24h);
         assert_eq!(imported.anim_fps, 60);
-        assert!(!imported.viz_eco_fps);
         assert!(!imported.game_mode_pause);
         assert!(!imported.wallpaper_pause_maximized);
         assert!(imported.wallpaper_trim_memory);
