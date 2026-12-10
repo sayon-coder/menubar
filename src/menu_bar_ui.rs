@@ -275,7 +275,6 @@ impl MenuBarUi {
             ("Clock: 24-hour time", cfg.w_clock.use_24h.unwrap_or(cfg.widgets_24h)),
             ("Clock: show seconds", cfg.w_clock.show_seconds),
             ("Clock: show date", cfg.w_clock.show_date),
-            ("Tint glass from desktop wallpaper", cfg.tb_match_wallpaper),
         ];
         for (i, (text, on)) in rows.iter().enumerate() {
             self.check(text, ID_BEHAV_BASE + i as i32, *on, 30, 346 + (i as i32) * 24, 390);
@@ -384,7 +383,7 @@ impl MenuBarUi {
         let beh = [
             cfg.clean_top_bar_desktop_only, cfg.game_mode_pause, cfg.secondary_display_enabled,
             cfg.w_clock.use_24h.unwrap_or(cfg.widgets_24h), cfg.w_clock.show_seconds,
-            cfg.w_clock.show_date, cfg.tb_match_wallpaper,
+            cfg.w_clock.show_date,
         ];
         for (i, on) in beh.iter().enumerate() {
             self.set_check(ID_BEHAV_BASE + i as i32, *on);
@@ -523,7 +522,6 @@ impl MenuBarUi {
                 3 => cfg.w_clock.use_24h = Some(on),
                 4 => cfg.w_clock.show_seconds = on,
                 5 => cfg.w_clock.show_date = on,
-                6 => cfg.tb_match_wallpaper = on,
                 _ => {}
             }
             return MenuBarUiCommand::Changed;
