@@ -491,7 +491,7 @@ mod tests {
 
     #[test]
     fn sanitize_user_paths_redacts_username_case_insensitively() {
-        let raw = r"sample_path=C:\USERS\AliceDev\Documents\sample.txt; log=c:/users/alicedev/AppData/Roaming";
+        let raw = r"sample_path=C:\USERS\AliceDev\Documents\sample.txt; video=C:\USERS\AliceDev\Videos\rain.mp4; log=c:/users/alicedev/AppData/Roaming";
         let clean = sanitize_with_identity(raw, "AliceDev", r"C:\Users\AliceDev");
         assert!(!clean.to_ascii_lowercase().contains("alicedev"));
         assert!(clean.contains(r"C:\Users\<USER>\Videos\rain.mp4"));
