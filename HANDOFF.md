@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–4 advanced; config extraction is under CI repair.** Wallpaper, Studio, updater and soundscape runtimes are removed; the desktop overlay is detached from startup. Serializable extended-widget data now lives in `widget_config.rs`. Windows CI run `48606546107` exposed one missing `encode_search_query` import and three legacy module-path visibility errors; this follow-up makes the helper public and restores compatibility re-exports. Re-run CI before proceeding.
+Status: **Steps 1–4 advanced; schema compatibility correction committed.** `widget_config.rs` now owns persisted extended-widget schemas; `widgets_extra.rs` re-exports compatibility types and imports the query encoder. Windows CI run `48606546107` failed on missing imports/legacy type paths; corrective commit `ed1d135` restores those compatibility paths. CI run `48607048199` is validating that correction. A duplicate test attribute found during review has been removed in this commit.
 
 ---
 
@@ -117,7 +117,7 @@ The underlying dock engine and its broader dock-related helpers remain in the so
 
 ### Step 4 — Legacy product runtime removal (partial) ✅
 
-**CI follow-up (run `48606546107`, failed).** `cargo check --locked --all-targets` reported one missing `encode_search_query` import and visibility errors because `ExtWidgetTheme` and `ExtWidgetConfig` were moved away from the legacy `widgets_extra` module path. The current follow-up exports those two types from the legacy path and imports/exports the query encoder from `widget_config.rs`. Re-run Windows MSVC CI before proceeding.
+**CI follow-up (run `48606546107`, failed).** `cargo check --locked --all-targets` reported one missing `encode_search_query` import and visibility errors because `ExtWidgetTheme` and `ExtWidgetConfig` were moved away from the legacy `widgets_extra` module path. Corrective commit `ed1d135` makes the encoder public to the crate, imports/re-exports it through `widgets_extra`, and restores the two legacy type re-exports. Windows MSVC CI run `48607048199` is validating this compatibility fix. A duplicate `#[test]` attribute was removed in the current follow-up.
 
 Removed from `src/main.rs` and the repository:
 

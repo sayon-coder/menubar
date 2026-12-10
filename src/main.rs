@@ -3442,8 +3442,6 @@ mod tests {
     }
 
     #[test]
-
-    #[test]
     fn high_stability_dock_taskbar_and_recovery_guards() {
         // Sleep/wake & session unlock event matchers
         assert!(is_power_resume_event(PBT_APMRESUMESUSPEND_WP));
