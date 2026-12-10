@@ -30,7 +30,6 @@ mod theme;
 mod updater;
 mod video_wallpaper;
 mod widgets_extra;
-mod widgets_phase2;
 
 use std::fs;
 use std::path::PathBuf;
