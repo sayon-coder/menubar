@@ -43,7 +43,7 @@ use windows::Win32::Graphics::Dxgi::{
     DXGI_QUERY_VIDEO_MEMORY_INFO,
 };
 use windows::Win32::Graphics::Gdi::{
-    AddFontMemResourceEx, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject,
+    CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject,
     EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, SelectObject, AC_SRC_ALPHA,
     AC_SRC_OVER, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, BLENDFUNCTION, DIB_RGB_COLORS, HBITMAP,
     HDC, HGDIOBJ, HMONITOR, HPALETTE, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
@@ -113,21 +113,14 @@ use crate::widgets_phase2::{
     CoverBitmapCache, CC_MAX_SCROLL,
 };
 
-const EMBED_FONTS: [&[u8]; 9] = [
-    include_bytes!(r"..\assets\fonts\Morganite Bold.ttf"),
-    include_bytes!(r"..\assets\fonts\Morganite Book.ttf"),
-    include_bytes!(r"..\assets\fonts\Tuesday Night.otf"),
-    include_bytes!(r"..\assets\fonts\SF-Pro-Display-Light.otf"),
-    include_bytes!(r"..\assets\fonts\SF-Pro-Display-Regular.otf"),
-    include_bytes!(r"..\assets\fonts\SF-Pro-Display-Medium.otf"),
-    include_bytes!(r"..\assets\fonts\SF-Pro-Display-Semibold.otf"),
-    include_bytes!(r"..\assets\fonts\Metropolis Extra Bold.ttf"),
-    include_bytes!(r"..\assets\fonts\Fivo Sans Light.otf"),
-];
+// The menu-bar edition does not ship the retired desktop-widget font pack.
+// Custom fonts can still be loaded from an optional @Resources/Fonts folder.
+const EMBED_FONTS: [&[u8]; 0] = [];
 
-const EMBED_ICON_SETTINGS: &[u8] = include_bytes!(r"..\assets\icons\App_settings_2.png");
-const EMBED_ICON_GEMINI: &[u8] = include_bytes!(r"..\assets\icons\App_Gemini.png");
-const EMBED_ICON_WISPR: &[u8] = include_bytes!(r"..\assets\icons\App_Wispr_Flow.png");
+// Retired desktop-widget launcher artwork is intentionally not embedded.
+const EMBED_ICON_SETTINGS: &[u8] = &[];
+const EMBED_ICON_GEMINI: &[u8] = &[];
+const EMBED_ICON_WISPR: &[u8] = &[];
 
 const PT_TO_PX_DOC_PAD: f32 = 96.0 / 72.0;
 pub const PT_TO_PX: f32 = PT_TO_PX_DOC_PAD; // Rainmeter specifies FontSize in pt; DirectWrite uses DIPs (96 DPI px).
@@ -14826,20 +14819,8 @@ impl DesktopWidgets {
     }
 
     fn load_gdi_fonts() {
-        static GDI_ONCE: OnceLock<()> = OnceLock::new();
-        GDI_ONCE.get_or_init(|| {
-            for bytes in EMBED_FONTS {
-                let mut count = 0u32;
-                unsafe {
-                    let _ = AddFontMemResourceEx(
-                        bytes.as_ptr() as *const c_void,
-                        bytes.len() as u32,
-                        None,
-                        &mut count,
-                    );
-                }
-            }
-        });
+        // Intentionally empty in the menu-bar edition. Keeping this call-site helper avoids
+        // complicating the existing widget-renderer tests and legacy drawing helpers.
     }
 
     pub fn tick(&mut self) {
