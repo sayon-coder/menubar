@@ -7,9 +7,7 @@ name = "autumn_deck"
 version = "2.2.1"
 dependencies = [
  "windows",
- "windows-collections",
  "windows-core",
- "windows-future",
  "windows-numerics",
 ]
 
