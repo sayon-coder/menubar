@@ -1,5 +1,26 @@
 Push-Location $PSScriptRoot
 try {
+    # Locate the installed MSVC toolchain instead of assuming one Visual Studio edition/path.
+    $vswhere = Join-Path ([Environment]::GetFolderPath("ProgramFilesX86")) "Microsoft Visual Studio\Installer\vswhere.exe"
+    $vsInstall = $null
+    if (Test-Path $vswhere) {
+        $vsInstall = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    }
+    $vcvars = if ($vsInstall) {
+        Join-Path $vsInstall "VC\Auxiliary\Build\vcvars64.bat"
+    } else {
+        $null
+    }
+    if (-not $vcvars -or -not (Test-Path $vcvars)) {
+        $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+        $candidates = @(
+            (Join-Path $env:ProgramFiles "Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"),
+            (Join-Path $env:ProgramFiles "Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"),
+            (Join-Path $programFilesX86 "Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"),
+            (Join-Path $programFilesX86 "Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat")
+        )
+        $vcvars = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    }
     $tapCpp = Join-Path $PSScriptRoot "tap\AutumnXamlTap.cpp"
     $tapDll = Join-Path $PSScriptRoot "AutumnXamlTap.dll"
     $tapOld = Join-Path $PSScriptRoot "AutumnXamlTap.old.dll"
@@ -10,8 +31,7 @@ try {
     }
     if (Test-Path $tapOld) { Remove-Item $tapOld -Force -ErrorAction SilentlyContinue }
     if ($needTap -and (Test-Path $tapCpp)) {
-        $vcvars = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
-        if (Test-Path $vcvars) {
+            if ($vcvars -and (Test-Path $vcvars)) {
             if (Test-Path $tapTmp) { Remove-Item $tapTmp -Force -ErrorAction SilentlyContinue }
             cmd /c "call `"$vcvars`" >nul && cl /nologo /O2 /MT /EHsc /Fo`"$env:TEMP\tap.obj`" /LD `"$tapCpp`" /Fe:`"$tapTmp`" ole32.lib oleaut32.lib user32.lib /link /IMPLIB:`"$env:TEMP\tap.lib`" /EXPORT:DllGetClassObject,PRIVATE /EXPORT:DllCanUnloadNow,PRIVATE"
             if ($LASTEXITCODE -eq 0 -and (Test-Path $tapTmp)) {
@@ -24,7 +44,6 @@ try {
         }
     }
 
-    $vcvars = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
     foreach ($rcBase in @("AutumnDeck", "AutumnWatchdog")) {
         $rcFile = Join-Path $PSScriptRoot "assets\$rcBase.rc"
         $icoFile = Join-Path $PSScriptRoot "assets\AutumnDeck.ico"
@@ -34,7 +53,7 @@ try {
             ((Get-Item $rcFile).LastWriteTime -gt (Get-Item $resFile).LastWriteTime) -or
             ((Get-Item $icoFile).LastWriteTime -gt (Get-Item $resFile).LastWriteTime)
         )
-        if ($needRes -and (Test-Path $vcvars)) {
+        if ($needRes -and $vcvars -and (Test-Path $vcvars)) {
             cmd /c "call `"$vcvars`" >nul && rc /nologo /fo`"$resFile`" `"$rcFile`""
         }
     }
