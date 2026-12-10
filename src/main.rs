@@ -1168,7 +1168,6 @@ unsafe extern "system" fn win_event_proc(
         post_sched_eval();
     } else if (!state.hider.is_hidden || state.hider.peek_visible)
         && event != EVENT_SYSTEM_MOVESIZEEND
-        && !in_mode_switch_settle
     {
         post_sched_eval();
     }
