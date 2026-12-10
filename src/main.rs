@@ -2,7 +2,7 @@
 
 mod config;
 mod dcomp_surface;
-mod desktop_widgets;
+mod menu_bar_icons;
 mod diagnostics;
 mod dock_themes;
 mod glass_menu;
@@ -91,7 +91,7 @@ use config::{
 use mac_dock::{MacDockAction, MacDockEngine};
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
 use settings_ui::{SettingsCommand, SettingsController, StudioTab, WidgetPage};
-use system_media::CcAction;
+use system_media::{CcAction, SystemMediaEngine};
 use taskbar_hide::{
     has_maximized_or_fullscreen_on_monitor, has_maximized_or_fullscreen_window,
     is_fullscreen_game_or_app_active, is_shell_flyout_active, TaskbarEdge, TaskbarHider,
@@ -218,6 +218,68 @@ fn is_session_unlock_or_connect_event(wparam: usize) -> bool {
     )
 }
 
+/// Menu-bar media bridge. Replaces the former full desktop-widget renderer while keeping
+/// the live Control Center, media transport, network and audio-device state needed by the bar.
+struct MenuBarMediaBridge {
+    hwnd: HWND,
+    engine: SystemMediaEngine,
+}
+
+impl MenuBarMediaBridge {
+    fn new(hwnd: HWND, notify_msg: u32) -> Self {
+        let engine = SystemMediaEngine::new(hwnd, notify_msg);
+        // Audio capture is opt-in and wakes only when the menu-bar visualizer actually needs it.
+        engine.set_viz_needed(false);
+        engine.set_cc_active(false);
+        engine.set_audio_outputs_active(false);
+        Self { hwnd, engine }
+    }
+
+    fn hwnd(&self) -> HWND { self.hwnd }
+    fn attach(&mut self) {}
+    fn apply_config(&mut self, _cfg: &AppConfig) {}
+    fn reset_fx_clock(&mut self) {}
+    fn wants_audio_viz_tick(&self) -> bool { self.engine.is_audio_active() }
+    fn has_active_interactive_fx(&self) -> bool { false }
+    fn tick_fast(&mut self) {}
+    fn sync_cfg_snapshot(&mut self, _cfg: &AppConfig) {}
+    fn ensure_above_desktop(&mut self) {}
+    fn on_media_update(&mut self) {}
+    fn target_mon_rect(&self) -> RECT { RECT::default() }
+    fn set_covered_by_maximized(&mut self, _covered: bool) {}
+    fn handle_display_change(&mut self) {}
+    fn rebind_desktop_host(&mut self) {}
+    fn render(&mut self) {}
+    fn tick(&mut self) {}
+    fn telemetry_extended(&self) -> (f32, f32, f32, f32, f32) { (0.0, 0.0, 0.0, 0.0, 0.0) }
+    fn is_covered_trimmed(&self) -> bool { true }
+    fn is_audio_active(&self) -> bool { self.engine.is_audio_active() }
+    fn bands(&self) -> [f32; 12] { self.engine.bands() }
+    fn has_desktop_host(&self) -> bool { true }
+    fn cc_snapshot(&self) -> crate::system_media::CcSnapshot { self.engine.cc_snapshot() }
+    fn telemetry(&self) -> (f32, f32, f32) { (0.0, 0.0, 0.0) }
+    fn media_snapshot(&self) -> crate::system_media::MediaSnapshot { self.engine.media_snapshot() }
+    fn trigger_weather_refresh(&mut self) {}
+    fn send_media_action(&mut self, action: CcAction) { self.engine.send_action(action); }
+    fn set_dock_cc_active(&mut self, active: bool) {
+        self.engine.set_cc_active(active);
+        self.engine.set_audio_outputs_active(active);
+    }
+    fn wants_wasapi_loopback(&self) -> bool { false }
+    fn set_viz_needed(&self, needed: bool) { self.engine.set_viz_needed(needed); }
+    fn set_anim_fps(&self, fps: u32) { self.engine.set_anim_fps(fps); }
+    fn wants_fast_60fps(&self) -> bool { false }
+    fn ambient_idle_only(&self) -> bool { false }
+    fn wants_fast_30fps(&self) -> bool { false }
+    fn local_weather_summary(&self) -> (String, String, String) {
+        (String::new(), String::new(), String::new())
+    }
+    fn prepare_os_shutdown(&mut self) { self.engine.request_stop_no_block(); }
+    fn cleanup(&mut self) { self.engine.shutdown(); }
+    fn is_visible(&self) -> bool { false }
+    fn gpu_backend_label(&self) -> &'static str { "Native media engine" }
+}
+
 struct AppState {
     hidden_hwnd: HWND,
     config: AppConfig,
@@ -226,7 +288,7 @@ struct AppState {
     mac_dock: MacDockEngine,
     menu_bar_ui: MenuBarUi,
     settings: SettingsController,
-    widgets: desktop_widgets::DesktopWidgets,
+    widgets: MenuBarMediaBridge,
     wallpaper: video_wallpaper::VideoWallpaperEngine,
     updater: updater::UpdateManager,
     soundscape: soundscapes::SoundscapeEngine,
@@ -862,15 +924,7 @@ fn main() {
         &config,
     );
     settings.sync_smart_rule_decision(initial_smart_decision);
-    let widgets = desktop_widgets::DesktopWidgets::new(
-        hinst,
-        hidden_hwnd,
-        WM_APP_WIDGET_CLOCK_24H,
-        WM_APP_WIDGETS_SYNC,
-        WM_APP_MEDIA_REDRAW,
-        WM_APP_VIZ_WAKE,
-        &config,
-    );
+    let widgets = MenuBarMediaBridge::new(hidden_hwnd, WM_APP_MEDIA_REDRAW);
     let mut wallpaper = video_wallpaper::VideoWallpaperEngine::new(hinst);
     wallpaper.set_palette_notify(hidden_hwnd, WM_APP_PALETTE_UPDATED);
     wallpaper.set_state_notify(hidden_hwnd, WM_APP_WP_STATE_CHANGED);
@@ -1872,7 +1926,7 @@ unsafe extern "system" fn global_wnd_proc(
             LRESULT(0)
         }
         WM_APP_WIDGETS_SYNC => {
-            merge_widget_cfg_sync(&mut state.config, &state.widgets.cfg);
+            // Desktop widget configuration is intentionally not part of AutumnBar.
             state.widgets.sync_cfg_snapshot(&state.config);
             refresh_widget_cover_state(state);
             schedule_config_save(state);
