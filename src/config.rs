@@ -1764,168 +1764,128 @@ impl TaskbarTheme {
         )
     }
 
-    pub fn preview_preset(self) -> (PillMode, SurfaceMode, u8, bool, TaskbarVizStyle, bool) {
+    pub fn preview_preset(self) -> (PillMode, SurfaceMode, u8, bool, TaskbarVizStyle) {
         match self {
             TaskbarTheme::Os26LiquidGlassLight => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 148,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::Os26LiquidGlassDark => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 104,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::MatterTilesLight => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 226,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::MatterTilesDark => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 228,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::OneUiLightChips => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 118,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::OneUiDarkChips => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 162,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::SquircleFrosted => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 194,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::BubblesDark => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 226,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::BubblesLight => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 220,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::PillsDetached => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 204,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::RosePineTiles => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 232,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::CatppuccinTiles => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 234,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::LiquidGlassClear => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 62,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::DockLikeLight => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 182,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::DockLikeDark => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 224,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::BlobLight => (
                 PillMode::FullBar,
                 SurfaceMode::Blur,
                 188,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::LuminosityFloat => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Blur,
                 124,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::BorderlessGhost => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 0,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::AerisGlassLight => (
                 PillMode::FullBar,
                 SurfaceMode::Blur,
                 172,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::CleanSlateCards => (
                 PillMode::FullBar,
                 SurfaceMode::Blur,
                 138,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::RealisticWaterDock
             | TaskbarTheme::RainWindowDock
             | TaskbarTheme::OceanTideDock
@@ -1937,9 +1897,7 @@ impl TaskbarTheme {
                 SurfaceMode::Blur,
                 112,
                 true,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::ZenCalmMistDock
             | TaskbarTheme::SunlitForestCanopyDock
             | TaskbarTheme::SilkLinenCalmDock => (
@@ -1947,9 +1905,7 @@ impl TaskbarTheme {
                 SurfaceMode::Blur,
                 156,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::TourbillonNoirDock
             | TaskbarTheme::KyotoHinokiDock
             | TaskbarTheme::ObsidianGoldVaultDock
@@ -1958,17 +1914,13 @@ impl TaskbarTheme {
                 SurfaceMode::ClearTint,
                 228,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::OrbitalTelemetryDock | TaskbarTheme::PrismaticCrystalDock => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Blur,
                 142,
                 true,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::BrushedTitaniumDock
             | TaskbarTheme::VacuumTubeHiFiDock
             | TaskbarTheme::SwissHorologyDock
@@ -1981,9 +1933,7 @@ impl TaskbarTheme {
                 SurfaceMode::ClearTint,
                 228,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::QuartzShellDock
             | TaskbarTheme::KatanaGlassDock
             | TaskbarTheme::AuroraRibbonDock
@@ -1996,17 +1946,13 @@ impl TaskbarTheme {
                 SurfaceMode::Blur,
                 66,
                 true,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::DynamicCapsuleDock => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 228,
                 true,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::CyberpunkHudDock
             | TaskbarTheme::VaporwaveHorizonDock
             | TaskbarTheme::TerminalPhosphorDock
@@ -2015,25 +1961,19 @@ impl TaskbarTheme {
                 SurfaceMode::ClearTint,
                 205,
                 true,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::FrutigerAquaDock | TaskbarTheme::LiquidChromeDock => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Blur,
                 118,
                 true,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::InvisibleGhostDock => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 0,
                 false,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::NextSlatePlankDock
             | TaskbarTheme::KumikoWoodDock
             | TaskbarTheme::SolsticeAstrolabeDock
@@ -2043,257 +1983,193 @@ impl TaskbarTheme {
                 SurfaceMode::ClearTint,
                 220,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::DynamicIslandDock => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 222,
                 true,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::FrutigerAero7 => (
                 PillMode::FullBar,
                 SurfaceMode::Blur,
                 118,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::UnixPolybar => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 212,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::CyberArasakaDeck => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 196,
                 true,
-                TaskbarVizStyle::CyberScan,
-                false,
-            ),
+                TaskbarVizStyle::CyberScan),
             TaskbarTheme::Retro95Classic => (
                 PillMode::FullBar,
                 SurfaceMode::ClearTint,
                 235,
                 false,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::KineticCupertinoWave => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 62,
                 true,
-                TaskbarVizStyle::HoverMacWave,
-                false,
-            ),
+                TaskbarVizStyle::HoverMacWave),
             TaskbarTheme::KineticLiquidMercury => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Acrylic,
                 112,
                 true,
-                TaskbarVizStyle::HoverMercury,
-                false,
-            ),
+                TaskbarVizStyle::HoverMercury),
             TaskbarTheme::KineticHydroChamber => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Blur,
                 74,
                 true,
-                TaskbarVizStyle::HoverHydroBubbles,
-                false,
-            ),
+                TaskbarVizStyle::HoverHydroBubbles),
             TaskbarTheme::KineticQuantumCollider => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Acrylic,
                 122,
                 true,
-                TaskbarVizStyle::HoverQuantum,
-                false,
-            ),
+                TaskbarVizStyle::HoverQuantum),
             TaskbarTheme::KineticBiolumAbyss => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 88,
                 true,
-                TaskbarVizStyle::HoverBiolum,
-                false,
-            ),
+                TaskbarVizStyle::HoverBiolum),
             TaskbarTheme::KineticSynthTrampoline => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Acrylic,
                 138,
                 true,
-                TaskbarVizStyle::HoverSynthGrid,
-                false,
-            ),
+                TaskbarVizStyle::HoverSynthGrid),
             TaskbarTheme::HoverSnowfall => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 38,
                 true,
-                TaskbarVizStyle::HoverSnow,
-                false,
-            ),
+                TaskbarVizStyle::HoverSnow),
             TaskbarTheme::HoverInferno => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 48,
                 true,
-                TaskbarVizStyle::HoverFire,
-                false,
-            ),
+                TaskbarVizStyle::HoverFire),
             TaskbarTheme::HoverWaterRipples => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Blur,
                 42,
                 true,
-                TaskbarVizStyle::HoverWater,
-                false,
-            ),
+                TaskbarVizStyle::HoverWater),
             TaskbarTheme::HoverSakuraWind => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 34,
                 true,
-                TaskbarVizStyle::HoverSakura,
-                false,
-            ),
+                TaskbarVizStyle::HoverSakura),
             TaskbarTheme::HoverNebulaStardust => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Acrylic,
                 56,
                 true,
-                TaskbarVizStyle::HoverCosmic,
-                false,
-            ),
+                TaskbarVizStyle::HoverCosmic),
             TaskbarTheme::HoverNeonPlasma => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 52,
                 true,
-                TaskbarVizStyle::HoverPlasma,
-                false,
-            ),
+                TaskbarVizStyle::HoverPlasma),
             TaskbarTheme::AutumnCrystal => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 0,
                 true,
-                TaskbarVizStyle::Off,
-                false,
-            ),
+                TaskbarVizStyle::Off),
             TaskbarTheme::WallpaperGlass => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 22,
                 true,
-                TaskbarVizStyle::AmbientGlow,
-                false,
-            ),
+                TaskbarVizStyle::AmbientGlow),
             TaskbarTheme::FrostedSplit => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 96,
                 false,
-                TaskbarVizStyle::EdgePulse,
-                false,
-            ),
+                TaskbarVizStyle::EdgePulse),
             TaskbarTheme::AuroraBorealis => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 36,
                 true,
-                TaskbarVizStyle::AuroraFlow,
-                false,
-            ),
+                TaskbarVizStyle::AuroraFlow),
             TaskbarTheme::CyberNeonDock => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Acrylic,
                 72,
                 true,
-                TaskbarVizStyle::CyberScan,
-                false,
-            ),
+                TaskbarVizStyle::CyberScan),
             TaskbarTheme::SunsetEmber => (
                 PillMode::SplitPills,
                 SurfaceMode::ClearTint,
                 40,
                 true,
-                TaskbarVizStyle::EmberDrift,
-                false,
-            ),
+                TaskbarVizStyle::EmberDrift),
             TaskbarTheme::LiquidChrome => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Blur,
                 64,
                 true,
-                TaskbarVizStyle::ChromeSweep,
-                false,
-            ),
+                TaskbarVizStyle::ChromeSweep),
             TaskbarTheme::StarlightMinimal => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 16,
                 false,
-                TaskbarVizStyle::StarlightPulse,
-                false,
-            ),
+                TaskbarVizStyle::StarlightPulse),
             TaskbarTheme::LiveMusicBars => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 48,
                 true,
-                TaskbarVizStyle::EqualizerBars,
-                false,
-            ),
+                TaskbarVizStyle::EqualizerBars),
             TaskbarTheme::NeonWave => (
                 PillMode::UnifiedPill,
                 SurfaceMode::ClearTint,
                 52,
                 true,
-                TaskbarVizStyle::AuroraWave,
-                true,
-            ),
+                TaskbarVizStyle::AuroraWave),
             TaskbarTheme::PureClearPulse => (
                 PillMode::FullBar,
                 SurfaceMode::ClearTint,
                 0,
                 false,
-                TaskbarVizStyle::EqualizerBars,
-                false,
-            ),
+                TaskbarVizStyle::EqualizerBars),
             TaskbarTheme::MirrorBeatPill => (
                 PillMode::UnifiedPill,
                 SurfaceMode::Acrylic,
                 58,
                 true,
-                TaskbarVizStyle::EqualizerBars,
-                true,
-            ),
+                TaskbarVizStyle::EqualizerBars),
             TaskbarTheme::BassPulseSplit => (
                 PillMode::SplitPills,
                 SurfaceMode::Blur,
                 76,
                 true,
-                TaskbarVizStyle::EdgePulse,
-                true,
-            ),
+                TaskbarVizStyle::EdgePulse),
             TaskbarTheme::VuPeakStudio => (
                 PillMode::FullBar,
                 SurfaceMode::ClearTint,
                 68,
                 true,
-                TaskbarVizStyle::EqualizerBars,
-                false,
-            ),
+                TaskbarVizStyle::EqualizerBars),
         }
     }
 }
@@ -4488,13 +4364,12 @@ impl AppConfig {
 
     pub fn apply_taskbar_theme_preset(&mut self, theme: TaskbarTheme) {
         self.tb_theme = theme;
-        let (pill, surf, tint, amber, viz, mirror) = theme.preview_preset();
+        let (pill, surf, tint, amber, viz) = theme.preview_preset();
         self.pill_mode = pill;
         self.surface_mode = surf;
         self.tint_alpha = tint;
         self.amber_border = amber;
         self.tb_viz_style = viz;
-        let _legacy_mirror = mirror; // Retained only in theme preset compatibility data.
         self.tb_show_fx = true;
         self.corner_radius = match theme {
             TaskbarTheme::Retro95Classic
@@ -6349,56 +6224,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str("\n[General]\n");
     out.push_str(&format!("anim_fps={}\n", AppConfig::clamp_anim_fps(cfg.anim_fps)));
     out
-}
-
-pub fn ensure_theme_folders_on_disk() {
-    let mut roots = vec![app_data_dir().join("Themes")];
-    if !is_portable_mode() {
-        if let Some(exe_dir) = self_exe_path().parent() {
-            roots.push(exe_dir.join("Themes"));
-        }
-    }
-    for root in roots {
-        let tb_live_dir = root.join("Taskbar_Live_Themes");
-        let tb_music_dir = root.join("Taskbar_Music_Themes");
-        let _ = fs::create_dir_all(&tb_live_dir);
-        let _ = fs::create_dir_all(&tb_music_dir);
-
-        for &t in &TaskbarTheme::LIVE_FOLDER {
-            let (pill, surf, tint, amber, viz, mirror) = t.preview_preset();
-            let content = format!(
-                "[TaskbarLiveTheme]\nid={}\nname={}\nfolder=Live_Taskbar\npill_mode={}\nsurface_mode={}\ntint_alpha={}\namber_border={}\nviz_style={}\nviz_mirror={}\ndescription={}\n",
-                t.as_str(),
-                t.label(),
-                pill.as_str(),
-                surf.as_str(),
-                tint,
-                usize::from(amber),
-                viz.as_str(),
-                usize::from(mirror),
-                t.subtitle()
-            );
-            let _ = fs::write(tb_live_dir.join(format!("{}.ini", t.as_str())), content);
-        }
-
-        for &t in &TaskbarTheme::MUSIC_FOLDER {
-            let (pill, surf, tint, amber, viz, mirror) = t.preview_preset();
-            let content = format!(
-                "[TaskbarMusicTheme]\nid={}\nname={}\nfolder=Music_Taskbar\npill_mode={}\nsurface_mode={}\ntint_alpha={}\namber_border={}\nviz_style={}\nviz_mirror={}\ndescription={}\n",
-                t.as_str(),
-                t.label(),
-                pill.as_str(),
-                surf.as_str(),
-                tint,
-                usize::from(amber),
-                viz.as_str(),
-                usize::from(mirror),
-                t.subtitle()
-            );
-            let _ = fs::write(tb_music_dir.join(format!("{}.ini", t.as_str())), content);
-        }
-
-    }
 }
 
 pub fn to_wide(s: &str) -> Vec<u16> {

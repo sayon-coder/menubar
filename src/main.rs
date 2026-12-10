@@ -1545,7 +1545,6 @@ unsafe extern "system" fn global_wnd_proc(
                 let sm_arg = state.config.start_minimized;
                 std::thread::spawn(move || {
                     config::upgrade_startup_to_fast_logon(sm_arg);
-                    config::ensure_theme_folders_on_disk();
                 });
 
                 if open_settings {
