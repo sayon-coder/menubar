@@ -1,7 +1,7 @@
 # AutumnBar — Handoff / Continuation Plan
 
 Last updated: 2026-12-10
-Status: **Steps 1–3 complete; Step 4 partially complete.** The legacy Studio settings controller and updater have been removed from `main.rs` and their source modules deleted. Fresh Windows CI is required for this commit; the previous commit passed `cargo check --locked --all-targets` and `cargo test --locked --no-run`. The historical executed baseline was 214 passed / 8 failed before Studio removal.
+Status: **Steps 1–3 complete; Step 4 partially complete.** The legacy Studio settings controller and updater have been removed from `main.rs` and their source modules deleted. CI run `48593426317` caught three missed references (`settings_vis` and two old `sync_status_only` calls); these have been fixed in the current commit. Recheck Windows MSVC CI before continuing. The historical executed baseline was 214 passed / 8 failed before Studio removal.
 
 ---
 

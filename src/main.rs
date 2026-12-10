@@ -3097,11 +3097,11 @@ fn update_viz_timer(state: &mut AppState) {
         && state.config.wallpaper_theme.is_shader()
         && state.config.wallpaper_audio_react
         && state.wallpaper.is_active();
-    let viz_needed = (!state.game_mode_active
+    let viz_needed = !state.game_mode_active
         && ((tb_visible && tb_fx_on)
             || dock_vu_enabled
             || wp_shader_audio
-            || state.widgets.wants_wasapi_loopback()));
+            || state.widgets.wants_wasapi_loopback());
     let eff_fps = state
         .config
         .effective_anim_fps(state.on_battery_or_saver, state.external_app_focused);
@@ -3132,7 +3132,7 @@ fn update_viz_timer(state: &mut AppState) {
 
     let want_ms = compute_viz_timer_ms(
         eff_fps,
-        state.game_mode_active && !settings_vis,
+        state.game_mode_active,
         widgets_60fps,
         tb_ambient,
         tb_audio,
@@ -3314,9 +3314,7 @@ fn evaluate_mode_and_apply(state: &mut AppState, force_style: bool) {
             }
         }
         write_status_snapshot("MAC_DOCK", state);
-        state
-            .settings
-            .sync_status_only(&state.config, state.hider.is_hidden);
+        state.menu_bar_ui.sync_from_config(&state.config);
         update_viz_timer(state);
         update_dock_timer(state);
         update_tray_tooltip(state.hidden_hwnd, state.hider.is_hidden, &state.config);
@@ -3395,9 +3393,7 @@ fn evaluate_mode_and_apply(state: &mut AppState, force_style: bool) {
         write_status_snapshot("SHOW", state);
     }
 
-    state
-        .settings
-        .sync_status_only(&state.config, state.hider.is_hidden);
+    state.menu_bar_ui.sync_from_config(&state.config);
     update_viz_timer(state);
     update_dock_timer(state);
     update_tray_tooltip(state.hidden_hwnd, state.hider.is_hidden, &state.config);
