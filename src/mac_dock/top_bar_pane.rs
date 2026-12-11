@@ -675,7 +675,7 @@ impl super::MacDockEngine {
         if !pane.top_bar.surface.ensure_size(cw, ch) {
             return;
         }
-        self.ensure_pane_backdrop(pane, cfg);
+        self.ensure_pane_backdrop(pane.mon_rect, &mut pane.backdrop, cfg);
 
         let u = pane.dpi_u;
         let floating = cfg.resolved_clean_top_bar_floating();
@@ -730,8 +730,8 @@ impl super::MacDockEngine {
 
         let paint_context = TopBarPaintContext {
             monitor_rect: pane.mon_rect,
-            backdrop_bitmap: pane.backdrop_bmp.as_ref(),
-            backdrop_size: pane.backdrop_size,
+            backdrop_bitmap: pane.backdrop.bitmap.as_ref(),
+            backdrop_size: pane.backdrop.size,
         };
         let ok = unsafe {
             self.paint_top_bar_surface(
@@ -1103,10 +1103,10 @@ impl super::MacDockEngine {
                 );
             let fallback_ctx = if allow_sw_popover_backdrop {
                 self.panes.iter().find(|p| p.mon_rect == self.top_popover.mon_rect).and_then(|p| {
-                    p.backdrop_bmp.as_ref().map(|bmp| DockBackdropCtx {
+                    p.backdrop.bitmap.as_ref().map(|bmp| DockBackdropCtx {
                         bmp: bmp.clone(),
-                        bmp_w: p.backdrop_size.0.max(1) as f32,
-                        bmp_h: p.backdrop_size.1.max(1) as f32,
+                        bmp_w: p.backdrop.size.0.max(1) as f32,
+                        bmp_h: p.backdrop.size.1.max(1) as f32,
                         mon_left: p.mon_rect.left as f32,
                         mon_top: p.mon_rect.top as f32,
                         mon_w: (p.mon_rect.right - p.mon_rect.left).max(1) as f32,

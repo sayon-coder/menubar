@@ -524,6 +524,34 @@ fn pane_effective_config<'a>(
 mod top_bar_pane;
 use self::top_bar_pane::{TopBarPaintContext, TopBarPane, TopBarPopoverState};
 
+struct MonitorBackdropCache {
+    key: String,
+    mtime: u64,
+    size: (u32, u32),
+    checked_at: Option<Instant>,
+    bitmap: Option<ID2D1Bitmap>,
+}
+
+impl MonitorBackdropCache {
+    fn new() -> Self {
+        Self {
+            key: String::new(),
+            mtime: 0,
+            size: (0, 0),
+            checked_at: None,
+            bitmap: None,
+        }
+    }
+
+    fn clear(&mut self) {
+        self.key.clear();
+        self.mtime = 0;
+        self.size = (0, 0);
+        self.checked_at = None;
+        self.bitmap = None;
+    }
+}
+
 struct DockMonitorPane {
     is_primary: bool,
     mon_rect: RECT,
@@ -541,11 +569,7 @@ struct DockMonitorPane {
     island_rects_screen: Vec<RECT>,
     unified_tray_rect_local: Option<D2D_RECT_F>,
     hud_wing_local: Option<(D2D_RECT_F, String, String)>,
-    backdrop_key: String,
-    backdrop_mtime: u64,
-    backdrop_size: (u32, u32),
-    backdrop_checked_at: Option<Instant>,
-    backdrop_bmp: Option<ID2D1Bitmap>,
+    backdrop: MonitorBackdropCache,
     liquid_backdrop: LiquidBackdropWindow,
     // Top bar surface/state is isolated from the dormant bottom-dock pane.
     top_bar: TopBarPane,
@@ -638,11 +662,7 @@ impl DockMonitorPane {
             island_rects_screen: Vec::new(),
             unified_tray_rect_local: None,
             hud_wing_local: None,
-            backdrop_key: String::new(),
-            backdrop_mtime: 0,
-            backdrop_size: (0, 0),
-            backdrop_checked_at: None,
-            backdrop_bmp: None,
+            backdrop: MonitorBackdropCache::new(),
             liquid_backdrop: LiquidBackdropWindow::new(),
             top_bar: TopBarPane::new(),
             cur_scales: HashMap::new(),
@@ -745,9 +765,7 @@ impl DockMonitorPane {
         self.island_rects_screen.clear();
         self.unified_tray_rect_local = None;
         self.hud_wing_local = None;
-        self.backdrop_bmp = None;
-        self.backdrop_key.clear();
-        self.backdrop_checked_at = None;
+        self.backdrop.clear();
         self.cur_scales.clear();
         self.slot_expands.clear();
         self.last_inside_time = None;
@@ -7035,43 +7053,48 @@ impl MacDockEngine {
         bmp
     }
 
-    fn ensure_pane_backdrop(&mut self, pane: &mut DockMonitorPane, cfg: &AppConfig) {
+    fn ensure_pane_backdrop(
+        &mut self,
+        monitor_rect: RECT,
+        backdrop: &mut MonitorBackdropCache,
+        cfg: &AppConfig,
+    ) {
         if !cfg.tb_theme.uses_clean_dock_architecture() && !cfg.is_clean_top_bar_active() {
             return;
         }
         let Some(ref rt) = self.dc_rt else {
             return;
         };
-        let mon_w = (pane.mon_rect.right - pane.mon_rect.left).max(64) as u32;
-        let mon_h = (pane.mon_rect.bottom - pane.mon_rect.top).max(64) as u32;
+        let mon_w = (monitor_rect.right - monitor_rect.left).max(64) as u32;
+        let mon_h = (monitor_rect.bottom - monitor_rect.top).max(64) as u32;
         let bw = (mon_w / 3).clamp(320, 640);
         let bh = (mon_h / 3).clamp(180, 360);
         let now = Instant::now();
-        let need_check = pane.backdrop_size != (bw, bh)
-            || pane
-                .backdrop_checked_at
+        let need_check = backdrop.size != (bw, bh)
+            || backdrop
+                .checked_at
                 .map(|t| now.duration_since(t) >= Duration::from_secs(4))
                 .unwrap_or(true);
         if !need_check {
             return;
         }
-        pane.backdrop_checked_at = Some(now);
+        backdrop.checked_at = Some(now);
         let Some((key, mtime)) = crate::theme::active_wallpaper_image_key_and_mtime(cfg) else {
-            pane.backdrop_bmp = None;
-            pane.backdrop_key.clear();
-            pane.backdrop_mtime = 0;
+            backdrop.bitmap = None;
+            backdrop.key.clear();
+            backdrop.mtime = 0;
             return;
         };
-        if pane.backdrop_key == key
-            && pane.backdrop_mtime == mtime
-            && pane.backdrop_size == (bw, bh)
+        if backdrop.key == key
+            && backdrop.mtime == mtime
+            && backdrop.size == (bw, bh)
         {
             return;
         }
         // Cache key unconditionally so an undecodable/video wallpaper never loops on the UI thread
-        pane.backdrop_key = key.clone();
-        pane.backdrop_mtime = mtime;
-        pane.backdrop_size = (bw, bh);
+        backdrop.key = key.clone();
+        backdrop.mtime = mtime;
+        backdrop.size = (bw, bh);
         if let Some(bgra) = crate::theme::decode_blurred_wallpaper_bgra(&key, bw, bh, 8) {
             let props = D2D1_BITMAP_PROPERTIES {
                 pixelFormat: D2D1_PIXEL_FORMAT {
@@ -7093,9 +7116,9 @@ impl MacDockEngine {
                 )
                 .ok()
             };
-            pane.backdrop_bmp = bmp;
+            backdrop.bitmap = bmp;
         } else {
-            pane.backdrop_bmp = None;
+            backdrop.bitmap = None;
         }
     }
 
@@ -7479,7 +7502,7 @@ impl MacDockEngine {
             return;
         }
 
-        self.ensure_pane_backdrop(pane, cfg);
+        self.ensure_pane_backdrop(pane.mon_rect, &mut pane.backdrop, cfg);
 
         // Prepare native Windows 11 hardware DWM Acrylic parameters BEFORE painting, then commit
         // the Acrylic HWND geometry synchronously right beside `UpdateLayeredWindow` AFTER D2D
@@ -7549,7 +7572,7 @@ impl MacDockEngine {
             if let Some(ref rt) = self.dc_rt {
                     crate::dock_themes::evict_luxury_hud_rt(rt);
             }
-            pane.backdrop_bmp = None;
+            pane.backdrop.bitmap = None;
             self.solid_brush = None;
             self.dc_rt = None;
             self.icon_cache.clear();
@@ -7704,10 +7727,10 @@ impl MacDockEngine {
                 crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
             );
         let backdrop_ctx = if allow_software_backdrop {
-            pane.backdrop_bmp.as_ref().map(|bmp| DockBackdropCtx {
+            pane.backdrop.bitmap.as_ref().map(|bmp| DockBackdropCtx {
                 bmp: bmp.clone(),
-                bmp_w: pane.backdrop_size.0.max(1) as f32,
-                bmp_h: pane.backdrop_size.1.max(1) as f32,
+                bmp_w: pane.backdrop.size.0.max(1) as f32,
+                bmp_h: pane.backdrop.size.1.max(1) as f32,
                 mon_left: pane.mon_rect.left as f32,
                 mon_top: pane.mon_rect.top as f32,
                 mon_w: (pane.mon_rect.right - pane.mon_rect.left).max(1) as f32,
@@ -18558,8 +18581,8 @@ mod tests {
             // Layout slots with simulated live hover over Chrome (slot 3)
             let mut pane = DockMonitorPane::new(RECT { left: 0, top: 0, right: cw, bottom: ch }, true);
             pane.canvas_rect = RECT { left: 0, top: 0, right: cw, bottom: ch };
-            pane.backdrop_bmp = blur_bmp;
-            pane.backdrop_size = (bw, bh);
+            pane.backdrop.bitmap = blur_bmp;
+            pane.backdrop.size = (bw, bh);
             pane.hover_mix = 1.0;
             pane.hovered_idx = Some(3);
             pane.cursor_axis_norm = 0.36;
@@ -18594,8 +18617,8 @@ mod tests {
             pane.top_bar.slots = layout_clean_top_bar(pane.top_bar.bar_local, &top_info, 1.0);
             let top_paint_context = TopBarPaintContext {
                 monitor_rect: pane.mon_rect,
-                backdrop_bitmap: pane.backdrop_bmp.as_ref(),
-                backdrop_size: pane.backdrop_size,
+                backdrop_bitmap: pane.backdrop.bitmap.as_ref(),
+                backdrop_size: pane.backdrop.size,
             };
             let top_ok = unsafe {
                 eng.paint_top_bar_surface(
