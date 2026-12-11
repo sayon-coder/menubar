@@ -1042,6 +1042,124 @@ unsafe extern "system" fn win_event_proc(
     }
 }
 
+unsafe fn handle_top_bar_window_message(
+    state: &mut AppState,
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match msg {
+        0x0084 => {
+            let sx = (lparam.0 & 0xFFFF) as i16 as i32;
+            let sy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            state.mac_dock.handle_nchittest(hwnd, sx, sy)
+        }
+        0x0006 => {
+            // WM_ACTIVATE: dismiss the Control Center / clock popover on outside activation.
+            if (wparam.0 & 0xFFFF) == 0 {
+                state.mac_dock.handle_window_deactivate(hwnd);
+            }
+            LRESULT(0)
+        }
+        0x0100 => {
+            let act = state.mac_dock.handle_popover_keydown(
+                hwnd,
+                wparam.0 as u16,
+                &state.config,
+            );
+            handle_dock_action(state, act);
+            LRESULT(0)
+        }
+        0x0102 => {
+            state.mac_dock.handle_popover_char(hwnd, wparam.0 as u32, &state.config);
+            LRESULT(0)
+        }
+        0x0021 => {
+            let mouse_msg = ((lparam.0 >> 16) & 0xFFFF) as u32;
+            if mouse_msg == 0x0204
+                || mouse_msg == 0x0205
+                || hwnd == state.mac_dock.popover_hwnd()
+            {
+                LRESULT(1) // MA_ACTIVATE for menus and the Top Bar sub-UI popover.
+            } else {
+                LRESULT(3) // MA_NOACTIVATE for the non-activating top bar.
+            }
+        }
+        0x0020 => state.mac_dock.handle_set_cursor(hwnd),
+        0x0014 => LRESULT(1),
+        0x0200 => {
+            let act = state.mac_dock.handle_mouse_move(hwnd, &state.config);
+            handle_dock_action(state, act);
+            update_dock_timer(state);
+            LRESULT(0)
+        }
+        0x02A3 => {
+            state.mac_dock.handle_mouse_leave(hwnd, &state.config);
+            update_dock_timer(state);
+            LRESULT(0)
+        }
+        0x0201 => {
+            let lx = (lparam.0 & 0xFFFF) as i16 as f32;
+            let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
+            state.mac_dock.handle_lbutton_down(hwnd, lx, ly, &state.config);
+            update_dock_timer(state);
+            LRESULT(0)
+        }
+        0x0202 => {
+            let lx = (lparam.0 & 0xFFFF) as i16 as f32;
+            let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
+            let act = state.mac_dock.handle_lbutton_up(hwnd, lx, ly, &mut state.config);
+            handle_dock_action(state, act);
+            LRESULT(0)
+        }
+        0x0208 => {
+            let lx = (lparam.0 & 0xFFFF) as i16 as f32;
+            let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
+            let act = state.mac_dock.handle_mbutton_up(hwnd, lx, ly, &state.config);
+            handle_dock_action(state, act);
+            LRESULT(0)
+        }
+        0x020A => {
+            let delta = ((wparam.0 >> 16) & 0xFFFF) as i16;
+            let sx = (lparam.0 & 0xFFFF) as i16 as i32;
+            let sy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let act = state
+                .mac_dock
+                .handle_mouse_wheel(hwnd, delta, sx, sy, &mut state.config);
+            handle_dock_action(state, act);
+            LRESULT(0)
+        }
+        0x0204 => {
+            state.mac_dock.cancel_left_press();
+            LRESULT(0)
+        }
+        0x0205 => {
+            let lx = (lparam.0 & 0xFFFF) as i16 as f32;
+            let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
+            let act = state.mac_dock.handle_rbutton_up(hwnd, lx, ly, &mut state.config);
+            handle_dock_action(state, act);
+            LRESULT(0)
+        }
+        0x0233 => {
+            // Preserve the prior drop-message behaviour; the top bar itself does not accept pin drops.
+            let act = state
+                .mac_dock
+                .handle_drop_files(hwnd, wparam, &mut state.config);
+            handle_dock_action(state, act);
+            LRESULT(0)
+        }
+        0x0010 | 0x007B => LRESULT(0),
+        m if m == WM_APP_TRAY_OVERFLOW_FALLBACK => {
+            if !state.shutting_down {
+                state.mac_dock.show_pending_tray_overflow_fallback(&state.config);
+            }
+            LRESULT(0)
+        }
+        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+    }
+}
+
 unsafe extern "system" fn global_wnd_proc(
     hwnd: HWND,
     msg: u32,
@@ -1068,7 +1186,10 @@ unsafe extern "system" fn global_wnd_proc(
     }
 
     if hwnd != state.hidden_hwnd {
-        if state.mac_dock.owns_hwnd(hwnd) {
+        if state.mac_dock.owns_top_bar_hwnd(hwnd) {
+            return handle_top_bar_window_message(state, hwnd, msg, wparam, lparam);
+        }
+        if state.mac_dock.owns_dock_hwnd(hwnd) {
             if msg == state.mac_dock.shell_hook_msg() && state.mac_dock.shell_hook_msg() != 0 {
                 let needs_debounce = state.mac_dock.handle_shell_hook(
                     wparam.0 as u32,

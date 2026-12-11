@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow before the popover pointer-state refactor:
-- Commit: `b6888e290d26559ebb489b22c1139755990edcb4`
-- Workflow run: [48763093560](https://github.com/sayon-coder/menubar/actions/runs/48763093560)
+Latest verified Windows MSVC workflow:
+- Commit: `d92f39fa8ec5249eb89e343f169d4f42fbb26d67`
+- Workflow run: [48763672260](https://github.com/sayon-coder/menubar/actions/runs/48763672260)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The next commit `f0e4e357147df79bfa9ea2b270dfce56416f82c0` failed the Windows compile check because the new screen-point hover helper removed the local `lx` binding still used by brightness and volume drag calculations. This follow-up restores that coordinate; fresh Windows CI is required.
+The preceding popover-pointer commit `f0e4e357147df79bfa9ea2b270dfce56416f82c0` initially missed the local X coordinate used by the volume/brightness drag branches. Commit `d92f39fa` restores it and returns Windows CI to green. The current WndProc routing split requires a fresh Windows CI run.
 
 ## Active architecture — do not delete blindly
 
@@ -69,6 +69,7 @@ The next commit `f0e4e357147df79bfa9ea2b270dfce56416f82c0` failed the Windows co
 
 ## Progress in this continuation
 
+- Added separate HWND classification for top-bar/popover windows versus bottom-dock windows. `global_wnd_proc` now sends top-bar and popover messages through `handle_top_bar_window_message`; shell-hook and dock-only dispatch remains on the old dock HWND path. The top-bar path deliberately excludes dock-only pin-drop handling from its normal routing, while preserving the prior ignored-drop result if such a message arrives. This is the first WndProc-level separation; the engine message methods are still shared pending the next extraction.
 - CI follow-up: restored the popover's local X coordinate after `GetCursorPos`. The screen-point helper now owns hover mapping only; brightness/volume drag calculations still receive the same local X as before. The prior compile failure was limited to the two missing `lx` references in those slider branches.
 - Moved Control Center/clock popover pointer-state transitions onto `TopBarPopoverState`: mouse-leave registration, screen-to-popover hover hit-testing, leave/drag reset, press hit-testing and separate brightness/volume drag release. The engine retains the actual brightness/volume changes, rendering and Quick Settings actions, but no longer directly mutates the popover's hover/drag pointer fields in these handlers. This refactor requires Windows CI.
 - Moved top-bar pointer-state transitions onto `TopBarPane`: tracking `WM_MOUSELEAVE`, mapping screen cursor coordinates into top-bar slots, clearing hover/press state, setting a pressed item, and snapshotting clicked/pressed items on release. The shared engine now calls these methods instead of mutating the top bar's pointer fields. Rendering calls and action dispatch order are unchanged. This follow-up requires Windows CI.

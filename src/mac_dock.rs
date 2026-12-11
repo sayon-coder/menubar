@@ -1809,10 +1809,18 @@ impl MacDockEngine {
         self.panes.first().map(|p| p.hwnd).unwrap_or_default()
     }
 
-    pub fn owns_hwnd(&self, hwnd: HWND) -> bool {
+    pub fn owns_top_bar_hwnd(&self, hwnd: HWND) -> bool {
         !hwnd.0.is_null()
             && (hwnd == self.top_popover.hwnd
-                || self.panes.iter().any(|p| p.hwnd == hwnd || p.top_bar.hwnd == hwnd))
+                || self.panes.iter().any(|pane| pane.top_bar.hwnd == hwnd))
+    }
+
+    pub fn owns_dock_hwnd(&self, hwnd: HWND) -> bool {
+        !hwnd.0.is_null() && self.panes.iter().any(|pane| pane.hwnd == hwnd)
+    }
+
+    pub fn owns_hwnd(&self, hwnd: HWND) -> bool {
+        self.owns_top_bar_hwnd(hwnd) || self.owns_dock_hwnd(hwnd)
     }
 
     pub fn popover_hwnd(&self) -> HWND {
