@@ -3,7 +3,7 @@
 Last updated: 2026-12-11
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `4e0752a26c5d4d4f4b37eb4bf35fcdb77ad92b21`
+Checkpoint before this commit: `78964cbe3268475d7a4c0fdcc17c6f6b45c00c6a`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `e65b0d92b55c1ed99ed2e7763a1734338a943940`
-- Workflow run: [48823534006](https://github.com/sayon-coder/menubar/actions/runs/48823534006)
+- Commit: `78964cbe3268475d7a4c0fdcc17c6f6b45c00c6a`
+- Workflow run: [48824410148](https://github.com/sayon-coder/menubar/actions/runs/48824410148)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource owner is extracted into `src/mac_dock/shared_graphics.rs` and verified. The subsequent paint-routine move exposed one stale test call; the compatibility follow-up is unverified until fresh Windows MSVC CI passes.
+The shared graphics-resource owner, top-bar paint move and migrated all-theme regression-test call are verified on Windows MSVC. The next extraction in this continuation is pending a fresh CI run.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,7 @@ The shared graphics-resource owner is extracted into `src/mac_dock/shared_graphi
 
 ## Progress in this continuation
 
+- Moved the top-bar DirectWrite text formats (`tf_top_bold`, `tf_top_reg`, `tf_pop_left`) out of `TopBarState` and into `SharedGraphicsContext`, where they are created, refreshed and released alongside the DirectWrite resources that own them. The graphics methods no longer mutate `TopBarState`; the top-bar surface and popover renderers now read fonts from the graphics owner. Font sizes, DPI invalidation, fallback selection and drawing order are preserved. This ownership refactor requires fresh Windows MSVC CI.
 - Moved `paint_top_bar_surface` from `impl MacDockEngine` onto `SharedGraphicsContext`. The method now receives `TopBarState`, `TopBarPane` and `TopBarPaintContext` explicitly; it no longer reaches through the legacy engine for graphics resources or top-bar text formats. This is a receiver/ownership refactor only; Direct2D drawing, backdrop binding, brush fallback and text-format selection are unchanged.
 - CI follow-up for commit `966f866e702fb560792d3d0f491f93a54107edb3`: Windows MSVC compile found one stale all-theme regression-test call to the removed `eng.paint_top_bar_surface` method. The production renderer already calls `eng.graphics.paint_top_bar_surface`; this follow-up migrates the test call to the new API. The failed run did not reach unit tests; fresh CI is required.
 - The preceding `SharedGraphicsContext` module extraction is verified by Windows MSVC run [48823534006](https://github.com/sayon-coder/menubar/actions/runs/48823534006): all-target check and full unit-test suite passed.
