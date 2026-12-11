@@ -34,12 +34,18 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `d0c17af2b6e1620c0670c2dc4c2b6caaa9150ecb`
-- Workflow run: [48765668730](https://github.com/sayon-coder/menubar/actions/runs/48765668730)
+- Commit: `613c06d4e75d19adcbf6edc24bf10996209e7fca`
+- Workflow run: [48766246322](https://github.com/sayon-coder/menubar/actions/runs/48766246322)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests only. The foreground-only app discovery change requires a fresh Windows CI run. No interactive Windows smoke test has yet been performed.
+This verifies compilation and automated tests only. The TopBarPane module extraction in the next commit requires its own Windows CI run. No interactive Windows smoke test has yet been performed.
+
+## Licensing constraints — preserve unless rights are cleared
+
+- The root `LICENSE` is the GNU GPL version 3 text and is byte-for-byte identical to the upstream `Shreyas123g/AutumnDeck` license file. The current Rust package and substantial retained implementation are derived from that GPL-3.0 codebase.
+- Do **not** delete `LICENSE`, remove inherited copyright notices, or substitute MIT/proprietary terms as a cleanup shortcut. Removing the file does not relicense the inherited code. GPLv3 requires license/notices to accompany conveyed copies and modified versions; a different license requires permission from the relevant copyright holders or a clean-room replacement of the inherited code.
+- Upstream source: https://github.com/Shreyas123g/AutumnDeck. GPLv3 text: https://www.gnu.org/licenses/gpl-3.0.en.html. Any future relicensing request requires an explicit rights/provenance review first.
 
 ## Active architecture — do not delete blindly
 
@@ -68,6 +74,9 @@ This verifies compilation and automated tests only. The foreground-only app disc
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Extracted the complete `TopBarPane` state and lifecycle implementation from `src/mac_dock.rs` into `src/mac_dock/top_bar_pane.rs`. The module now owns the top-bar HWND, ShellHook registration, Direct2D surface, acrylic backdrop, geometry, slots, hover/press state, hit testing, mouse-leave tracking and destruction. The shared `MacDockEngine` still owns per-monitor coordination and top-bar rendering/input action dispatch; this is a module boundary, not yet a standalone engine. No rendering or interaction behaviour was intentionally changed. Requires fresh Windows CI.
+- Verified base before this extraction: commit `613c06d4e75d19adcbf6edc24bf10996209e7fca`, Windows run [48766246322](https://github.com/sayon-coder/menubar/actions/runs/48766246322), with all-target compile and the full test suite passing.
 
 - Menu Bar Edition now resolves only the foreground window when refreshing the active-app label. It no longer polls the Recycle Bin, enumerates every visible top-level window, constructs a full `WinEntry` inventory, or retains dock flashing state. A new foreground-only resolver preserves the existing shell/AUMID and ApplicationFrameHost child-resolution rules; the shared title formatter keeps identical menu-bar label formatting. Battery status polling remains because the top bar displays it. Added a regression test for the title formatter. This performance change requires fresh Windows CI.
 - Menu Bar Edition no longer creates dormant bottom-dock monitor HWNDs in `reconcile_monitors`. The primary `TopBarPane` now owns ShellHook registration, and the dedicated top-bar WndProc dispatches those messages to the existing active-window/app-title refresh path. Dock mode retains its original ShellHook registration on the dock HWND. `DockMonitorPane::update_dpi` falls back to the top-bar HWND when the dock HWND is absent; top-bar windows are ensured before top-bar geometry and work-area reservations so per-monitor DPI remains correct. This removes one unused HWND per display from the menu-bar-only product without removing active-app detection. Requires fresh Windows CI.
