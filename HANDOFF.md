@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow:
-- Commit: `32f6c596ec22a3ae14d4f963d0dd841cd7bec151`
-- Workflow run: [48779772476](https://github.com/sayon-coder/menubar/actions/runs/48779772476)
+Latest completed Windows MSVC workflow:
+- Last successful commit: `32f6c596ec22a3ae14d4f963d0dd841cd7bec151`
+- Successful workflow run: [48779772476](https://github.com/sayon-coder/menubar/actions/runs/48779772476)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The clock-formatter experiment and visibility-fix attempts failed all-target compilation (workflow runs [48775775802](https://github.com/sayon-coder/menubar/actions/runs/48775775802) and [48779077371](https://github.com/sayon-coder/menubar/actions/runs/48779077371)). Their two source-file changes were reverted; the current code is back at the last verified source implementation. No interactive Windows desktop smoke test has yet been performed.
+The current top-bar paint-context extraction at `339b39b1788ed0b45ab828d7efb86eaa8016b417` passed the normal all-target compile but failed the test target because `TopBarPaintContext` was not imported into the parent module for the multi-theme rendering fixture (run [48780993012](https://github.com/sayon-coder/menubar/actions/runs/48780993012)). This follow-up adds that import; it requires a fresh complete Windows CI run. No interactive Windows desktop smoke test has yet been performed.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,7 @@ The clock-formatter experiment and visibility-fix attempts failed all-target com
 
 ## Progress in this continuation
 
+- Decoupled `paint_top_bar_surface` from the mixed `DockMonitorPane`: it now accepts the isolated `TopBarPane` plus `TopBarPaintContext` (monitor rectangle and cached backdrop bitmap/size). The normal application target compiled; the first all-target check exposed a missing parent-module import used by the multi-theme paint regression test. Added the explicit import in this follow-up; full Windows CI is still required.
 - Added `TopBarPaintContext` and decoupled the Direct2D top-bar paint routine from `DockMonitorPane`. The renderer now accepts only `TopBarPane` plus a read-only snapshot of monitor geometry and the existing backdrop bitmap/size. Runtime painting and the multi-theme paint regression fixture both use the new boundary; backdrop cache ownership and visible rendering behaviour remain unchanged. This is the first concrete seam for moving top-bar monitor state out of the dock pane. Requires fresh Windows MSVC CI.
 - Restored `src/mac_dock.rs` and `src/mac_dock/top_bar_pane.rs` to their exact last successful source versions after the top-bar clock-formatter move caused Windows compiler errors. The rollback commit `32f6c596ec22a3ae14d4f963d0dd841cd7bec151` now passes both Windows `cargo check --locked --all-targets` and the full `cargo test --locked` suite in run [48779772476](https://github.com/sayon-coder/menubar/actions/runs/48779772476). Only this handoff checkpoint was changed after the source restore.
 - Reviewed the request to remove the root `LICENSE`. It was not removed: its contents are byte-for-byte identical to the upstream AutumnDeck GPLv3 license, and the retained project code is derived from that upstream codebase. Deleting the notice would not change the inherited licensing obligations. Revisit only after written relicensing permission or replacement of all GPL-derived code with a properly provenance-audited clean-room implementation.

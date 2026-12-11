@@ -522,7 +522,7 @@ fn pane_effective_config<'a>(
 }
 
 mod top_bar_pane;
-use self::top_bar_pane::{TopBarPane, TopBarPopoverState};
+use self::top_bar_pane::{TopBarPaintContext, TopBarPane, TopBarPopoverState};
 
 struct DockMonitorPane {
     is_primary: bool,
