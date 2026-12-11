@@ -279,3 +279,689 @@ impl super::MacDockEngine {
         rt.EndDraw(None, None).is_ok()
     }
 }
+
+impl super::MacDockEngine {
+    fn top_bar_app_name(&self) -> String {
+        let raw = self.fg_full_title.trim();
+        let base = raw.split(" - ").next().unwrap_or(raw).trim();
+        if base.is_empty() {
+            "Desktop".to_string()
+        } else {
+            truncate_title(base, 20)
+        }
+    }
+
+    pub(super) fn tick_top_bar_pane(
+        &mut self,
+        pane: &mut DockMonitorPane,
+        cfg: &AppConfig,
+        pt: POINT,
+        got_cursor: bool,
+    ) {
+        if !cfg.is_clean_top_bar_active() {
+            pane.top_bar.hide();
+            return;
+        }
+        if !pane.top_bar.ensure_window(
+            self.hinst,
+            pane.mon_rect,
+            cfg.menu_bar_only && pane.is_primary,
+        ) {
+            return;
+        }
+        pane.update_dpi();
+        let u = pane.dpi_u;
+        let floating = cfg.resolved_clean_top_bar_floating();
+        let bar_h_dip = cfg.top_bar_height_px.clamp(24, 42) as f32;
+        let bar_reserve_px = if floating {
+            ((bar_h_dip + 6.0) * u).round() as i32
+        } else {
+            (bar_h_dip * u).round() as i32
+        };
+        if self.should_hide_top_bar_for_apps(pane, cfg, bar_reserve_px, pt, got_cursor) {
+            pane.top_bar.hide();
+            return;
+        }
+        let at_bottom = cfg.clean_top_bar_edge.is_bottom();
+        let mon_w = (pane.mon_rect.right - pane.mon_rect.left).max(320);
+        let bar_h = (bar_h_dip * u).round();
+        let ch = if floating {
+            ((bar_h_dip + 16.0) * u).round() as i32
+        } else {
+            ((bar_h_dip + 6.0) * u).round() as i32
+        };
+        let win_rect = if at_bottom {
+            RECT {
+                left: pane.mon_rect.left,
+                top: pane.mon_rect.bottom - ch,
+                right: pane.mon_rect.right,
+                bottom: pane.mon_rect.bottom,
+            }
+        } else {
+            RECT {
+                left: pane.mon_rect.left,
+                top: pane.mon_rect.top,
+                right: pane.mon_rect.right,
+                bottom: pane.mon_rect.top + ch,
+            }
+        };
+        let bar_local = if floating {
+            let pad_x = (10.0 * u).round();
+            let edge_gap = (5.0 * u).round();
+            let top_y = if at_bottom {
+                (ch as f32 - edge_gap - bar_h).max(2.0 * u)
+            } else {
+                edge_gap
+            };
+            D2D_RECT_F {
+                left: pad_x,
+                top: top_y,
+                right: (mon_w as f32 - pad_x).max(pad_x + 200.0 * u),
+                bottom: top_y + bar_h,
+            }
+        } else {
+            let top_y = if at_bottom { (ch as f32 - bar_h).max(0.0) } else { 0.0 };
+            D2D_RECT_F {
+                left: 0.0,
+                top: top_y,
+                right: mon_w as f32,
+                bottom: top_y + bar_h,
+            }
+        };
+
+        let clock_label = format_top_bar_clock(cfg);
+        let fg_app = self.top_bar_app_name();
+        let net_is_wifi = !self.tray_wifi_name.eq_ignore_ascii_case("ethernet");
+        let info_for_layout = CleanTopBarRenderInfo {
+            fg_app_name: &fg_app,
+            clock_label: &clock_label,
+            vol_pct: self.tray_vol_pct,
+            vol_muted: self.tray_vol_muted,
+            net_connected: self.tray_wifi_on,
+            net_wifi: net_is_wifi,
+            net_strength: self.tray_wifi_signal,
+            bat_pct: self.tray_bat_pct,
+            bat_charging: self.tray_bat_charging,
+            bat_saver: self.tray_bat_saver,
+            hovered: pane.top_bar.hovered,
+            pressed: pane.top_bar.pressed,
+            floating,
+            at_bottom,
+        };
+        let slots = layout_clean_top_bar_cfg(bar_local, &info_for_layout, cfg, u);
+
+        // Update hover state when cursor is over this monitor's Top Bar
+        let next_hov = if got_cursor
+            && pt.x >= win_rect.left
+            && pt.x <= win_rect.right
+            && pt.y >= win_rect.top
+            && pt.y <= win_rect.bottom
+        {
+            let lx = (pt.x - win_rect.left) as f32;
+            let ly = (pt.y - win_rect.top) as f32;
+            slots
+                .iter()
+                .find(|s| {
+                    lx >= s.rect.left
+                        && lx <= s.rect.right
+                        && ly >= s.rect.top
+                        && ly <= s.rect.bottom
+                })
+                .map(|s| s.item)
+        } else {
+            None
+        };
+
+        // Compact state hash so idle Top Bar performs 0 redraws (0% CPU)
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (cfg.tb_theme as u32).hash(&mut h);
+        cfg.clean_top_bar_edge.as_str().hash(&mut h);
+        cfg.clean_top_bar_style.as_str().hash(&mut h);
+        cfg.clean_top_bar_desktop_only.hash(&mut h);
+        cfg.top_bar_height_px.hash(&mut h);
+        cfg.top_bar_opacity_pct.hash(&mut h);
+        cfg.top_bar_custom_bg_rgb.hash(&mut h);
+        cfg.top_bar_custom_text_rgb.hash(&mut h);
+        cfg.top_bar_show_app_menu.hash(&mut h);
+        cfg.top_bar_show_hidden.hash(&mut h);
+        cfg.top_bar_show_sound.hash(&mut h);
+        cfg.top_bar_show_wifi.hash(&mut h);
+        cfg.top_bar_show_battery.hash(&mut h);
+        cfg.top_bar_show_search.hash(&mut h);
+        cfg.top_bar_show_cc.hash(&mut h);
+        cfg.top_bar_show_clock.hash(&mut h);
+        cfg.w_clock.show_time.hash(&mut h);
+        cfg.w_clock.show_date.hash(&mut h);
+        cfg.w_clock.show_seconds.hash(&mut h);
+        cfg.w_clock.use_24h.hash(&mut h);
+        cfg.w_tray.show_audio.hash(&mut h);
+        cfg.w_tray.show_net.hash(&mut h);
+        cfg.w_tray.show_battery.hash(&mut h);
+        cfg.w_tray.show_hidden_chevron.hash(&mut h);
+        cfg.tb_match_wallpaper.hash(&mut h);
+        if cfg.tb_match_wallpaper {
+            let wp_pal = effective_menu_bar_palette(cfg);
+            wp_pal.accent.hash(&mut h);
+            wp_pal.accent_light.hash(&mut h);
+            wp_pal.glass_top.hash(&mut h);
+            wp_pal.rim.hash(&mut h);
+        }
+        cfg.tint_alpha.hash(&mut h);
+        cfg.w_apps.label_font_size_px.hash(&mut h);
+        clock_label.hash(&mut h);
+        fg_app.hash(&mut h);
+        self.tray_vol_pct.hash(&mut h);
+        self.tray_vol_muted.hash(&mut h);
+        self.tray_wifi_on.hash(&mut h);
+        self.tray_wifi_signal.hash(&mut h);
+        self.tray_bat_pct.hash(&mut h);
+        self.tray_bat_charging.hash(&mut h);
+        self.tray_bat_saver.hash(&mut h);
+        (next_hov.map(|x| x as u8)).hash(&mut h);
+        (pane.top_bar.pressed.map(|x| x as u8)).hash(&mut h);
+        win_rect.left.hash(&mut h);
+        win_rect.top.hash(&mut h);
+        win_rect.right.hash(&mut h);
+        win_rect.bottom.hash(&mut h);
+        let sig = h.finish();
+
+        pane.top_bar.win_rect = win_rect;
+        pane.top_bar.bar_local = bar_local;
+        pane.top_bar.slots = slots;
+        pane.top_bar.hovered = next_hov;
+
+        if pane.top_bar.dirty || !pane.top_bar.shown || pane.top_bar.last_sig != sig {
+            pane.top_bar.last_sig = sig;
+            pane.top_bar.dirty = false;
+            self.render_top_bar_pane(pane, cfg);
+        }
+    }
+
+    fn render_top_bar_pane(&mut self, pane: &mut DockMonitorPane, cfg: &AppConfig) {
+        if pane.top_bar.hwnd.0.is_null() || !self.ensure_graphics() {
+            return;
+        }
+        self.ensure_label_text_format(cfg, pane.dpi_u);
+        let cw = (pane.top_bar.win_rect.right - pane.top_bar.win_rect.left).max(16);
+        let ch = (pane.top_bar.win_rect.bottom - pane.top_bar.win_rect.top).max(16);
+        if !pane.top_bar.surface.ensure_size(cw, ch) {
+            return;
+        }
+        self.ensure_pane_backdrop(pane, cfg);
+
+        let u = pane.dpi_u;
+        let floating = cfg.resolved_clean_top_bar_floating();
+        let at_bottom = cfg.clean_top_bar_edge.is_bottom();
+        let bar_r = pane.top_bar.bar_local;
+        let inset = if floating { 1 } else { 0 };
+        let screen_bar = RECT {
+            left: pane.top_bar.win_rect.left + bar_r.left.round() as i32 + inset,
+            top: pane.top_bar.win_rect.top + bar_r.top.round() as i32 + inset,
+            right: (pane.top_bar.win_rect.left + bar_r.right.round() as i32 - inset).max(pane.top_bar.win_rect.left + 8),
+            bottom: (pane.top_bar.win_rect.top + bar_r.bottom.round() as i32 - inset).max(pane.top_bar.win_rect.top + 8),
+        };
+        let abgr = clean_acrylic_tint_abgr_for_cfg(cfg, true, cfg.tint_alpha, 100);
+        let live_hw_blur = pane.top_bar.backdrop.sync_pills(
+            self.hinst,
+            &mut self.liquid_ctx,
+            pane.top_bar.hwnd,
+            &[AcrylicPillRect {
+                screen_rect: screen_bar,
+                rounded: floating,
+            }],
+            abgr,
+            true,
+        );
+
+        let pal = effective_menu_bar_palette(cfg);
+        if self.solid_brush.is_none() {
+            if let Some(ref rt) = self.dc_rt {
+                self.solid_brush =
+                    unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
+            }
+        }
+        let clock_label = format_top_bar_clock(cfg);
+        let fg_app = self.top_bar_app_name();
+        let net_is_wifi = !self.tray_wifi_name.eq_ignore_ascii_case("ethernet");
+        let info = CleanTopBarRenderInfo {
+            fg_app_name: &fg_app,
+            clock_label: &clock_label,
+            vol_pct: self.tray_vol_pct,
+            vol_muted: self.tray_vol_muted,
+            net_connected: self.tray_wifi_on,
+            net_wifi: net_is_wifi,
+            net_strength: self.tray_wifi_signal,
+            bat_pct: self.tray_bat_pct,
+            bat_charging: self.tray_bat_charging,
+            bat_saver: self.tray_bat_saver,
+            hovered: pane.top_bar.hovered,
+            pressed: pane.top_bar.pressed,
+            floating,
+            at_bottom,
+        };
+
+        let ok = unsafe {
+            self.paint_top_bar_surface(pane, cw, ch, &info, cfg, &pal, u, live_hw_blur)
+        };
+        if !ok {
+            return;
+        }
+        unsafe {
+            let dst_pt = POINT {
+                x: pane.top_bar.win_rect.left,
+                y: pane.top_bar.win_rect.top,
+            };
+            let size = SIZE { cx: cw, cy: ch };
+            let src_pt = POINT { x: 0, y: 0 };
+            let blend = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            };
+            let _ = UpdateLayeredWindow(
+                pane.top_bar.hwnd,
+                None,
+                Some(&dst_pt),
+                Some(&size),
+                Some(pane.top_bar.surface.mem_dc),
+                Some(&src_pt),
+                COLORREF(0),
+                Some(&blend),
+                ULW_ALPHA,
+            );
+            // CRITICAL: Only invoke SetWindowPos when newly shown or resized/moved!
+            // Avoiding SetWindowPos on normal text/hover repaints eliminates app-switch DWM stalls.
+            if !pane.top_bar.shown || pane.top_bar.last_win_rect != pane.top_bar.win_rect {
+                let _ = SetWindowPos(
+                    pane.top_bar.hwnd,
+                    Some(HWND_TOPMOST),
+                    pane.top_bar.win_rect.left,
+                    pane.top_bar.win_rect.top,
+                    cw,
+                    ch,
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
+                pane.top_bar.shown = true;
+                pane.top_bar.last_win_rect = pane.top_bar.win_rect;
+                if live_hw_blur {
+                    pane.top_bar.backdrop.ensure_behind(pane.top_bar.hwnd);
+                }
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+
+    pub(super) fn open_or_toggle_top_popover(
+        &mut self,
+        kind: TopBarPopoverKind,
+        anchor_x: i32,
+        bar_screen: RECT,
+        mon_rect: RECT,
+        u: f32,
+        cfg: &AppConfig,
+    ) {
+        let same_wifi_subpage = kind == TopBarPopoverKind::Wifi
+            && self.top_popover.kind == TopBarPopoverKind::ControlCenter
+            && self.top_popover.cc_page == ControlCenterPage::Wifi;
+        if self.top_popover.visible && (self.top_popover.kind == kind || same_wifi_subpage) {
+            self.top_popover.hide();
+            return;
+        }
+        if !self.top_popover.ensure_window(self.hinst) {
+            return;
+        }
+        let qs_vis = QuickSettingsVis::from_cfg(cfg);
+        let (cw_dip, ch_dip, pad_dip) =
+            top_bar_popover_dims_cfg(kind, ControlCenterPage::Main, qs_vis);
+        let cw = (cw_dip * u).round() as i32;
+        let ch = (ch_dip * u).round() as i32;
+        let pad_px = (pad_dip * u).round() as i32;
+        let gap = (4.0 * u).round() as i32;
+        let at_bot = cfg.clean_top_bar_edge.is_bottom();
+        let min_l = mon_rect.left + 4;
+        let max_l = (mon_rect.right - cw - 4).max(min_l);
+        let left = (anchor_x - cw / 2).clamp(min_l, max_l);
+        let top = if at_bot {
+            (bar_screen.top - ch + pad_px - gap).max(mon_rect.top + 4)
+        } else {
+            (bar_screen.bottom - pad_px + gap).min((mon_rect.bottom - ch - 4).max(mon_rect.top))
+        };
+        self.top_popover.kind = kind;
+        self.top_popover.cc_page = ControlCenterPage::Main;
+        self.top_popover.cc_scroll = 0;
+        self.top_popover.wifi_pass_ssid = None;
+        self.top_popover.wifi_pass_buf.clear();
+        self.top_popover.wifi_pass_reveal = false;
+        self.top_popover.mon_rect = mon_rect;
+        self.top_popover.dpi_u = u;
+        self.top_popover.win_rect = RECT {
+            left,
+            top,
+            right: left + cw,
+            bottom: top + ch,
+        };
+        self.top_popover.layout = layout_top_bar_popover_page_cfg(
+            kind,
+            ControlCenterPage::Main,
+            qs_vis,
+            false,
+            true,
+            0,
+            u,
+        );
+        self.top_popover.hovered = None;
+        self.top_popover.dragging_vol = false;
+        self.top_popover.dragging_bright = false;
+        if kind == TopBarPopoverKind::ClockCalendar {
+            self.top_popover.cal_month_offset = 0;
+        }
+        self.top_popover.opened_at = Instant::now();
+        self.top_popover.visible = true;
+        self.render_top_popover(cfg);
+        unsafe {
+            let _ = SetWindowPos(
+                self.top_popover.hwnd,
+                Some(HWND_TOPMOST),
+                left,
+                top,
+                cw,
+                ch,
+                SWP_SHOWWINDOW,
+            );
+            let _ = SetForegroundWindow(self.top_popover.hwnd);
+            self.top_popover.backdrop.ensure_behind(self.top_popover.hwnd);
+        }
+    }
+
+    /// Seamlessly promotes a compact single-item Top Bar popover (such as `TopBarPopoverKind::Wifi`
+    /// when the user clicks "Choose Network…" or the active network card) into the full interactive
+    /// Control Center sub-page (`ControlCenterPage::Wifi`, `Bluetooth`, `Audio`, `Cast`, `Project`),
+    /// resizing and repositioning the layered window + blur backdrop cleanly within the monitor.
+    pub(super) fn promote_top_popover_to_cc_page(&mut self, page: ControlCenterPage, cfg: &AppConfig) {
+        let u = self.top_popover.dpi_u.clamp(1.0, 2.5);
+        let qs_vis = QuickSettingsVis::from_cfg(cfg);
+        let (cw_dip, ch_dip, _) =
+            top_bar_popover_dims_cfg(TopBarPopoverKind::ControlCenter, page, qs_vis);
+        let cw = (cw_dip * u).round() as i32;
+        let ch = (ch_dip * u).round() as i32;
+        let old_rc = self.top_popover.win_rect;
+        let needs_resize = self.top_popover.kind != TopBarPopoverKind::ControlCenter
+            || (old_rc.right - old_rc.left) != cw
+            || (old_rc.bottom - old_rc.top) != ch;
+        if needs_resize {
+            let mon = self.top_popover.mon_rect;
+            let old_cx = (old_rc.left + old_rc.right) / 2;
+            let min_l = mon.left + 4;
+            let max_l = (mon.right - cw - 4).max(min_l);
+            let left = (old_cx - cw / 2).clamp(min_l, max_l);
+            // Keep top edge anchored when hanging below the Top Bar; keep bottom edge anchored
+            // when rising above a bottom bar/dock.
+            let near_bottom = (old_rc.bottom - mon.top) > ((mon.bottom - mon.top) / 2);
+            let min_t = mon.top + 4;
+            let max_t = (mon.bottom - ch - 4).max(min_t);
+            let top = if near_bottom {
+                (old_rc.bottom - ch).clamp(min_t, max_t)
+            } else {
+                old_rc.top.clamp(min_t, max_t)
+            };
+            self.top_popover.kind = TopBarPopoverKind::ControlCenter;
+            self.top_popover.win_rect = RECT {
+                left,
+                top,
+                right: left + cw,
+                bottom: top + ch,
+            };
+        }
+        self.top_popover.cc_page = page;
+        self.top_popover.cc_scroll = 0;
+        self.top_popover.wifi_pass_ssid = None;
+        self.top_popover.wifi_pass_buf.clear();
+        self.top_popover.wifi_pass_reveal = false;
+        self.top_popover.hovered = None;
+        self.top_popover.opened_at = Instant::now();
+        self.render_top_popover(cfg);
+        if needs_resize && !self.top_popover.hwnd.0.is_null() {
+            let r = self.top_popover.win_rect;
+            unsafe {
+                let _ = SetWindowPos(
+                    self.top_popover.hwnd,
+                    Some(HWND_TOPMOST),
+                    r.left,
+                    r.top,
+                    (r.right - r.left).max(16),
+                    (r.bottom - r.top).max(16),
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
+                self.top_popover.backdrop.ensure_behind(self.top_popover.hwnd);
+            }
+        }
+    }
+
+    pub(super) fn render_top_popover(&mut self, cfg: &AppConfig) {
+        if !self.top_popover.visible || self.top_popover.hwnd.0.is_null() || !self.ensure_graphics() {
+            return;
+        }
+        self.ensure_label_text_format(cfg, self.top_popover.dpi_u);
+        let cw = (self.top_popover.win_rect.right - self.top_popover.win_rect.left).max(16);
+        let ch = (self.top_popover.win_rect.bottom - self.top_popover.win_rect.top).max(16);
+        if !self.top_popover.surface.ensure_size(cw, ch) {
+            return;
+        }
+        let u = self.top_popover.dpi_u;
+        let (vis_items, radio_on) = match (self.top_popover.kind, self.top_popover.cc_page) {
+            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Wifi) => {
+                let start = self.top_popover.cc_scroll.min(self.tray_wifi_networks.len());
+                (self.tray_wifi_networks.len().saturating_sub(start), self.tray_wifi_on)
+            }
+            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Bluetooth) => {
+                let start = self.top_popover.cc_scroll.min(self.tray_bt_devices.len());
+                (self.tray_bt_devices.len().saturating_sub(start), self.tray_bt_on)
+            }
+            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Audio) => {
+                let start = self.top_popover.cc_scroll.min(self.tray_audio_outputs.len());
+                (self.tray_audio_outputs.len().saturating_sub(start), true)
+            }
+            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Cast) => {
+                let cnt = self
+                    .tray_bt_devices
+                    .iter()
+                    .filter(|d| d.kind == BtDeviceKind::Audio)
+                    .count();
+                (cnt, true)
+            }
+            _ => (0, true),
+        };
+        let qs_vis = QuickSettingsVis::from_cfg(cfg);
+        self.top_popover.layout = layout_top_bar_popover_page_cfg(
+            self.top_popover.kind,
+            self.top_popover.cc_page,
+            qs_vis,
+            self.top_popover.wifi_pass_ssid.is_some(),
+            radio_on,
+            vis_items,
+            u,
+        );
+        let pr = self.top_popover.layout.panel_r;
+        let screen_panel = RECT {
+            left: self.top_popover.win_rect.left + pr.left.round() as i32 + 2,
+            top: self.top_popover.win_rect.top + pr.top.round() as i32 + 2,
+            right: (self.top_popover.win_rect.left + pr.right.round() as i32 - 2).max(self.top_popover.win_rect.left + 8),
+            bottom: (self.top_popover.win_rect.top + pr.bottom.round() as i32 - 2).max(self.top_popover.win_rect.top + 8),
+        };
+        let abgr = clean_acrylic_tint_abgr_for_cfg(cfg, true, cfg.tint_alpha, 100);
+        let live_hw = self.top_popover.backdrop.sync_pills(
+            self.hinst,
+            &mut self.liquid_ctx,
+            self.top_popover.hwnd,
+            &[AcrylicPillRect {
+                screen_rect: screen_panel,
+                rounded: true,
+            }],
+            abgr,
+            true,
+        );
+
+        let st: SYSTEMTIME = unsafe { GetLocalTime() };
+        let days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        let months = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        ];
+        let time_big = if cfg.widgets_24h {
+            format!("{:02}:{:02}", st.wHour, st.wMinute)
+        } else {
+            let pm = st.wHour >= 12;
+            let h12 = match st.wHour % 12 { 0 => 12, h => h };
+            format!("{}:{:02} {}", h12, st.wMinute, if pm { "PM" } else { "AM" })
+        };
+        let date_full = format!(
+            "{}, {} {}, {}",
+            days[(st.wDayOfWeek as usize).min(6)],
+            months[st.wMonth.saturating_sub(1).min(11) as usize],
+            st.wDay,
+            st.wYear
+        );
+        let cur_abs_m = (st.wYear as i32) * 12 + (st.wMonth.saturating_sub(1) as i32);
+        let view_abs_m = (cur_abs_m + self.top_popover.cal_month_offset).max(12);
+        let view_year = view_abs_m / 12;
+        let view_month = ((view_abs_m % 12) + 1) as u32;
+        let is_current_month = self.top_popover.cal_month_offset == 0;
+        let view_month_title = format!(
+            "{} {}",
+            months[view_month.saturating_sub(1).min(11) as usize],
+            view_year
+        );
+        let info = TopBarPopoverInfo {
+            kind: self.top_popover.kind,
+            cc_page: self.top_popover.cc_page,
+            qs_vis,
+            cc_scroll: self.top_popover.cc_scroll,
+            wifi_on: self.tray_wifi_on,
+            wifi_name: &self.tray_wifi_name,
+            wifi_signal: self.tray_wifi_signal,
+            wifi_networks: &self.tray_wifi_networks,
+            wifi_status_msg: &self.tray_wifi_status_msg,
+            wifi_pass_ssid: self.top_popover.wifi_pass_ssid.as_deref(),
+            wifi_pass_buf: &self.top_popover.wifi_pass_buf,
+            wifi_pass_reveal: self.top_popover.wifi_pass_reveal,
+            bt_on: self.tray_bt_on,
+            bt_sub: &self.tray_bt_sub,
+            bt_devices: &self.tray_bt_devices,
+            bt_status_msg: &self.tray_bt_status_msg,
+            project_topology: self.tray_project_topology,
+            audio_outputs: &self.tray_audio_outputs,
+            hot_on: self.tray_hot_on,
+            air_on: self.tray_air_on,
+            night_on: self.tray_night_on,
+            near_on: self.tray_near_on,
+            cap_on: self.tray_cap_on,
+            bright_pct: self.tray_bright_pct,
+            vol_pct: self.tray_vol_pct,
+            vol_muted: self.tray_vol_muted,
+            bat_pct: self.tray_bat_pct,
+            bat_charging: self.tray_bat_charging,
+            bat_saver: self.tray_bat_saver,
+            media_title: &self.media_title,
+            media_artist: &self.media_artist,
+            media_playing: self.media_playing,
+            time_big: &time_big,
+            date_full: &date_full,
+            view_month_title: &view_month_title,
+            year: view_year,
+            month: view_month,
+            today: st.wDay as u32,
+            is_current_month,
+            hovered: self.top_popover.hovered,
+        };
+
+        if self.solid_brush.is_none() {
+            if let Some(ref rt) = self.dc_rt {
+                self.solid_brush =
+                    unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
+            }
+        }
+        let Some(ref rt) = self.dc_rt else {
+            return;
+        };
+        let rc = RECT { left: 0, top: 0, right: cw, bottom: ch };
+        unsafe {
+            if rt.BindDC(self.top_popover.surface.mem_dc, &rc).is_err() {
+                return;
+            }
+            rt.BeginDraw();
+            rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
+            let allow_sw_popover_backdrop = !live_hw
+                && matches!(
+                    cfg.surface_mode,
+                    crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
+                );
+            let fallback_ctx = if allow_sw_popover_backdrop {
+                self.panes.iter().find(|p| p.mon_rect == self.top_popover.mon_rect).and_then(|p| {
+                    p.backdrop_bmp.as_ref().map(|bmp| DockBackdropCtx {
+                        bmp: bmp.clone(),
+                        bmp_w: p.backdrop_size.0.max(1) as f32,
+                        bmp_h: p.backdrop_size.1.max(1) as f32,
+                        mon_left: p.mon_rect.left as f32,
+                        mon_top: p.mon_rect.top as f32,
+                        mon_w: (p.mon_rect.right - p.mon_rect.left).max(1) as f32,
+                        mon_h: (p.mon_rect.bottom - p.mon_rect.top).max(1) as f32,
+                        canvas_left: self.top_popover.win_rect.left as f32,
+                        canvas_top: self.top_popover.win_rect.top as f32,
+                    })
+                })
+            } else {
+                None
+            };
+            let _guard = bind_active_dock_backdrop_full(fallback_ctx, live_hw, cfg.tint_alpha, 100);
+            if let (Some(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
+                self.solid_brush.clone(),
+                self.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
+                self.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
+                self.tf_pop_left
+                    .as_ref()
+                    .or(self.tf_left.as_ref())
+                    .or(self.tf_tip.as_ref()),
+            ) {
+                draw_top_bar_popover(
+                    rt,
+                    self.d2d.as_ref(),
+                    &br,
+                    tf_b,
+                    tf_r,
+                    tf_l,
+                    &self.top_popover.layout,
+                    &info,
+                    cfg,
+                    u,
+                );
+            }
+            if rt.EndDraw(None, None).is_err() {
+                return;
+            }
+            let dst_pt = POINT { x: self.top_popover.win_rect.left, y: self.top_popover.win_rect.top };
+            let size = SIZE { cx: cw, cy: ch };
+            let src_pt = POINT { x: 0, y: 0 };
+            let blend = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            };
+            let _ = UpdateLayeredWindow(
+                self.top_popover.hwnd,
+                None,
+                Some(&dst_pt),
+                Some(&size),
+                Some(self.top_popover.surface.mem_dc),
+                Some(&src_pt),
+                COLORREF(0),
+                Some(&blend),
+                ULW_ALPHA,
+            );
+        }
+    }
+}
