@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow before the current controller cleanup:
-- Commit: `0dea726eb12dbe88e0090adeeac09abb1edd5f25`
-- Workflow run: [48724335457](https://github.com/sayon-coder/menubar/actions/runs/48724335457)
+Latest verified Windows MSVC workflow:
+- Commit: `3eec642ca9b452cd748b7cf29522cb502341276c`
+- Workflow run: [48743989032](https://github.com/sayon-coder/menubar/actions/runs/48743989032)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The controller-removal commit `4e321c7729ee55cee2e54c20c597e5a96e1a47d6` first exposed a four-versus-five WinEvent hook array mismatch. Commit `ec15328f8dc62afea620df8610fae528995d728a` fixed compilation, after which 94 of 96 tests passed; two assertions incorrectly matched the substring `mode=` inside valid keys such as `pill_mode=`. The current commit changes those checks to match exact line prefixes. Its Windows CI run is pending. No final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. The taskbar helper pruning in the current commit requires its own Windows CI run. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -51,7 +51,7 @@ The controller-removal commit `4e321c7729ee55cee2e54c20c597e5a96e1a47d6` first e
 | `src/menu_bar_ui.rs` | Active native settings UI. Keep. |
 | `src/menu_bar_palette.rs` | Active top-bar palette/visualizer. Keep. |
 | `src/system_media.rs` | Active Windows media, audio, Wi-Fi, Bluetooth and device/Quick Settings integration. Keep. |
-| `src/taskbar_hide.rs` | Still provides required top-bar work-area reservation and legacy Windows taskbar recovery, but also retains old hide/peek logic. Trim hide/peek only after preserving reserve/restore APIs. |
+| `src/taskbar_hide.rs` | Retained only for native taskbar detection, work-area reservation/refit and emergency restore. Legacy hide, settle, edge-peek, re-hide and monitor-geometry cache paths have been removed. |
 | `src/legacy_restore.rs` and `src/watchdog.rs` | Recovery for damaged legacy shell/taskbar states and abnormal exit. Keep unless the recovery architecture is deliberately replaced. |
 | `src/config.rs` | Still contains extensive old bottom-dock/taskbar schema, defaults and INI support. Trim incrementally; preserve active top-bar settings and legacy config migration. |
 | `src/glass_menu.rs`, `src/liquid_backdrop.rs`, `src/dcomp_surface.rs`, `src/bar_render_support.rs` | Shared native glass, composition, Direct2D and menu-bar rendering infrastructure. Audit call sites before pruning. |
@@ -68,6 +68,11 @@ The controller-removal commit `4e321c7729ee55cee2e54c20c597e5a96e1a47d6` first e
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Removed the obsolete per-instance native taskbar mode controller from `src/main.rs`, including hide/peek scheduling and taskbar re-hide hooks. The native taskbar mode config was already removed; taskbar stays visible.
+- Corrected the WinEvent hook initializer to four hooks after removing the old taskbar-only hook. Corrected two legacy-config tests to match actual key-line prefixes so `mode=` no longer falsely matches `pill_mode=`.
+- Trimmed `src/taskbar_hide.rs`: removed legacy secondary-taskbar management, visibility geometry caches, hide/settle, edge-peek, topmost-peek, show/hide event re-hide and unused cache APIs. Preserved monitor enumeration, taskbar visibility checks, work-area snapshot/restore/reservation/refit, uncloak and emergency restoration. The small `TaskbarHider` instance remains only as a Drop recovery guard; it does not hide the taskbar.
+- Latest verified CI before this helper trim: commit `3eec642ca9b452cd748b7cf29522cb502341276c`, run [48743989032](https://github.com/sayon-coder/menubar/actions/runs/48743989032). This helper trim requires a fresh Windows CI run.
 
 - Removed `TaskbarMode` and the persisted native taskbar mode field. Legacy `mode=...` and `mac_dock_hide=...` keys are ignored; neither setting is serialized.
 - Removed native taskbar mode scheduling, edge-peek handling, hide-settle timers and the stray-taskbar re-hide watchdog from `src/main.rs`. WinEvents now only schedule dock refreshes.
@@ -103,7 +108,7 @@ The controller-removal commit `4e321c7729ee55cee2e54c20c597e5a96e1a47d6` first e
 1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle, selectable hover/click animation modes, dock auto-hide modes and native taskbar mode are now removed. Continue auditing legacy bottom-dock pin/layout preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
-4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Native taskbar mode scheduling and auto-hide control are removed from the application runtime. The per-instance hider remains for recovery compatibility in this slice; remove unused hide/peek methods and imports in a final pass. Keep top-bar work-area reservations, emergency recovery, watchdog and clean shutdown.
+4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Native taskbar mode scheduling, auto-hide and hide/peek APIs are removed. Keep the small Drop recovery guard, top-bar work-area reservations, emergency restoration, watchdog and clean shutdown. Remove any residual unused imports after the next Windows compile check.
 5. **Reduce `AppConfig` to the AutumnBar schema.** Remove dead dock pin/layout/thumbnail/animation and old native taskbar settings. Keep backward-compatible reading/migration so existing users do not lose working settings. Keep the existing data directory.
 6. **Rebrand and build.** Current Cargo/bin, build script, resource files, mutex/window class and main icon still use AutumnDeck / AutumnWatchdog names. Rebrand executable/product metadata to AutumnBar when the architecture is stable; keep the data path compatibility rule above. The three dock-only branded PNG overrides have been removed; retain the `.ico` and `.rc` resources until replacement branding resources are ready.
 7. **Final verification.** Every Rust change must pass Windows MSVC CI (`cargo check --locked --all-targets` and the full `cargo test --locked`). Then perform interactive Windows smoke tests for top bar rendering, no native taskbar hiding, all popovers/Quick Settings, settings live-apply, multiple monitors/DPI, sleep/resume, Start-with-Windows and clean recovery.

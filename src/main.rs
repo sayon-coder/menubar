@@ -760,8 +760,7 @@ fn main() {
     config::migrate_legacy_appdata_if_needed();
     let mut config = load_config();
     config.apply_menu_bar_edition();
-    let mut hider = TaskbarHider::new();
-    hider.include_secondary = config.secondary_display_enabled;
+    let hider = TaskbarHider::new();
     // The native Windows taskbar is intentionally untouched in AutumnBar. Keep only an inert
     // compatibility shell for existing controller calls; do not start the old overlay/TAP workers.
     let _legacy_restore_required = unsafe { legacy_restore::emergency_restore_surface() };
@@ -1208,7 +1207,6 @@ unsafe extern "system" fn global_wnd_proc(
             state.hider.is_hidden,
             &state.config,
         );
-        state.hider.clear_monitor_cache();
         evaluate_mode_and_apply(state, true);
         state.boot_settle_ticks = 8;
         let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 450, None);
@@ -1441,11 +1439,6 @@ unsafe extern "system" fn global_wnd_proc(
                 }
                 TIMER_DISPLAY_SETTLE => {
                     let _ = KillTimer(Some(state.hidden_hwnd), TIMER_DISPLAY_SETTLE);
-                    if !state.hider.is_hidden {
-                        state.hider.clear_monitor_cache();
-                    } else {
-                        state.hider.refresh_geometry_cache();
-                    }
                     evaluate_mode_and_apply(state, true);
                     write_status_snapshot("DISPLAY_SETTLE", state);
                 }
