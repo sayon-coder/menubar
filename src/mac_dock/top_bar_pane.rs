@@ -446,6 +446,11 @@ pub(super) struct TopBarState {
     pub(super) vol_osd_until: Option<Instant>,
     pub(super) wheel_accum: i32,
     pub(super) wheel_last_at: Option<Instant>,
+    pub(super) fg_app_title: String,
+    pub(super) fg_full_title: String,
+    pub(super) media_title: String,
+    pub(super) media_artist: String,
+    pub(super) media_playing: bool,
 }
 
 impl TopBarState {
@@ -484,6 +489,11 @@ impl TopBarState {
             vol_osd_until: None,
             wheel_accum: 0,
             wheel_last_at: None,
+            fg_app_title: "Desktop".to_string(),
+            fg_full_title: "Desktop".to_string(),
+            media_title: String::new(),
+            media_artist: String::new(),
+            media_playing: false,
         }
     }
 }
@@ -625,7 +635,7 @@ impl super::MacDockEngine {
 
 impl super::MacDockEngine {
     fn top_bar_app_name(&self) -> String {
-        let raw = self.fg_full_title.trim();
+        let raw = self.top_bar.fg_full_title.trim();
         let base = raw.split(" - ").next().unwrap_or(raw).trim();
         if base.is_empty() {
             "Desktop".to_string()
@@ -1238,9 +1248,9 @@ impl super::MacDockEngine {
             bat_pct: self.top_bar.tray_bat_pct,
             bat_charging: self.top_bar.tray_bat_charging,
             bat_saver: self.top_bar.tray_bat_saver,
-            media_title: &self.media_title,
-            media_artist: &self.media_artist,
-            media_playing: self.media_playing,
+            media_title: &self.top_bar.media_title,
+            media_artist: &self.top_bar.media_artist,
+            media_playing: self.top_bar.media_playing,
             time_big: &time_big,
             date_full: &date_full,
             view_month_title: &view_month_title,
@@ -1782,7 +1792,7 @@ impl super::MacDockEngine {
                     return MacDockAction::MediaPrev;
                 }
                 TopBarPopoverHit::MediaPlayPause => {
-                    self.media_playing = !self.media_playing;
+                    self.top_bar.media_playing = !self.top_bar.media_playing;
                     self.render_top_popover(cfg);
                     return MacDockAction::MediaPlayPause;
                 }

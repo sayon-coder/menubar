@@ -1048,14 +1048,9 @@ pub struct MacDockEngine {
     last_app_click: HashMap<String, Instant>,
     flashing_hwnds: HashSet<isize>,
     pinned_drag: Option<PinnedDragState>,
-    fg_app_title: String,
-    fg_full_title: String,
     cpu_pct: u8,
     ram_pct: u8,
     media_track: String,
-    media_title: String,
-    media_artist: String,
-    media_playing: bool,
 
     tray_input_tag: String,
 
@@ -1380,14 +1375,9 @@ impl MacDockEngine {
             last_app_click: HashMap::new(),
             flashing_hwnds: HashSet::new(),
             pinned_drag: None,
-            fg_app_title: "Desktop".to_string(),
-            fg_full_title: "Desktop".to_string(),
             cpu_pct: 12,
             ram_pct: 42,
             media_track: String::new(),
-            media_title: String::new(),
-            media_artist: String::new(),
-            media_playing: false,
             tray_input_tag: "ENG".to_string(),
             last_active_app_hwnd: HWND::default(),
             stable_group_order: Vec::new(),
@@ -2016,10 +2006,10 @@ impl MacDockEngine {
     pub fn sync_media_status(&mut self, title: &str, artist: &str, is_playing: bool, cfg: &AppConfig) {
         let t = title.trim();
         let a = artist.trim();
-        if self.media_title != t || self.media_artist != a || self.media_playing != is_playing {
-            self.media_title = t.to_string();
-            self.media_artist = a.to_string();
-            self.media_playing = is_playing;
+        if self.top_bar.media_title != t || self.top_bar.media_artist != a || self.top_bar.media_playing != is_playing {
+            self.top_bar.media_title = t.to_string();
+            self.top_bar.media_artist = a.to_string();
+            self.top_bar.media_playing = is_playing;
             if self.top_bar.popover.visible && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
                 self.render_top_popover(cfg);
             }
@@ -2717,8 +2707,8 @@ impl MacDockEngine {
                 &mut self.hwnd_aumid_cache,
             );
             let fg_name = foreground_app_full_title(foreground.as_ref());
-            self.fg_full_title = fg_name.clone();
-            self.fg_app_title = truncate_title(&fg_name, 22);
+            self.top_bar.fg_full_title = fg_name.clone();
+            self.top_bar.fg_app_title = truncate_title(&fg_name, 22);
 
             let changed = !self.slots.is_empty() || !self.slot_keys.is_empty();
             self.slots.clear();
@@ -2746,8 +2736,8 @@ impl MacDockEngine {
 
         let foreground = running_wins.iter().find(|window| window.hwnd == fg_hwnd);
         let fg_name = foreground_app_full_title(foreground);
-        self.fg_full_title = fg_name.clone();
-        self.fg_app_title = truncate_title(&fg_name, 22);
+        self.top_bar.fg_full_title = fg_name.clone();
+        self.top_bar.fg_app_title = truncate_title(&fg_name, 22);
 
         let mut pinned_slots: Vec<DockSlotKind> = Vec::with_capacity(cfg.mac_dock_pinned.len());
         let mut matched_win_hwnds: HashSet<isize> = HashSet::new();
@@ -2952,7 +2942,7 @@ impl MacDockEngine {
                     }
                     if !is_vertical && cfg.w_hud.show_active_app {
                         new_slots.push(DockSlotKind::ActiveAppChip {
-                            title: truncate_title(&self.fg_app_title, 15),
+                            title: truncate_title(&self.top_bar.fg_app_title, 15),
                         });
                     }
                     if !pinned_slots.is_empty() || !running_slots.is_empty() {
@@ -4952,10 +4942,10 @@ impl MacDockEngine {
             } else {
                 default_tag
             };
-            let raw_title = if self.fg_full_title.trim().is_empty() {
+            let raw_title = if self.top_bar.fg_full_title.trim().is_empty() {
                 "DESKTOP".to_string()
             } else {
-                self.fg_full_title.clone()
+                self.top_bar.fg_full_title.clone()
             };
             let active_lbl = if cfg.w_hud.marquee_ticker && raw_title.chars().count() > 22 {
                 let padded = format!("{}   •   ", raw_title);
