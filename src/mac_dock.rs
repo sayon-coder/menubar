@@ -522,7 +522,7 @@ fn pane_effective_config<'a>(
 }
 
 mod top_bar_pane;
-use self::top_bar_pane::{TopBarPaintContext, TopBarPane, TopBarPopoverState};
+use self::top_bar_pane::{TopBarMonitorContext, TopBarPaintContext, TopBarPane, TopBarPopoverState};
 
 struct MonitorBackdropCache {
     key: String,

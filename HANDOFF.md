@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `edb6bf1a6a61d94271f7efa3528c7d7b2e9c4811`
-- Workflow run: [48782540960](https://github.com/sayon-coder/menubar/actions/runs/48782540960)
+- Last successful commit: `edb6bf1a6a61d94271f7efa3528c7d7b2e9c4811`
+- Successful workflow run: [48782540960](https://github.com/sayon-coder/menubar/actions/runs/48782540960)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests only. The top-bar tick/layout context split is the next unverified source change. No interactive Windows desktop smoke test has yet been performed.
+The tick/context split at `1eea1b8fc906e186490b80d96e2938af67c918f3` failed because the parent module did not import `TopBarMonitorContext` from its child module (run [48782992867](https://github.com/sayon-coder/menubar/actions/runs/48782992867)). This follow-up adds the missing import; it requires a fresh Windows CI run. No interactive Windows desktop smoke test has yet been performed.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,7 @@ This verifies compilation and automated tests only. The top-bar tick/layout cont
 
 ## Progress in this continuation
 
+- Replaced `tick_top_bar_pane(&mut DockMonitorPane, ...)` with `TopBarPane` plus `TopBarMonitorContext`. The first Windows compile failed only because `mac_dock.rs` did not import the new context type (run [48782992867](https://github.com/sayon-coder/menubar/actions/runs/48782992867)); the missing import is added in this follow-up. A full CI pass is still required.
 - Windows CI run [48782540960](https://github.com/sayon-coder/menubar/actions/runs/48782540960) passed on commit `edb6bf1a6a61d94271f7efa3528c7d7b2e9c4811`: all-target compile and full unit-test suite passed. `render_top_bar_pane` now receives `TopBarPane`, monitor rectangle, DPI scale and `MonitorBackdropCache` directly. The five callers pass only those required fields.
 - Replaced `tick_top_bar_pane(&mut DockMonitorPane, ...)` with `TopBarPane` plus `TopBarMonitorContext`. The context passes monitor geometry, primary-monitor status, the same DPI source HWND (dock HWND when present, otherwise top-bar HWND), mutable DPI scale and the shared backdrop cache. This removes the full dock pane type from top-bar tick and render methods. Requires fresh Windows MSVC CI.
 - Windows CI run [48782029251](https://github.com/sayon-coder/menubar/actions/runs/48782029251) passed on commit `2964a1bed14cdc82a1b7ce2fe6dad363f5d5d3ca`: all-target compile and full unit-test suite passed. The extracted `MonitorBackdropCache` is shared by the dock, top bar and popover fallback; the updater no longer accepts `DockMonitorPane`.
