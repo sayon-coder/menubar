@@ -2162,3 +2162,42 @@ impl super::MacDockEngine {
         self.top_popover.visible && self.top_popover.kind == TopBarPopoverKind::ControlCenter
     }
 }
+
+fn format_top_bar_clock(cfg: &AppConfig) -> String {
+    let st: SYSTEMTIME = unsafe { GetLocalTime() };
+    let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    let months = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let dow = days[(st.wDayOfWeek as usize).min(6)];
+    let mon = months[st.wMonth.saturating_sub(1).min(11) as usize];
+    let use_24h = cfg.w_clock.use_24h.unwrap_or(cfg.widgets_24h);
+    let time_part = if use_24h {
+        if cfg.w_clock.show_seconds {
+            format!("{:02}:{:02}:{:02}", st.wHour, st.wMinute, st.wSecond)
+        } else {
+            format!("{:02}:{:02}", st.wHour, st.wMinute)
+        }
+    } else {
+        let pm = st.wHour >= 12;
+        let h12 = match st.wHour % 12 {
+            0 => 12,
+            h => h,
+        };
+        if cfg.w_clock.show_seconds {
+            format!("{}:{:02}:{:02} {}", h12, st.wMinute, st.wSecond, if pm { "PM" } else { "AM" })
+        } else {
+            format!("{}:{:02} {}", h12, st.wMinute, if pm { "PM" } else { "AM" })
+        }
+    };
+    if cfg.w_clock.show_date {
+        format!("{} {} {:02}  {}", dow, mon, st.wDay, time_part)
+    } else {
+        time_part
+    }
+}
+
+/// Collects strictly bounded screen-space Windows 11 DWM Acrylic/Blur backdrop rectangles for
+/// ANY Super-Taskbar / Virtual Dock theme when `SurfaceMode::Blur` or `SurfaceMode::Acrylic` is
+/// selected (inset by 2px so native `DWMWCP_ROUND` sits 100% inside the anti-aliased rim,
+/// NEVER pokes out, and NEVER extends above the dock!).
