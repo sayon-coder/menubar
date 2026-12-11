@@ -2138,7 +2138,7 @@ impl MacDockEngine {
     }
 
     fn ensure_graphics(&mut self) -> bool {
-        self.graphics.ensure_graphics(&mut self.top_bar)
+        self.graphics.ensure_graphics()
     }
 
     fn reconcile_monitors(
@@ -2322,9 +2322,9 @@ impl MacDockEngine {
         self.graphics.tf_mono = None;
         self.graphics.tf_tray = None;
         self.graphics.tf_tray_key = (0, 0);
-        self.top_bar.tf_top_bold = None;
-        self.top_bar.tf_top_reg = None;
-        self.top_bar.tf_pop_left = None;
+        self.graphics.tf_top_bold = None;
+        self.graphics.tf_top_reg = None;
+        self.graphics.tf_pop_left = None;
         self.graphics.d2d = None;
         self.graphics.dw = None;
         self.graphics.wic = None;
@@ -7117,7 +7117,7 @@ impl MacDockEngine {
     #[allow(clippy::too_many_arguments)]
 
     fn ensure_label_text_format(&mut self, cfg: &AppConfig, u: f32) {
-        self.graphics.ensure_label_text_format(&mut self.top_bar, cfg, u);
+        self.graphics.ensure_label_text_format(cfg, u);
     }
 
     fn ensure_clock_text_format_for_fit(
@@ -18358,7 +18358,6 @@ mod tests {
             };
             let top_ok = unsafe {
                 eng.graphics.paint_top_bar_surface(
-                    &eng.top_bar,
                     &top_bar,
                     &top_paint_context,
                     cw,
@@ -18743,9 +18742,9 @@ mod tests {
                 let _guard = bind_active_dock_backdrop_ex(None, false);
                 if let (Ok(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
                     rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None),
-                    eng.top_bar.tf_top_bold.as_ref().or(eng.graphics.tf_tip.as_ref()),
-                    eng.top_bar.tf_top_reg.as_ref().or(eng.graphics.tf_tip.as_ref()),
-                    eng.top_bar.tf_pop_left
+                    eng.graphics.tf_top_bold.as_ref().or(eng.graphics.tf_tip.as_ref()),
+                    eng.graphics.tf_top_reg.as_ref().or(eng.graphics.tf_tip.as_ref()),
+                    eng.graphics.tf_pop_left
                         .as_ref()
                         .or(eng.graphics.tf_left.as_ref())
                         .or(eng.graphics.tf_tip.as_ref()),
@@ -21321,7 +21320,7 @@ mod tests {
                     rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
                     let _guard = bind_active_dock_backdrop_ex(None, false);
                     if let (Some(ref br), Some(ref tfb), Some(ref tfr), Some(ref tfl)) =
-                        (&eng.graphics.solid_brush, &eng.top_bar.tf_top_bold, &eng.top_bar.tf_top_reg, &eng.top_bar.tf_pop_left)
+                        (&eng.graphics.solid_brush, &eng.graphics.tf_top_bold, &eng.graphics.tf_top_reg, &eng.graphics.tf_pop_left)
                     {
                         draw_top_bar_popover(
                             rt,
