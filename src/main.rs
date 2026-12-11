@@ -1519,8 +1519,6 @@ unsafe extern "system" fn global_wnd_proc(
                 state.hider.refresh_geometry_cache();
             }
             evaluate_mode_and_apply(state, true);
-            if !state.config.mac_dock_enabled {
-            }
             write_status_snapshot("PREF_CHANGED", state);
             LRESULT(0)
         }
@@ -1676,8 +1674,6 @@ unsafe extern "system" fn global_wnd_proc(
                         state.hider.refresh_geometry_cache();
                     }
                     evaluate_mode_and_apply(state, true);
-                    if !state.config.mac_dock_enabled {
-                    }
                     write_status_snapshot("DISPLAY_SETTLE", state);
                 }
                 TIMER_DOCK_TICK => {
@@ -1860,8 +1856,6 @@ unsafe extern "system" fn global_wnd_proc(
                 let _ = theme::ensure_wallpaper_palette_for_config(&state.config, true);
             }
             evaluate_mode_and_apply(state, true);
-            if !state.config.mac_dock_enabled {
-            }
             let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DISPLAY_SETTLE, 900, None);
             LRESULT(0)
         }
@@ -1928,8 +1922,6 @@ unsafe extern "system" fn global_wnd_proc(
                 state.hider.keep_peek_topmost(true);
             }
             evaluate_mode_and_apply(state, false);
-            if !state.config.mac_dock_enabled {
-            }
             LRESULT(0)
         }
         m if m == WM_POWERBROADCAST_MSG => {
@@ -2519,8 +2511,6 @@ fn evaluate_mode_and_apply(state: &mut AppState, force_style: bool) {
                     Some(Instant::now() + Duration::from_millis(1200));
             }
             let _ = state.hider.show(restore_wa_on_show);
-        }
-        if was_hidden {
         }
         write_status_snapshot("SHOW", state);
     }

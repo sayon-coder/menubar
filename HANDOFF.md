@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `12b3a0d2fa1469d6dab1c9c9d040d5ad2a846c11`
-- Workflow run: [48652061482](https://github.com/sayon-coder/menubar/actions/runs/48652061482)
+- Commit: `a3ff22abd4f102c338a2dad602c11aa7d2491205`
+- Workflow run: [48719344061](https://github.com/sayon-coder/menubar/actions/runs/48719344061)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies the current code at that commit, not interactive desktop behaviour. No final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -70,6 +70,7 @@ This verifies the current code at that commit, not interactive desktop behaviour
 ## Progress in this continuation
 
 - Removed the obsolete bottom-dock running-app indicator-dot toggle, its config default/reset/INI persistence and its single rendering path. Legacy `mac_dock_dots` values are ignored. The top menu bar's status glyphs and Quick Settings are unaffected.
+- Removed five empty no-op `if` blocks left behind in `src/main.rs` by earlier feature removal. Four were empty `mac_dock_enabled` branches; the fifth was an empty `was_hidden` branch. This changes no runtime behaviour and removes misleading dead control-flow scaffolding.
 - The preceding per-monitor dock-edge cleanup is in commit `48b8671410e7c83a1f7522daee60fbaa205aa596`; its Windows compile check passed and unit tests were still running when this continuation began.
 
 - Removed the per-monitor secondary dock-edge override from `AppConfig`, its INI parser/serializer and its UI-independent engine path. Legacy `secondary_dock_edge` keys are ignored; every monitor now uses the shared configured edge. Secondary monitor panes borrow the shared config rather than cloning the full `AppConfig`. The corresponding regression test now verifies shared-edge behaviour and borrowing.
