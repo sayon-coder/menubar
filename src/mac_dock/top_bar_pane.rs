@@ -451,6 +451,8 @@ pub(super) struct TopBarState {
     pub(super) media_title: String,
     pub(super) media_artist: String,
     pub(super) media_playing: bool,
+    pub(super) menu_open: bool,
+    pub(super) active_menu_target: (HWND, RECT),
 }
 
 impl TopBarState {
@@ -494,6 +496,11 @@ impl TopBarState {
             media_title: String::new(),
             media_artist: String::new(),
             media_playing: false,
+            menu_open: false,
+            active_menu_target: (
+                HWND::default(),
+                RECT { left: 0, top: 0, right: 1920, bottom: 1200 },
+            ),
         }
     }
 }
@@ -1893,7 +1900,7 @@ impl super::MacDockEngine {
                     return MacDockAction::OpenSettingsDock;
                 }
                 CleanTopBarItem::MenuDock => {
-                    self.active_menu_target = (hwnd, mon_rc);
+                    self.top_bar.active_menu_target = (hwnd, mon_rc);
                     let at_bot = cfg.clean_top_bar_edge.is_bottom();
                     let anchor_x = slot_rect_opt
                         .map(|r| top_rc.left + ((r.left + r.right) * 0.5).round() as i32)
@@ -2194,7 +2201,7 @@ impl super::MacDockEngine {
             let top_rc = self.top_bar.panes[pi].win_rect;
             let bar_loc = self.top_bar.panes[pi].bar_local;
             let hit_item = self.top_bar.panes[pi].hit_item(lx, ly);
-            self.active_menu_target = (hwnd, mon_rc);
+            self.top_bar.active_menu_target = (hwnd, mon_rc);
             let at_bot = cfg.clean_top_bar_edge.is_bottom();
             let popup_pt = POINT {
                 x: top_rc.left + lx.round() as i32,
@@ -2252,7 +2259,7 @@ impl super::MacDockEngine {
         if cfg.game_mode_pause && is_fullscreen_game_on_monitor(monitor_rect) {
             return true;
         }
-        if self.menu_open || self.top_bar.popover.visible || is_tray_overflow_active() {
+        if self.top_bar.menu_open || self.top_bar.popover.visible || is_tray_overflow_active() {
             return false;
         }
         let fg = unsafe { GetForegroundWindow() };

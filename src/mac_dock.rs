@@ -1056,10 +1056,8 @@ pub struct MacDockEngine {
 
     last_active_app_hwnd: HWND,
     stable_group_order: Vec<String>,
-    active_menu_target: (HWND, RECT),
 
     dock_anim_phase: f32,
-    menu_open: bool,
 
     trash_items: i64,
     trash_items_async: Arc<AtomicI64>,
@@ -1381,12 +1379,7 @@ impl MacDockEngine {
             tray_input_tag: "ENG".to_string(),
             last_active_app_hwnd: HWND::default(),
             stable_group_order: Vec::new(),
-            active_menu_target: (
-                HWND::default(),
-                RECT { left: 0, top: 0, right: 1920, bottom: 1200 },
-            ),
             dock_anim_phase: 0.0,
-            menu_open: false,
             trash_items: 0,
             trash_items_async: Arc::new(AtomicI64::new(0)),
             trash_poll_in_flight: Arc::new(AtomicBool::new(false)),
@@ -1642,7 +1635,7 @@ impl MacDockEngine {
         let Some(req) = take_pending_tray_overflow_fallback() else {
             return;
         };
-        if self.menu_open {
+        if self.top_bar.menu_open {
             return;
         }
         let menu_theme = self.glass_menu_theme(cfg);
@@ -1662,7 +1655,7 @@ impl MacDockEngine {
         if dhw.0.is_null() {
             return;
         }
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         unsafe {
             let prev_fg = force_foreground_for_menu(dhw);
             let mut keep_focus = false;
@@ -1735,7 +1728,7 @@ impl MacDockEngine {
                 restore_prev_fg(dhw, prev_fg);
             }
         }
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
         self.mark_dirty_paint();
     }
 
@@ -1862,16 +1855,16 @@ impl MacDockEngine {
     }
 
     fn menu_hwnd(&self) -> HWND {
-        if !self.active_menu_target.0.0.is_null() {
-            self.active_menu_target.0
+        if !self.top_bar.active_menu_target.0.0.is_null() {
+            self.top_bar.active_menu_target.0
         } else {
             self.hwnd()
         }
     }
 
     fn menu_mon_rect(&self) -> RECT {
-        if self.active_menu_target.1.right > self.active_menu_target.1.left {
-            self.active_menu_target.1
+        if self.top_bar.active_menu_target.1.right > self.top_bar.active_menu_target.1.left {
+            self.top_bar.active_menu_target.1
         } else {
             self.panes.first().map(|p| p.mon_rect).unwrap_or(RECT {
                 left: 0,
@@ -2050,7 +2043,7 @@ impl MacDockEngine {
                 .is_active(cfg, self.top_bar.tray_vol_muted, bat_chg, bat_low);
         if self.panes.is_empty()
             || self.dirty_windows
-            || self.menu_open
+            || self.top_bar.menu_open
             || !self.bounce_until.is_empty()
             || !self.flashing_hwnds.is_empty()
             || self.top_bar.vol_osd_until.is_some()
@@ -3495,7 +3488,7 @@ impl MacDockEngine {
 
         // Vertical dock tooltip dwell guard: brief 110ms dwell prevents tooltips from flashing
         // over active apps when a user briefly passes near the right/left screen edge.
-        if is_vertical && pane.cursor_in_dock && !self.menu_open && cfg.tb_hover_react {
+        if is_vertical && pane.cursor_in_dock && !self.top_bar.menu_open && cfg.tb_hover_react {
             if !pane.tooltip_shown_after_dwell {
                 if vertical_tooltip_ready(cfg.mac_dock_edge, pane.cursor_in_dock, pane.hover_entered_at, now) {
                     pane.tooltip_shown_after_dwell = true;
@@ -5730,10 +5723,10 @@ impl MacDockEngine {
         let client_x = (pt.x - self.panes[pi].canvas_rect.left) as f32;
         let client_y = (pt.y - self.panes[pi].canvas_rect.top) as f32;
         let hit = self.panes[pi].hit_slot_at_client(client_x, client_y);
-        self.active_menu_target = (hwnd, self.panes[pi].mon_rect);
+        self.top_bar.active_menu_target = (hwnd, self.panes[pi].mon_rect);
 
         // Hide hover tooltip and anchor menu outside shelf & wing
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         self.panes[pi].dirty_paint = true;
         self.tick(cfg);
         let wing_top_s = self.panes[pi]
@@ -5770,7 +5763,7 @@ impl MacDockEngine {
             return self.show_empty_dock_menu(popup_pt, cfg);
         };
         let Some(slot) = self.slots.get(idx).cloned() else {
-            self.menu_open = false;
+            self.top_bar.menu_open = false;
             return MacDockAction::None;
         };
         match slot {
@@ -5925,7 +5918,7 @@ impl MacDockEngine {
         let layouts = enumerate_installed_keyboard_layouts();
         let active_hkl = query_active_hkl_for_window(&self.panes, &self.top_bar.panes, target_fg);
 
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         let (menu_hw, menu_mon, dpi_u) = self
             .panes
             .get(pi)
@@ -5958,7 +5951,7 @@ impl MacDockEngine {
         let (chosen, prev_fg) = unsafe {
             let prev_fg = force_foreground_for_menu(menu_hw);
             let Ok(hmenu) = CreatePopupMenu() else {
-                self.menu_open = false;
+                self.top_bar.menu_open = false;
                 restore_prev_fg(menu_hw, prev_fg);
                 return;
             };
@@ -5990,7 +5983,7 @@ impl MacDockEngine {
             let _ = DestroyMenu(hmenu);
             (cmd, prev_fg)
         };
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
 
         if chosen >= 1000 && chosen < 1000 + layouts.len() {
             let lay = &layouts[chosen - 1000];
@@ -6052,7 +6045,7 @@ impl MacDockEngine {
     }
 
     fn show_start_winx_menu(&mut self, pt: POINT, cfg: &mut AppConfig) -> MacDockAction {
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         let (menu_hw, menu_mon) = (self.menu_hwnd(), self.menu_mon_rect());
         let mut action = MacDockAction::None;
         let mut keep_focus = false;
@@ -6142,14 +6135,14 @@ impl MacDockEngine {
                 restore_prev_fg(menu_hw, prev_fg);
             }
         }
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
         self.dirty_windows = true;
         self.mark_dirty_paint();
         action
     }
 
     fn show_empty_dock_menu(&mut self, pt: POINT, cfg: &mut AppConfig) -> MacDockAction {
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         let (menu_hw, menu_mon) = (self.menu_hwnd(), self.menu_mon_rect());
         let mut action = MacDockAction::None;
         let mut keep_focus = false;
@@ -6280,14 +6273,14 @@ impl MacDockEngine {
                 restore_prev_fg(menu_hw, prev_fg);
             }
         }
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
         self.dirty_windows = true;
         self.mark_dirty_paint();
         action
     }
 
     fn show_tray_menu(&mut self, pt: POINT, cfg: &mut AppConfig) -> MacDockAction {
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         let (menu_hw, menu_mon) = (self.menu_hwnd(), self.menu_mon_rect());
         let mut action = MacDockAction::None;
         let mut keep_focus = false;
@@ -6384,14 +6377,14 @@ impl MacDockEngine {
                 restore_prev_fg(menu_hw, prev_fg);
             }
         }
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
         self.dirty_windows = true;
         self.mark_dirty_paint();
         action
     }
 
     fn show_clock_menu(&mut self, pt: POINT, cfg: &mut AppConfig) -> MacDockAction {
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         let (menu_hw, menu_mon) = (self.menu_hwnd(), self.menu_mon_rect());
         let mut action = MacDockAction::None;
         let mut keep_focus = false;
@@ -6449,7 +6442,7 @@ impl MacDockEngine {
                 restore_prev_fg(menu_hw, prev_fg);
             }
         }
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
         self.dirty_windows = true;
         self.mark_dirty_paint();
         action
@@ -6461,7 +6454,7 @@ impl MacDockEngine {
         has_items: bool,
         cfg: &mut AppConfig,
     ) -> MacDockAction {
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         let (menu_hw, menu_mon) = (self.menu_hwnd(), self.menu_mon_rect());
         let mut action = MacDockAction::None;
         let mut keep_focus = false;
@@ -6514,7 +6507,7 @@ impl MacDockEngine {
                 restore_prev_fg(menu_hw, prev_fg);
             }
         }
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
         self.dirty_windows = true;
         self.mark_dirty_paint();
         action
@@ -6526,7 +6519,7 @@ impl MacDockEngine {
         pin_idx: usize,
         cfg: &mut AppConfig,
     ) -> MacDockAction {
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         let (menu_hw, menu_mon) = (self.menu_hwnd(), self.menu_mon_rect());
         let mut action = MacDockAction::None;
         let mut keep_focus = false;
@@ -6590,7 +6583,7 @@ impl MacDockEngine {
                 restore_prev_fg(menu_hw, prev_fg);
             }
         }
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
         self.dirty_windows = true;
         self.mark_dirty_paint();
         action
@@ -6606,7 +6599,7 @@ impl MacDockEngine {
         pinned_idx: Option<usize>,
         cfg: &mut AppConfig,
     ) -> MacDockAction {
-        self.menu_open = true;
+        self.top_bar.menu_open = true;
         let (menu_hw, menu_mon) = (self.menu_hwnd(), self.menu_mon_rect());
         let mut action = MacDockAction::None;
         let mut keep_focus = false;
@@ -6895,7 +6888,7 @@ impl MacDockEngine {
                 restore_prev_fg(menu_hw, prev_fg);
             }
         }
-        self.menu_open = false;
+        self.top_bar.menu_open = false;
         self.dirty_windows = true;
         self.mark_dirty_paint();
         action
@@ -8999,7 +8992,7 @@ impl MacDockEngine {
             // or a vertical dock's brief hover dwell has not elapsed yet)
             let is_vert_edge = matches!(cfg.mac_dock_edge, MacDockEdge::Left | MacDockEdge::Right);
             if pane.hover_mix > 0.25
-                && !self.menu_open
+                && !self.top_bar.menu_open
                 && !is_tray_overflow_active()
                 && (!is_vert_edge || (pane.cursor_in_dock && pane.tooltip_shown_after_dwell))
             {

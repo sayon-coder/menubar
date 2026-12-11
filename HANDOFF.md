@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `3d40fc16d28887a8f2a86051921d8cea82ccfcbd`
-- Workflow run: [48802562371](https://github.com/sayon-coder/menubar/actions/runs/48802562371)
+- Commit: `cf71ccce7e99249fd8eab125d91b47cdeedeea21`
+- Workflow run: [48803243046](https://github.com/sayon-coder/menubar/actions/runs/48803243046)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed — 97 tests, 0 failed
 
-The per-monitor backdrop migration, top-bar dock-pane decoupling, `TopBarState` bundle, top-bar DirectWrite-cache ownership, standalone tick/work-area paths, dock-free monitor reconciliation and system-status snapshot ownership are verified. This foreground/media state ownership change requires fresh Windows MSVC CI.
+The per-monitor backdrop migration, top-bar dock-pane decoupling, `TopBarState` bundle, top-bar DirectWrite-cache ownership, standalone tick/work-area paths, dock-free monitor reconciliation, system-status snapshot ownership, and foreground/media state ownership are verified. This context-menu state ownership change requires fresh Windows MSVC CI.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -80,6 +80,7 @@ The per-monitor backdrop migration, top-bar dock-pane decoupling, `TopBarState` 
 - Monitor reconciliation no longer allocates placeholder `DockMonitorPane` objects in menu-bar-only mode. Top-bar monitor identity/DPI comes from `TopBarPane`, backdrop cache identity comes from `MonitorBackdropPane`, and any previous dock panes are destroyed when switching into standalone mode. The combined-mode path still constructs and reuses dock panes. Requires fresh Windows MSVC CI.
 - Moved the live system-tray snapshot and its transient interaction state (volume, Wi-Fi, Bluetooth, brightness, audio outputs, battery, animation/OSD and wheel state) from loose `MacDockEngine` fields into `TopBarState`. Both the menu bar/Control Center and legacy combined renderer use the same nested state; `tray_input_tag` remains in the legacy dock because it feeds the old input-language dock slot. Requires fresh Windows MSVC CI.
 - Moved foreground application titles (`fg_app_title`, `fg_full_title`) and current media metadata (`media_title`, `media_artist`, `media_playing`) into `TopBarState`. The menu-bar renderer, Control Center, media play/pause action and old combined renderer now use the same owner. Dock HUD-only `media_track` and CPU/RAM telemetry remain separate. Requires fresh Windows MSVC CI.
+- Moved generic shell context-menu state (`menu_open` and `active_menu_target`) into `TopBarState`. Top-bar right-click, Start/context menus and the retained combined renderer share the same menu owner; `menu_hwnd()` and `menu_mon_rect()` resolve through it. Requires fresh Windows MSVC CI.
 - Completed the `TopBarState` member migration inside `src/mac_dock/top_bar_pane.rs`: all former `self.top_bar_panes` and `self.top_popover` accesses now go through the state bundle. The earlier state-bundle commit's nested-module references were not all updated; this follow-up corrects them. Requires fresh Windows MSVC CI.
 - Bundled the extracted menu-bar pane collection and its Control Center popover into `TopBarState` in `src/mac_dock/top_bar_pane.rs`. `MacDockEngine` now owns a single top-bar state object instead of separate `top_bar_panes` and `top_popover` fields. The nested module's render, input, lifecycle and test references were migrated to `self.top_bar.panes` and `self.top_bar.popover`; rendering and input logic are unchanged. The first bundle commit missed those nested-module paths, fixed in the follow-up commit.
 - Moved the top-bar-only DirectWrite formats (`tf_top_bold`, `tf_top_reg`, `tf_pop_left`) into `TopBarState`. The legacy engine no longer holds these top-bar presentation caches as independent fields; initialization, reset, rendering and test access all use the top-bar state bundle. Requires fresh Windows MSVC CI.
