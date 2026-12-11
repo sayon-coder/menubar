@@ -1087,7 +1087,6 @@ impl super::MacDockEngine {
         };
         let ok = unsafe {
             self.graphics.paint_top_bar_surface(
-                &self.top_bar,
                 &top_bar,
                 &paint_context,
                 cw,
