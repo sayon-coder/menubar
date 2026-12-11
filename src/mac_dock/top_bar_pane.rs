@@ -2113,3 +2113,46 @@ impl super::MacDockEngine {
         false
     }
 }
+
+impl super::MacDockEngine {
+    pub fn owns_top_bar_hwnd(&self, hwnd: HWND) -> bool {
+        !hwnd.0.is_null()
+            && (hwnd == self.top_popover.hwnd
+                || self.panes.iter().any(|pane| pane.top_bar.hwnd == hwnd))
+    }
+
+    pub fn popover_hwnd(&self) -> HWND {
+        self.top_popover.hwnd
+    }
+
+    pub fn hide_top_popover(&mut self) {
+        self.top_popover.hide();
+    }
+
+    pub fn refresh_open_popover_for_config(&mut self, cfg: &AppConfig) {
+        if !self.top_popover.visible {
+            return;
+        }
+        if cfg.dock_tray_native_quick_settings
+            && self.top_popover.kind == TopBarPopoverKind::ControlCenter
+        {
+            self.top_popover.hide();
+            return;
+        }
+        if self.top_popover.kind == TopBarPopoverKind::ControlCenter {
+            let page = self.top_popover.cc_page;
+            self.promote_top_popover_to_cc_page(page, cfg);
+        } else {
+            self.render_top_popover(cfg);
+        }
+    }
+
+    pub fn handle_window_deactivate(&mut self, hwnd: HWND) {
+        if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd && self.top_popover.visible {
+            // Brief grace window right after open prevents immediate flicker
+            if self.top_popover.opened_at.elapsed() >= Duration::from_millis(120) {
+                self.top_popover.hide();
+            }
+        }
+    }
+}
