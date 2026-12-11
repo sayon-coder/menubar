@@ -3,7 +3,7 @@
 Last updated: 2026-12-11
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `211418db6f64d1151698fc35277021b2e2faf91c`
+Checkpoint before this commit: `feecd58b54db3a4d7ded511ef65317d64a122ae5`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `211418db6f64d1151698fc35277021b2e2faf91c`
-- Workflow run: [48831556090](https://github.com/sayon-coder/menubar/actions/runs/48831556090)
+- Commit: `feecd58b54db3a4d7ded511ef65317d64a122ae5`
+- Workflow run: [48832206306](https://github.com/sayon-coder/menubar/actions/runs/48832206306)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The graphics-resource owner, top-bar text-format ownership change, paint API call migration and production call correction are verified on Windows MSVC. The next rendering ownership move below is pending a fresh CI run.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, and production/test call migrations are verified on Windows MSVC. The latest rendering/presentation extraction below is pending fresh CI.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,8 @@ The graphics-resource owner, top-bar text-format ownership change, paint API cal
 
 ## Progress in this continuation
 
-- Moved the top-bar surface paint operation from `SharedGraphicsContext` onto `TopBarPane`. The pane now owns its Direct2D draw lifecycle, backdrop binding and layout/slot inputs while borrowing the existing shared graphics resources. Updated the live renderer and all-theme regression test to call the pane method. No new graphics device, resource cache or rendering-path behaviour is introduced. Requires fresh Windows MSVC CI.
+- Moved the full per-monitor top-bar render/present operation from `impl MacDockEngine` onto `TopBarPane::render_and_present`. The pane now owns surface sizing, backdrop sync, paint setup, layered-window presentation and its conditional move/show operation. It borrows `SharedGraphicsContext`, `TopBarState` and the monitor backdrop cache; resource lifetimes and the existing no-unnecessary-`SetWindowPos` invariant are preserved. Both live render paths now call the pane method. Requires fresh Windows MSVC CI.
+- Moved the top-bar surface paint operation from `SharedGraphicsContext` onto `TopBarPane`. The pane now owns its Direct2D draw lifecycle, backdrop binding and layout/slot inputs while borrowing the existing shared graphics resources. Updated the live renderer and all-theme regression test to call the pane method. No new graphics device, resource cache or rendering-path behaviour is introduced. Verified by Windows MSVC CI run [48832206306](https://github.com/sayon-coder/menubar/actions/runs/48832206306).
 - Moved the top-bar DirectWrite text formats (`tf_top_bold`, `tf_top_reg`, `tf_pop_left`) out of `TopBarState` and into `SharedGraphicsContext`, where they are created, refreshed and released alongside the DirectWrite resources that own them. The graphics methods no longer mutate `TopBarState`; the top-bar surface and popover renderers now read fonts from the graphics owner. Font sizes, DPI invalidation, fallback selection and drawing order are preserved. Verified by Windows MSVC CI run [48831556090](https://github.com/sayon-coder/menubar/actions/runs/48831556090).
 - Moved `paint_top_bar_surface` from `impl MacDockEngine` onto `SharedGraphicsContext`. The method now receives `TopBarState`, `TopBarPane` and `TopBarPaintContext` explicitly; it no longer reaches through the legacy engine for graphics resources or top-bar text formats. This is a receiver/ownership refactor only; Direct2D drawing, backdrop binding, brush fallback and text-format selection are unchanged.
 - CI follow-up for commit `966f866e702fb560792d3d0f491f93a54107edb3`: Windows MSVC compile found one stale all-theme regression-test call to the removed `eng.paint_top_bar_surface` method. The production renderer already calls `eng.graphics.paint_top_bar_surface`; this follow-up migrates the test call to the new API. The failed run did not reach unit tests; fresh CI is required.
