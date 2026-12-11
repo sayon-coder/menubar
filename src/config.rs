@@ -2342,8 +2342,6 @@ pub struct AppConfig {
     pub top_bar_show_clock: bool,
 
     // Phase 5c: Selectable Dock Motion & Animation Presets
-    pub dock_hover_anim: DockHoverAnim,
-    pub dock_click_anim: DockClickAnim,
     pub dock_idle_anim: DockIdleAnim,
 
     // Phase 6: Modular Per-Widget Hyper-Customization Engine
@@ -2449,109 +2447,6 @@ impl CleanTopBarStyle {
             CleanTopBarStyle::FullWidth => CleanTopBarStyle::Floating,
             CleanTopBarStyle::Floating => CleanTopBarStyle::SplitIslands,
             CleanTopBarStyle::SplitIslands => CleanTopBarStyle::Auto,
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum DockHoverAnim {
-    ClassicWave,
-    SpringLift,
-    TiltPop,
-    RippleGlow,
-    SubtleScale,
-    Off,
-}
-
-impl DockHoverAnim {
-    pub const ALL: [DockHoverAnim; 6] = [
-        DockHoverAnim::ClassicWave,
-        DockHoverAnim::SpringLift,
-        DockHoverAnim::TiltPop,
-        DockHoverAnim::RippleGlow,
-        DockHoverAnim::SubtleScale,
-        DockHoverAnim::Off,
-    ];
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::ClassicWave => "classic_wave",
-            Self::SpringLift => "spring_lift",
-            Self::TiltPop => "tilt_pop",
-            Self::RippleGlow => "ripple_glow",
-            Self::SubtleScale => "subtle_scale",
-            Self::Off => "off",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "spring_lift" | "spring" | "lift" => Self::SpringLift,
-            "tilt_pop" | "tilt" | "pop" => Self::TiltPop,
-            "ripple_glow" | "ripple" | "halo" => Self::RippleGlow,
-            "subtle_scale" | "subtle" | "minimal" => Self::SubtleScale,
-            "off" | "none" => Self::Off,
-            _ => Self::ClassicWave,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::ClassicWave => "Wave Zoom",
-            Self::SpringLift => "Pop Up",
-            Self::TiltPop => "Tilt",
-            Self::RippleGlow => "Glow Ring",
-            Self::SubtleScale => "Spotlight",
-            Self::Off => "Off",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum DockClickAnim {
-    SpringBounce,
-    PulseRipple,
-    SquashPop,
-    DoubleHop,
-    Off,
-}
-
-impl DockClickAnim {
-    pub const ALL: [DockClickAnim; 5] = [
-        DockClickAnim::SpringBounce,
-        DockClickAnim::PulseRipple,
-        DockClickAnim::SquashPop,
-        DockClickAnim::DoubleHop,
-        DockClickAnim::Off,
-    ];
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::SpringBounce => "spring_bounce",
-            Self::PulseRipple => "pulse_ripple",
-            Self::SquashPop => "squash_pop",
-            Self::DoubleHop => "double_hop",
-            Self::Off => "off",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "pulse_ripple" | "pulse" | "ripple" => Self::PulseRipple,
-            "squash_pop" | "squash" | "snap" => Self::SquashPop,
-            "double_hop" | "hop" => Self::DoubleHop,
-            "off" | "none" => Self::Off,
-            _ => Self::SpringBounce,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::SpringBounce => "Bounce",
-            Self::PulseRipple => "Pulse",
-            Self::SquashPop => "Squash",
-            Self::DoubleHop => "Double Hop",
-            Self::Off => "Off",
         }
     }
 }
@@ -4002,8 +3897,6 @@ impl Default for AppConfig {
             top_bar_show_cc: true,
             top_bar_show_clock: true,
 
-            dock_hover_anim: DockHoverAnim::ClassicWave,
-            dock_click_anim: DockClickAnim::SpringBounce,
             dock_idle_anim: DockIdleAnim::ThemeDefault,
 
             w_shelf: DockShelfFrameConfig::default(),
@@ -4198,8 +4091,6 @@ impl AppConfig {
         self.top_bar_show_search = true;
         self.top_bar_show_cc = true;
         self.top_bar_show_clock = true;
-        self.dock_hover_anim = DockHoverAnim::ClassicWave;
-        self.dock_click_anim = DockClickAnim::SpringBounce;
         self.dock_idle_anim = DockIdleAnim::ThemeDefault;
         self.apply_taskbar_theme_preset(cur_theme);
         if keep_super_dock {
@@ -5523,8 +5414,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "top_bar_show_search" => cfg.top_bar_show_search = parse_bool(val),
                 "top_bar_show_cc" => cfg.top_bar_show_cc = parse_bool(val),
                 "top_bar_show_clock" => cfg.top_bar_show_clock = parse_bool(val),
-                "dock_hover_anim" => cfg.dock_hover_anim = DockHoverAnim::from_str(val),
-                "dock_click_anim" => cfg.dock_click_anim = DockClickAnim::from_str(val),
                 "dock_idle_anim" => cfg.dock_idle_anim = DockIdleAnim::from_str(val),
                 "dock_sync_win_pins" => {
                     cfg.dock_sync_win_pins = parse_bool(val);
@@ -5833,8 +5722,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("top_bar_show_search={}\n", b(cfg.top_bar_show_search)));
     out.push_str(&format!("top_bar_show_cc={}\n", b(cfg.top_bar_show_cc)));
     out.push_str(&format!("top_bar_show_clock={}\n", b(cfg.top_bar_show_clock)));
-    out.push_str(&format!("dock_hover_anim={}\n", cfg.dock_hover_anim.as_str()));
-    out.push_str(&format!("dock_click_anim={}\n", cfg.dock_click_anim.as_str()));
     out.push_str(&format!("dock_idle_anim={}\n", cfg.dock_idle_anim.as_str()));
     out.push_str(&format!("dock_sync_win_pins={}\n", b(cfg.dock_sync_win_pins)));
     let dcnt = cfg.mac_dock_pinned.len().min(MAX_PINNED_APPS);
@@ -7311,6 +7198,8 @@ smart_night_start_hour=20
 smart_focus_eco_apps=0
 secondary_dock_edge=left
 mac_dock_dots=1
+dock_hover_anim=tilt_pop
+dock_click_anim=squash_pop
 "#;
         let parsed = parse_config_ini(legacy_ini).expect("legacy INI must remain loadable");
         let saved = serialize_config_ini(&parsed);
@@ -7319,7 +7208,7 @@ mac_dock_dots=1
             "soundscape_track=", "soundscape_volume_pct=", "soundscape_pause_on_media=",
             "soundscape_custom_path=", "secondary_wallpaper_theme=", "smart_rules_enabled=",
             "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
-            "secondary_dock_edge=", "mac_dock_dots=",
+            "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
         ] {
             assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
         }

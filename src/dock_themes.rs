@@ -8648,8 +8648,7 @@ pub unsafe fn draw_dock_slot_fx_styled(
     let card_h_px = (aligned_card_rect.bottom - aligned_card_rect.top).max(1.0);
     let card_min_side = card_w_px.min(card_h_px);
 
-    // Keep clean hover magnification completely free of concentric circular halo/sonic rings
-    // (users who explicitly want concentric hover rings select `DockHoverAnim::RippleGlow`).
+    // Keep clean hover magnification free of concentric circular halo/sonic rings.
     match card_style {
         DockSlotCardStyle::MatchDockIcons => {
             draw_dock_icon_matched_card(
