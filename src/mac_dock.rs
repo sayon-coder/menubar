@@ -1877,110 +1877,46 @@ impl MacDockEngine {
 
 
     pub fn sync_tray_snapshot(&mut self, cc: &CcSnapshot, cfg: &AppConfig) {
-        let osd_active = self
-            .top_bar.vol_osd_until
-            .map(|t| t > Instant::now())
-            .unwrap_or(false);
-        let prev_vol = self.top_bar.tray_vol_pct;
-        let prev_muted = self.top_bar.tray_vol_muted;
-        let prev_wifi = self.top_bar.tray_wifi_on;
-        let prev_sig = self.top_bar.tray_wifi_signal;
-        let next_pct = if osd_active { self.top_bar.tray_vol_pct } else { cc.vol_pct };
-        let vol_changed = prev_vol != next_pct || prev_muted != cc.vol_muted;
-        let net_changed = prev_wifi != cc.wifi_on
-            || self.top_bar.tray_wifi_name != cc.wifi_name
-            || (prev_sig as i16 - cc.wifi_signal as i16).abs() >= 12;
-        let live_input_tag = query_active_input_lang_tag(&self.panes, &self.top_bar.panes);
-        let input_changed = live_input_tag != self.tray_input_tag;
-        if input_changed {
-            self.tray_input_tag = live_input_tag.clone();
-            for s in &mut self.slots {
-                if let DockSlotKind::InputIndicator { tag } = s {
-                    *tag = live_input_tag.clone();
-                }
-            }
-        }
-        let next_bright = if self.top_bar.popover.dragging_bright {
-            self.top_bar.tray_bright_pct
-        } else {
-            cc.bright_pct
-        };
-        let qs_changed = self.top_bar.tray_bt_on != cc.bt_on
-            || self.top_bar.tray_bt_sub != cc.bt_sub
-            || self.top_bar.tray_hot_on != cc.hot_on
-            || self.top_bar.tray_air_on != cc.air_on
-            || self.top_bar.tray_night_on != cc.night_on
-            || self.top_bar.tray_near_on != cc.near_on
-            || self.top_bar.tray_cap_on != cc.cap_on
-            || self.top_bar.tray_bright_pct != next_bright
-            || self.top_bar.tray_wifi_networks != cc.wifi_networks
-            || self.top_bar.tray_wifi_status_msg != cc.wifi_status_msg
-            || self.top_bar.tray_bt_devices != cc.bt_devices
-            || self.top_bar.tray_bt_status_msg != cc.bt_status_msg
-            || self.top_bar.tray_project_topology != cc.project_topology
-            || self.top_bar.tray_audio_outputs != cc.audio_outputs;
-        let changed = vol_changed
-            || net_changed
-            || input_changed
-            || self.top_bar.tray_wifi_signal != cc.wifi_signal
-            || self.top_bar.tray_bat_saver != cc.saver_on;
-        self.top_bar.tray_vol_pct = next_pct;
-        self.top_bar.tray_vol_muted = cc.vol_muted;
-        self.top_bar.tray_wifi_on = cc.wifi_on;
-        self.top_bar.tray_wifi_name = cc.wifi_name.clone();
-        self.top_bar.tray_wifi_signal = cc.wifi_signal;
-        self.top_bar.tray_bt_on = cc.bt_on;
-        self.top_bar.tray_bt_sub = cc.bt_sub.clone();
-        self.top_bar.tray_hot_on = cc.hot_on;
-        self.top_bar.tray_air_on = cc.air_on;
-        self.top_bar.tray_night_on = cc.night_on;
-        self.top_bar.tray_near_on = cc.near_on;
-        self.top_bar.tray_cap_on = cc.cap_on;
-        self.top_bar.tray_bright_pct = next_bright;
-        self.top_bar.tray_wifi_networks = cc.wifi_networks.clone();
-        self.top_bar.tray_wifi_status_msg = cc.wifi_status_msg.clone();
-        self.top_bar.tray_bt_devices = cc.bt_devices.clone();
-        self.top_bar.tray_bt_status_msg = cc.bt_status_msg.clone();
-        self.top_bar.tray_project_topology = cc.project_topology;
-        self.top_bar.tray_audio_outputs = cc.audio_outputs.clone();
-        self.top_bar.tray_bat_saver = cc.saver_on;
+        let (changed, qs_changed) = self.top_bar.apply_cc_snapshot(cc);
 
-        if !self.top_bar.tray_snapshot_inited {
-            self.top_bar.tray_snapshot_inited = true;
-            self.top_bar.tray_anim.seed_volume(self.top_bar.tray_vol_pct, self.top_bar.tray_vol_muted);
-            self.top_bar.tray_anim.seed_net(self.top_bar.tray_wifi_on, self.top_bar.tray_wifi_signal);
+        // Input-language glyphs belong only to the retired bottom-dock layout.
+        // Avoid querying keyboard-layout state in the menu-bar-only product.
+        let input_changed = if cfg.menu_bar_only {
+            false
         } else {
-            if vol_changed {
-                self.top_bar.tray_anim.on_volume_change(
-                    prev_vol,
-                    self.top_bar.tray_vol_pct,
-                    prev_muted,
-                    self.top_bar.tray_vol_muted,
-                    true,
-                );
+            let live_input_tag = query_active_input_lang_tag(&self.panes, &self.top_bar.panes);
+            if live_input_tag == self.tray_input_tag {
+                false
+            } else {
+                self.tray_input_tag = live_input_tag.clone();
+                for slot in &mut self.slots {
+                    if let DockSlotKind::InputIndicator { tag } = slot {
+                        *tag = live_input_tag.clone();
+                    }
+                }
+                true
             }
-            if net_changed || self.top_bar.tray_wifi_signal != prev_sig {
-                self.top_bar.tray_anim.on_net_change(
-                    self.top_bar.tray_wifi_on,
-                    self.top_bar.tray_wifi_signal,
-                    net_changed,
-                );
+        };
+
+        if changed || input_changed {
+            if cfg.menu_bar_only {
+                self.top_bar.mark_dirty_paint();
+            } else {
+                self.mark_dirty_paint();
             }
-        }
-        if changed {
-            self.mark_dirty_paint();
         }
         if (changed || qs_changed) && self.top_bar.popover.visible {
             self.render_top_popover(cfg);
         }
     }
 
-    pub fn sync_audio_bands(&mut self, raw_bands: &[f32; 12]) {
-        let had = self.top_bar.tray_anim.has_audio_vu_energy();
-        let raw_active = raw_bands.iter().any(|&v| v.is_finite() && v > 0.008);
-        self.top_bar.tray_anim.update_audio_vu(raw_bands);
-        if had || raw_active || self.top_bar.tray_anim.has_audio_vu_energy() {
-            self.mark_dirty_paint();
+    pub fn sync_audio_bands(&mut self, raw_bands: &[f32; 12], menu_bar_only: bool) {
+        if self.top_bar.apply_audio_bands(raw_bands) {
+            if menu_bar_only {
+                self.top_bar.mark_dirty_paint();
+            } else {
+                self.mark_dirty_paint();
+            }
         }
     }
 
@@ -1997,15 +1933,11 @@ impl MacDockEngine {
     }
 
     pub fn sync_media_status(&mut self, title: &str, artist: &str, is_playing: bool, cfg: &AppConfig) {
-        let t = title.trim();
-        let a = artist.trim();
-        if self.top_bar.media_title != t || self.top_bar.media_artist != a || self.top_bar.media_playing != is_playing {
-            self.top_bar.media_title = t.to_string();
-            self.top_bar.media_artist = a.to_string();
-            self.top_bar.media_playing = is_playing;
-            if self.top_bar.popover.visible && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
-                self.render_top_popover(cfg);
-            }
+        if self.top_bar.apply_media_status(title, artist, is_playing)
+            && self.top_bar.popover.visible
+            && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
+        {
+            self.render_top_popover(cfg);
         }
     }
 

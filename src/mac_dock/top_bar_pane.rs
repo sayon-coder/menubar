@@ -503,6 +503,122 @@ impl TopBarState {
             ),
         }
     }
+
+
+    pub(super) fn mark_dirty_paint(&mut self) {
+        for pane in &mut self.panes {
+            pane.dirty = true;
+        }
+    }
+
+    /// Applies the latest Windows Quick Settings/system-status snapshot.
+    /// Returns (visible-status-changed, Control-Center-content-changed).
+    pub(super) fn apply_cc_snapshot(&mut self, cc: &CcSnapshot) -> (bool, bool) {
+        let osd_active = self
+            .vol_osd_until
+            .map(|t| t > Instant::now())
+            .unwrap_or(false);
+        let prev_vol = self.tray_vol_pct;
+        let prev_muted = self.tray_vol_muted;
+        let prev_wifi = self.tray_wifi_on;
+        let prev_sig = self.tray_wifi_signal;
+        let next_pct = if osd_active { self.tray_vol_pct } else { cc.vol_pct };
+        let vol_changed = prev_vol != next_pct || prev_muted != cc.vol_muted;
+        let net_changed = prev_wifi != cc.wifi_on
+            || self.tray_wifi_name != cc.wifi_name
+            || (prev_sig as i16 - cc.wifi_signal as i16).abs() >= 12;
+        let next_bright = if self.popover.dragging_bright {
+            self.tray_bright_pct
+        } else {
+            cc.bright_pct
+        };
+        let qs_changed = self.tray_bt_on != cc.bt_on
+            || self.tray_bt_sub != cc.bt_sub
+            || self.tray_hot_on != cc.hot_on
+            || self.tray_air_on != cc.air_on
+            || self.tray_night_on != cc.night_on
+            || self.tray_near_on != cc.near_on
+            || self.tray_cap_on != cc.cap_on
+            || self.tray_bright_pct != next_bright
+            || self.tray_wifi_networks != cc.wifi_networks
+            || self.tray_wifi_status_msg != cc.wifi_status_msg
+            || self.tray_bt_devices != cc.bt_devices
+            || self.tray_bt_status_msg != cc.bt_status_msg
+            || self.tray_project_topology != cc.project_topology
+            || self.tray_audio_outputs != cc.audio_outputs;
+        let changed = vol_changed
+            || net_changed
+            || self.tray_wifi_signal != cc.wifi_signal
+            || self.tray_bat_saver != cc.saver_on;
+
+        self.tray_vol_pct = next_pct;
+        self.tray_vol_muted = cc.vol_muted;
+        self.tray_wifi_on = cc.wifi_on;
+        self.tray_wifi_name = cc.wifi_name.clone();
+        self.tray_wifi_signal = cc.wifi_signal;
+        self.tray_bt_on = cc.bt_on;
+        self.tray_bt_sub = cc.bt_sub.clone();
+        self.tray_hot_on = cc.hot_on;
+        self.tray_air_on = cc.air_on;
+        self.tray_night_on = cc.night_on;
+        self.tray_near_on = cc.near_on;
+        self.tray_cap_on = cc.cap_on;
+        self.tray_bright_pct = next_bright;
+        self.tray_wifi_networks = cc.wifi_networks.clone();
+        self.tray_wifi_status_msg = cc.wifi_status_msg.clone();
+        self.tray_bt_devices = cc.bt_devices.clone();
+        self.tray_bt_status_msg = cc.bt_status_msg.clone();
+        self.tray_project_topology = cc.project_topology;
+        self.tray_audio_outputs = cc.audio_outputs.clone();
+        self.tray_bat_saver = cc.saver_on;
+
+        if !self.tray_snapshot_inited {
+            self.tray_snapshot_inited = true;
+            self.tray_anim.seed_volume(self.tray_vol_pct, self.tray_vol_muted);
+            self.tray_anim.seed_net(self.tray_wifi_on, self.tray_wifi_signal);
+        } else {
+            if vol_changed {
+                self.tray_anim.on_volume_change(
+                    prev_vol,
+                    self.tray_vol_pct,
+                    prev_muted,
+                    self.tray_vol_muted,
+                    true,
+                );
+            }
+            if net_changed || self.tray_wifi_signal != prev_sig {
+                self.tray_anim.on_net_change(
+                    self.tray_wifi_on,
+                    self.tray_wifi_signal,
+                    net_changed,
+                );
+            }
+        }
+        (changed, qs_changed)
+    }
+
+    /// Updates the top-bar audio visualizer envelope and reports whether it needs repainting.
+    pub(super) fn apply_audio_bands(&mut self, raw_bands: &[f32; 12]) -> bool {
+        let had = self.tray_anim.has_audio_vu_energy();
+        let raw_active = raw_bands.iter().any(|&v| v.is_finite() && v > 0.008);
+        self.tray_anim.update_audio_vu(raw_bands);
+        had || raw_active || self.tray_anim.has_audio_vu_energy()
+    }
+
+    pub(super) fn apply_media_status(&mut self, title: &str, artist: &str, is_playing: bool) -> bool {
+        let title = title.trim();
+        let artist = artist.trim();
+        if self.media_title == title
+            && self.media_artist == artist
+            && self.media_playing == is_playing
+        {
+            return false;
+        }
+        self.media_title = title.to_string();
+        self.media_artist = artist.to_string();
+        self.media_playing = is_playing;
+        true
+    }
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {

@@ -1819,7 +1819,7 @@ fn sync_dock_snapshots(state: &mut AppState) {
         } else {
             [0.0; 12]
         };
-        state.mac_dock.sync_audio_bands(&bands);
+        state.mac_dock.sync_audio_bands(&bands, state.config.menu_bar_only);
     }
 
     let ms = state.media_engine.media_snapshot();
