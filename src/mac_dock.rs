@@ -2458,38 +2458,68 @@ impl MacDockEngine {
         if !include_secondary && infos.len() > 1 {
             infos.truncate(1);
         }
+
         let mut old = std::mem::take(&mut self.panes);
         let mut old_top_bars = std::mem::take(&mut self.top_bar.panes);
         let mut old_backdrops = std::mem::take(&mut self.monitor_backdrops);
-        let mut next = Vec::with_capacity(infos.len());
+        let mut next = Vec::with_capacity(if menu_bar_only { 0 } else { infos.len() });
         let mut next_top_bars = Vec::with_capacity(infos.len());
         let mut next_backdrops = Vec::with_capacity(infos.len());
+
         for (idx, mi) in infos.into_iter().enumerate() {
             let is_primary = idx == 0;
-            let existing_pos = old
-                .iter()
-                .position(|p| p.mon_rect == mi.rcMonitor)
-                .or_else(|| if idx == 0 && !old.is_empty() { Some(0) } else { None });
-            let mut pane = if let Some(pos) = existing_pos {
-                old.swap_remove(pos)
+
+            // The standalone menu bar owns monitor identity through TopBarPane. Do not
+            // construct a placeholder DockMonitorPane merely to borrow its RECT/DPI fields.
+            let mut pane = if menu_bar_only {
+                None
             } else {
-                DockMonitorPane::new(mi.rcMonitor, is_primary)
+                let existing_pos = old
+                    .iter()
+                    .position(|p| p.mon_rect == mi.rcMonitor)
+                    .or_else(|| if !old.is_empty() { Some(0) } else { None });
+                Some(if let Some(pos) = existing_pos {
+                    old.swap_remove(pos)
+                } else {
+                    DockMonitorPane::new(mi.rcMonitor, is_primary)
+                })
             };
-            let previous_rect = pane.mon_rect;
+
+            // Prefer the previous TopBarPane monitor identity. The dock pane is only a
+            // fallback when changing from legacy combined mode with no TopBarPane to reuse.
+            let previous_rect = pane
+                .as_ref()
+                .map(|p| p.mon_rect)
+                .or_else(|| {
+                    old_top_bars
+                        .iter()
+                        .find(|p| p.is_primary == is_primary)
+                        .map(|p| p.monitor_rect)
+                })
+                .or_else(|| {
+                    old.iter()
+                        .find(|p| p.is_primary == is_primary)
+                        .map(|p| p.mon_rect)
+                })
+                .unwrap_or(mi.rcMonitor);
+
             let top_bar_pos = old_top_bars
                 .iter()
                 .position(|p| p.monitor_rect == previous_rect)
-                .or_else(|| if idx == 0 && !old_top_bars.is_empty() { Some(0) } else { None });
+                .or_else(|| old_top_bars.iter().position(|p| p.is_primary == is_primary))
+                .or_else(|| if !old_top_bars.is_empty() { Some(0) } else { None });
             let mut top_bar = if let Some(pos) = top_bar_pos {
                 old_top_bars.swap_remove(pos)
             } else {
                 TopBarPane::new()
             };
             top_bar.set_monitor_context(mi.rcMonitor, is_primary);
+
             let backdrop_pos = old_backdrops
                 .iter()
                 .position(|p| p.monitor_rect == previous_rect)
-                .or_else(|| if idx == 0 && !old_backdrops.is_empty() { Some(0) } else { None });
+                .or_else(|| old_backdrops.iter().position(|p| p.monitor_rect == mi.rcMonitor))
+                .or_else(|| if !old_backdrops.is_empty() { Some(0) } else { None });
             let mut monitor_backdrop = if let Some(pos) = backdrop_pos {
                 old_backdrops.swap_remove(pos)
             } else {
@@ -2497,21 +2527,26 @@ impl MacDockEngine {
             };
             monitor_backdrop.monitor_rect = mi.rcMonitor;
 
-            pane.is_primary = is_primary;
-            pane.mon_rect = mi.rcMonitor;
-            if previous_rect != mi.rcMonitor {
-                pane.dirty_paint = true;
-            }
-            if ensure_windows {
-                if !menu_bar_only {
-                    pane.ensure_window(self.hinst, is_primary);
+            if let Some(pane) = pane.as_mut() {
+                pane.is_primary = is_primary;
+                pane.mon_rect = mi.rcMonitor;
+                if previous_rect != mi.rcMonitor {
+                    pane.dirty_paint = true;
                 }
-                pane.update_dpi();
+                if ensure_windows {
+                    pane.ensure_window(self.hinst, is_primary);
+                    pane.update_dpi();
+                }
             }
-            next.push(pane);
+
+            if let Some(pane) = pane {
+                next.push(pane);
+            }
             next_top_bars.push(top_bar);
             next_backdrops.push(monitor_backdrop);
         }
+
+        // Any old dock panes are destroyed when switching into menu-bar-only mode.
         for mut unused in old {
             let was_prim = unused.is_primary;
             unused.destroy(was_prim);
@@ -2522,6 +2557,7 @@ impl MacDockEngine {
         for mut unused in old_backdrops {
             unused.clear();
         }
+
         self.panes = next;
         self.top_bar.panes = next_top_bars;
         self.monitor_backdrops = next_backdrops;
