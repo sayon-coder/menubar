@@ -1558,6 +1558,31 @@ impl MacDockEngine {
         let want_dock = cfg.mac_dock_enabled
             && !cfg.menu_bar_only
             && !cfg.is_dock_all_elements_off();
+        if cfg.menu_bar_only && !self.top_bar.panes.is_empty() {
+            if !want_top_bar {
+                return Vec::new();
+            }
+            let top_edge = match cfg.clean_top_bar_edge {
+                CleanTopBarEdge::Top => crate::taskbar_hide::TaskbarEdge::Top,
+                CleanTopBarEdge::Bottom | CleanTopBarEdge::BottomStacked => {
+                    crate::taskbar_hide::TaskbarEdge::Bottom
+                }
+            };
+            let floating_top = cfg.resolved_clean_top_bar_floating();
+            let reserve_dip = if floating_top { 36.0 } else { 30.0 };
+            return self
+                .top_bar
+                .panes
+                .iter()
+                .map(|top_bar| {
+                    (
+                        top_bar.monitor_rect,
+                        top_edge,
+                        (reserve_dip * top_bar.dpi_u.max(0.75)).ceil() as i32,
+                    )
+                })
+                .collect();
+        }
         if (!want_top_bar && !want_dock) || self.panes.is_empty() {
             return Vec::new();
         }
@@ -1652,12 +1677,17 @@ impl MacDockEngine {
             return Vec::new();
         }
         self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
+        if cfg.menu_bar_only {
+            for top_bar in &mut self.top_bar.panes {
+                let _ = top_bar.ensure_window(self.hinst, top_bar.is_primary);
+                top_bar.update_dpi();
+            }
+            return self.peek_work_area_reserves(cfg);
+        }
         for (index, pane) in self.panes.iter_mut().enumerate() {
             if cfg.is_clean_top_bar_active() {
                 if let Some(top_bar) = self.top_bar.panes.get_mut(index) {
                     top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
-                    let register_shell_hook = cfg.menu_bar_only && top_bar.is_primary;
-                    let _ = top_bar.ensure_window(self.hinst, register_shell_hook);
                     top_bar.update_dpi();
                 }
             }
@@ -2069,6 +2099,16 @@ impl MacDockEngine {
         if !cfg.mac_dock_enabled {
             return;
         }
+        if cfg.menu_bar_only {
+            let now = Instant::now();
+            let top_bar_dirty = self.top_bar.panes.iter().any(|pane| pane.dirty);
+            let refresh_due = now.duration_since(self.last_idle_check) >= Duration::from_millis(240);
+            if self.top_bar.panes.is_empty() || self.dirty_windows || top_bar_dirty || refresh_due {
+                self.last_idle_check = now;
+                self.tick(cfg);
+            }
+            return;
+        }
         let now = Instant::now();
         let (bat_chg, bat_low) = self.dock_tray_shimmer_state(cfg);
         let tray_anim_active =
@@ -2078,7 +2118,6 @@ impl MacDockEngine {
             || self.dirty_windows
             || self.menu_open
             || !self.bounce_until.is_empty()
-            || !self.pop_until.is_empty()
             || !self.flashing_hwnds.is_empty()
             || self.vol_osd_until.is_some()
             || tray_anim_active
@@ -2106,6 +2145,10 @@ impl MacDockEngine {
 
     pub fn force_clock_refresh(&mut self, cfg: &AppConfig) {
         if !self.is_active() {
+            return;
+        }
+        if cfg.menu_bar_only {
+            self.tick(cfg);
             return;
         }
         let bucket = clock_bucket(cfg);
@@ -2140,6 +2183,10 @@ impl MacDockEngine {
     }
 
     fn tick_panes_only(&mut self, cfg: &AppConfig) {
+        if cfg.menu_bar_only {
+            self.tick(cfg);
+            return;
+        }
         let now = Instant::now();
         let dt = (now - self.last_tick).as_secs_f32().clamp(0.004, 0.05);
         self.last_tick = now;
@@ -2222,6 +2269,9 @@ impl MacDockEngine {
 
     pub fn desired_timer_ms_with_fps(&self, cfg: &AppConfig, effective_fps: u32) -> u32 {
         if !cfg.mac_dock_enabled || !self.is_active() {
+            return 0;
+        }
+        if cfg.menu_bar_only {
             return 0;
         }
         let dock_fps = effective_fps.max(AppConfig::MIN_DOCK_FPS);
@@ -3140,22 +3190,32 @@ impl MacDockEngine {
         if !cfg.mac_dock_enabled {
             return;
         }
-        if self.panes.is_empty() {
-            self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
+        if cfg.menu_bar_only {
+            if self.top_bar.panes.is_empty() {
+                self.reconcile_monitors(true, cfg.secondary_display_enabled, true);
+            }
+            if self.top_bar.panes.is_empty() {
+                return;
+            }
+        } else if self.panes.is_empty() {
+            self.reconcile_monitors(true, cfg.secondary_display_enabled, false);
             if self.panes.is_empty() {
                 return;
             }
         }
-        self.telemetry_visible = cfg.w_hud.mode == HudWingMode::AlwaysEnabled
-            || (cfg.w_hud.mode == HudWingMode::InheritTheme
-                && resolve_shelf_spec(cfg).layout == DockLayoutKind::HudConsoleDeck)
-            || cfg.w_tray.net_style == TrayNetMeterStyle::LiveThroughputText;
+        self.telemetry_visible = !cfg.menu_bar_only
+            && (cfg.w_hud.mode == HudWingMode::AlwaysEnabled
+                || (cfg.w_hud.mode == HudWingMode::InheritTheme
+                    && resolve_shelf_spec(cfg).layout == DockLayoutKind::HudConsoleDeck)
+                || cfg.w_tray.net_style == TrayNetMeterStyle::LiveThroughputText);
         let now = Instant::now();
         let dt = (now - self.last_tick).as_secs_f32().clamp(0.004, 0.05);
         self.last_tick = now;
-        let has_flashes = !self.flashing_hwnds.is_empty();
-        let any_hover = cfg.tb_hover_react && self.panes.iter().any(|p| p.hover_mix > 0.01);
-        let ambient_live = is_ambient_animated_cfg(cfg);
+        let has_flashes = !cfg.menu_bar_only && !self.flashing_hwnds.is_empty();
+        let any_hover = !cfg.menu_bar_only
+            && cfg.tb_hover_react
+            && self.panes.iter().any(|p| p.hover_mix > 0.01);
+        let ambient_live = !cfg.menu_bar_only && is_ambient_animated_cfg(cfg);
         if any_hover || ambient_live || has_flashes {
             self.dock_anim_phase = (self.dock_anim_phase + dt * 1.45) % 628.3185;
             if ambient_live || has_flashes {
@@ -3181,7 +3241,7 @@ impl MacDockEngine {
             }
         }
         let (bat_chg, bat_low) = self.dock_tray_shimmer_state(cfg);
-        if self.tray_anim.step(
+        if !cfg.menu_bar_only && self.tray_anim.step(
             dt,
             self.tray_vol_muted,
             bat_chg,
@@ -3230,68 +3290,92 @@ impl MacDockEngine {
         let mut pt = POINT::default();
         let got_cursor = unsafe { GetCursorPos(&mut pt).is_ok() };
 
-        // Purge expired bounce/pop timers cleanly after panes have sampled them on previous frames
-        let mut panes = std::mem::take(&mut self.panes);
-        let mut top_bar_panes = std::mem::take(&mut self.top_bar.panes);
-        let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
-        for (index, pane) in panes.iter_mut().enumerate() {
-            let pcfg = pane_effective_config(cfg, pane.is_primary);
-            let top_bar_shown = top_bar_panes
-                .get(index)
-                .map(|top_bar| top_bar.shown)
-                .unwrap_or(false);
-            if let Some(monitor_backdrop) = monitor_backdrops.get_mut(index) {
-                if !cfg.menu_bar_only {
-                    self.tick_pane(
-                        pane,
-                        top_bar_shown,
-                        &mut monitor_backdrop.backdrop,
-                        &pcfg,
-                        pt,
-                        got_cursor,
-                        dt,
-                        now,
-                    );
-                }
-                if let Some(top_bar) = top_bar_panes.get_mut(index) {
-                    top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+        // The standalone product ticks only TopBarPane + its independent monitor backdrop.
+        if cfg.menu_bar_only {
+            let mut top_bar_panes = std::mem::take(&mut self.top_bar.panes);
+            let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
+            for (index, top_bar) in top_bar_panes.iter_mut().enumerate() {
+                if let Some(monitor_backdrop) = monitor_backdrops.get_mut(index) {
                     self.tick_top_bar_pane(
                         top_bar,
                         &mut monitor_backdrop.backdrop,
-                        &pcfg,
+                        cfg,
                         pt,
                         got_cursor,
                     );
-                }
-            } else {
-                let mut fallback_backdrop = MonitorBackdropCache::new();
-                if !cfg.menu_bar_only {
-                    self.tick_pane(
-                        pane,
-                        top_bar_shown,
-                        &mut fallback_backdrop,
-                        &pcfg,
-                        pt,
-                        got_cursor,
-                        dt,
-                        now,
-                    );
-                }
-                if let Some(top_bar) = top_bar_panes.get_mut(index) {
-                    top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                } else {
+                    let mut fallback_backdrop = MonitorBackdropCache::new();
                     self.tick_top_bar_pane(
                         top_bar,
                         &mut fallback_backdrop,
-                        &pcfg,
+                        cfg,
                         pt,
                         got_cursor,
                     );
                 }
             }
+            self.top_bar.panes = top_bar_panes;
+            self.monitor_backdrops = monitor_backdrops;
+        } else {
+            // Combined legacy dock + menu-bar path.
+            let mut panes = std::mem::take(&mut self.panes);
+            let mut top_bar_panes = std::mem::take(&mut self.top_bar.panes);
+            let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
+            for (index, pane) in panes.iter_mut().enumerate() {
+                let pcfg = pane_effective_config(cfg, pane.is_primary);
+                let top_bar_shown = top_bar_panes
+                    .get(index)
+                    .map(|top_bar| top_bar.shown)
+                    .unwrap_or(false);
+                if let Some(monitor_backdrop) = monitor_backdrops.get_mut(index) {
+                    self.tick_pane(
+                        pane,
+                        top_bar_shown,
+                        &mut monitor_backdrop.backdrop,
+                        &pcfg,
+                        pt,
+                        got_cursor,
+                        dt,
+                        now,
+                    );
+                    if let Some(top_bar) = top_bar_panes.get_mut(index) {
+                        top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                        self.tick_top_bar_pane(
+                            top_bar,
+                            &mut monitor_backdrop.backdrop,
+                            &pcfg,
+                            pt,
+                            got_cursor,
+                        );
+                    }
+                } else {
+                    let mut fallback_backdrop = MonitorBackdropCache::new();
+                    self.tick_pane(
+                        pane,
+                        top_bar_shown,
+                        &mut fallback_backdrop,
+                        &pcfg,
+                        pt,
+                        got_cursor,
+                        dt,
+                        now,
+                    );
+                    if let Some(top_bar) = top_bar_panes.get_mut(index) {
+                        top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                        self.tick_top_bar_pane(
+                            top_bar,
+                            &mut fallback_backdrop,
+                            &pcfg,
+                            pt,
+                            got_cursor,
+                        );
+                    }
+                }
+            }
+            self.panes = panes;
+            self.top_bar.panes = top_bar_panes;
+            self.monitor_backdrops = monitor_backdrops;
         }
-        self.panes = panes;
-        self.top_bar.panes = top_bar_panes;
-        self.monitor_backdrops = monitor_backdrops;
         self.bounce_until.retain(|_, &mut t| t > now);
         self.pop_until.retain(|_, &mut t| t > now);
     }
@@ -21858,6 +21942,26 @@ mod tests {
         let sec = pane_effective_config(&cfg, false);
         assert_eq!(sec.mac_dock_edge, MacDockEdge::Left);
         assert!(matches!(sec, std::borrow::Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn menu_bar_work_area_reserve_uses_top_bar_state_without_dock_panes() {
+        let mut eng = MacDockEngine::new(HINSTANCE::default());
+        let monitor = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let mut top_bar = TopBarPane::new();
+        top_bar.set_monitor_context(monitor, true);
+        top_bar.dpi_u = 1.0;
+        eng.top_bar.panes.push(top_bar);
+
+        let cfg = AppConfig::default();
+        assert!(cfg.menu_bar_only);
+        assert!(eng.panes.is_empty());
+
+        let reserves = eng.peek_work_area_reserves(&cfg);
+        assert_eq!(reserves.len(), 1);
+        assert_eq!(reserves[0].0, monitor);
+        assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
+        assert!((24..=42).contains(&reserves[0].2));
     }
 
     #[test]
