@@ -2957,11 +2957,11 @@ impl MacDockEngine {
         self.dirty_windows = false;
         self.last_full_sync = Instant::now();
         self.last_clock_bucket = clock_bucket(cfg);
-        self.telemetry_visible = cfg.w_hud.mode == HudWingMode::AlwaysEnabled
-            || (cfg.w_hud.mode == HudWingMode::InheritTheme
-                && resolve_shelf_spec(cfg).layout == DockLayoutKind::HudConsoleDeck)
-            || cfg.w_tray.net_style == TrayNetMeterStyle::LiveThroughputText;
-        self.poll_trash_count();
+        self.telemetry_visible = !cfg.menu_bar_only
+            && (cfg.w_hud.mode == HudWingMode::AlwaysEnabled
+                || (cfg.w_hud.mode == HudWingMode::InheritTheme
+                    && resolve_shelf_spec(cfg).layout == DockLayoutKind::HudConsoleDeck)
+                || cfg.w_tray.net_style == TrayNetMeterStyle::LiveThroughputText);
 
         let mut pwr = SYSTEM_POWER_STATUS::default();
         if unsafe { GetSystemPowerStatus(&mut pwr).is_ok() } {
@@ -2986,37 +2986,17 @@ impl MacDockEngine {
             }
         }
 
-        let running_wins = collect_running_windows(&mut self.proc_cache, &mut self.hwnd_aumid_cache);
         let fg_hwnd = unsafe { GetForegroundWindow() };
-        let fg_raw = fg_hwnd.0 as isize;
-        let alive_hwnds: HashSet<isize> = running_wins.iter().map(|w| w.hwnd.0 as isize).collect();
-        self.flashing_hwnds
-            .retain(|raw| *raw != fg_raw && alive_hwnds.contains(raw));
-        self.hwnd_aumid_cache.retain(|raw, _| alive_hwnds.contains(raw));
-
-        let mut fg_name = String::new();
-        for w in &running_wins {
-            if w.hwnd == fg_hwnd {
-                let p = pretty_app_name(&w.exe_path, &w.title, &w.aumid);
-                let wt = w.title.trim();
-                fg_name = if !wt.is_empty() && !wt.eq_ignore_ascii_case(&p) {
-                    format!("{} - {}", p, wt)
-                } else {
-                    p
-                };
-                break;
-            }
-        }
-        if fg_name.is_empty() {
-            fg_name = "Desktop".to_string();
-        }
-        self.fg_full_title = fg_name.clone();
-        self.fg_app_title = truncate_title(&fg_name, 22);
-
-        // AutumnBar keeps the shared monitor panes for the top menu bar, but it must never
-        // build bottom-dock slots, resolve pinned shortcuts, or retain per-slot dock animation
-        // state. The early return is after foreground-app discovery because the top bar uses it.
         if cfg.menu_bar_only {
+            let foreground = collect_foreground_window(
+                fg_hwnd,
+                &mut self.proc_cache,
+                &mut self.hwnd_aumid_cache,
+            );
+            let fg_name = foreground_app_full_title(foreground.as_ref());
+            self.fg_full_title = fg_name.clone();
+            self.fg_app_title = truncate_title(&fg_name, 22);
+
             let changed = !self.slots.is_empty() || !self.slot_keys.is_empty();
             self.slots.clear();
             self.slot_keys.clear();
@@ -3024,6 +3004,7 @@ impl MacDockEngine {
             self.bounce_until.clear();
             self.pop_until.clear();
             self.pinned_drag = None;
+            self.flashing_hwnds.clear();
             for pane in &mut self.panes {
                 pane.cur_scales.clear();
                 pane.slot_expands.clear();
@@ -3031,6 +3012,19 @@ impl MacDockEngine {
             self.telemetry_visible = false;
             return changed;
         }
+
+        self.poll_trash_count();
+        let running_wins = collect_running_windows(&mut self.proc_cache, &mut self.hwnd_aumid_cache);
+        let fg_raw = fg_hwnd.0 as isize;
+        let alive_hwnds: HashSet<isize> = running_wins.iter().map(|w| w.hwnd.0 as isize).collect();
+        self.flashing_hwnds
+            .retain(|raw| *raw != fg_raw && alive_hwnds.contains(raw));
+        self.hwnd_aumid_cache.retain(|raw, _| alive_hwnds.contains(raw));
+
+        let foreground = running_wins.iter().find(|window| window.hwnd == fg_hwnd);
+        let fg_name = foreground_app_full_title(foreground);
+        self.fg_full_title = fg_name.clone();
+        self.fg_app_title = truncate_title(&fg_name, 22);
 
         let mut pinned_slots: Vec<DockSlotKind> = Vec::with_capacity(cfg.mac_dock_pinned.len());
         let mut matched_win_hwnds: HashSet<isize> = HashSet::new();
@@ -11511,6 +11505,19 @@ fn pretty_app_name(exe_path: &str, title: &str, aumid: &str) -> String {
     }
 }
 
+fn foreground_app_full_title(win: Option<&WinEntry>) -> String {
+    let Some(win) = win else {
+        return "Desktop".to_string();
+    };
+    let app_name = pretty_app_name(&win.exe_path, &win.title, &win.aumid);
+    let title = win.title.trim();
+    if !title.is_empty() && !title.eq_ignore_ascii_case(&app_name) {
+        format!("{} - {}", app_name, title)
+    } else {
+        app_name
+    }
+}
+
 fn is_explorer_folder_window(hwnd: HWND) -> bool {
     let mut cls = [0u16; 64];
     let len = unsafe { GetClassNameW(hwnd, &mut cls) };
@@ -11631,6 +11638,163 @@ fn resolve_uwp_child(frame_hwnd: HWND, frame_pid: u32) -> Option<(HWND, u32, Str
         );
     }
     ctx.found
+}
+
+fn collect_foreground_window(
+    hwnd: HWND,
+    proc_cache: &mut HashMap<u32, (String, String)>,
+    hwnd_aumid_cache: &mut HashMap<isize, String>,
+) -> Option<WinEntry> {
+    if hwnd.0.is_null() || !unsafe { IsWindow(Some(hwnd)).as_bool() }
+        || !unsafe { IsWindowVisible(hwnd).as_bool() }
+    {
+        return None;
+    }
+    if proc_cache.len() > 128 {
+        proc_cache.clear();
+    }
+    if hwnd_aumid_cache.len() > 256 {
+        hwnd_aumid_cache.clear();
+    }
+
+    unsafe {
+        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+        const WS_EX_TOOLWINDOW_FLAG: u32 = 0x0000_0080;
+        const WS_EX_APPWINDOW_FLAG: u32 = 0x0004_0000;
+        const WS_EX_NOACTIVATE_FLAG: u32 = 0x0800_0000;
+        if (ex & WS_EX_TOOLWINDOW_FLAG) != 0 {
+            return None;
+        }
+        if (ex & WS_EX_NOACTIVATE_FLAG) != 0 && (ex & WS_EX_APPWINDOW_FLAG) == 0 {
+            return None;
+        }
+        let owner = GetWindow(hwnd, GW_OWNER).unwrap_or_default();
+        if !owner.0.is_null() && (ex & WS_EX_APPWINDOW_FLAG) == 0 {
+            return None;
+        }
+        let mut cloaked = 0u32;
+        if DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            &mut cloaked as *mut u32 as *mut c_void,
+            size_of::<u32>() as u32,
+        )
+        .is_ok()
+            && cloaked != 0
+        {
+            return None;
+        }
+        if !IsIconic(hwnd).as_bool() {
+            let mut rc = RECT::default();
+            if GetWindowRect(hwnd, &mut rc).is_err()
+                || (rc.right - rc.left) <= 2
+                || (rc.bottom - rc.top) <= 2
+            {
+                return None;
+            }
+        }
+
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == 0 || pid == std::process::id() {
+            return None;
+        }
+
+        let mut cls_buf = [0u16; 96];
+        let cls_len = GetClassNameW(hwnd, &mut cls_buf);
+        let cls = if cls_len > 0 {
+            String::from_utf16_lossy(&cls_buf[..cls_len as usize])
+        } else {
+            String::new()
+        };
+        if matches!(
+            cls.as_str(),
+            "Progman"
+                | "WorkerW"
+                | "Shell_TrayWnd"
+                | "Shell_SecondaryTrayWnd"
+                | "Windows.UI.Core.CoreWindow"
+                | "ApplicationManager_DesktopShellWindow"
+                | "ForegroundStaging"
+        ) {
+            return None;
+        }
+
+        let title_len = GetWindowTextLengthW(hwnd);
+        if title_len <= 0 {
+            return None;
+        }
+        let mut title_buf = vec![0u16; (title_len as usize).saturating_add(2)];
+        let got = GetWindowTextW(hwnd, &mut title_buf);
+        let title = if got > 0 {
+            String::from_utf16_lossy(&title_buf[..got as usize]).trim().to_string()
+        } else {
+            String::new()
+        };
+        if title.is_empty() {
+            return None;
+        }
+
+        let (mut exe_path, mut aumid) = if let Some((cached_exe, cached_aumid)) = proc_cache.get(&pid) {
+            (cached_exe.clone(), cached_aumid.clone())
+        } else {
+            let exe = query_process_exe(pid);
+            let app_id = query_process_aumid(pid);
+            if !exe.is_empty() || !app_id.is_empty() {
+                proc_cache.insert(pid, (exe.clone(), app_id.clone()));
+            }
+            (exe, app_id)
+        };
+
+        let hwnd_raw = hwnd.0 as isize;
+        let mut icon_hwnd = hwnd;
+        if canonical_exe_name(&exe_path) == "applicationframehost.exe" {
+            let window_aumid = if let Some(cached) = hwnd_aumid_cache.get(&hwnd_raw) {
+                cached.clone()
+            } else {
+                let value = query_window_aumid(hwnd);
+                hwnd_aumid_cache.insert(hwnd_raw, value.clone());
+                value
+            };
+            if !window_aumid.is_empty() {
+                aumid = window_aumid;
+            }
+            if let Some((child_hwnd, child_pid, child_exe)) = resolve_uwp_child(hwnd, pid) {
+                exe_path = child_exe;
+                icon_hwnd = child_hwnd;
+                if aumid.is_empty() {
+                    aumid = query_process_aumid(child_pid);
+                }
+            } else if !aumid.is_empty() {
+                exe_path = format!("shell:AppsFolder\\{}", aumid);
+            } else if title.eq_ignore_ascii_case("settings") {
+                exe_path = r"C:\Windows\ImmersiveControlPanel\SystemSettings.exe".to_string();
+                aumid = "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel".to_string();
+            } else {
+                exe_path.clear();
+            }
+        } else if aumid.is_empty() {
+            aumid = if let Some(cached) = hwnd_aumid_cache.get(&hwnd_raw) {
+                cached.clone()
+            } else {
+                let value = query_window_aumid(hwnd);
+                hwnd_aumid_cache.insert(hwnd_raw, value.clone());
+                value
+            };
+        }
+        if canonical_exe_name(&exe_path) == "textinputhost.exe" {
+            return None;
+        }
+
+        Some(WinEntry {
+            hwnd,
+            title,
+            exe_path,
+            aumid,
+            icon_hwnd,
+            is_iconic: IsIconic(hwnd).as_bool(),
+        })
+    }
 }
 
 fn collect_running_windows(

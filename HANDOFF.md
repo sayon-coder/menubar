@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `07c5c1c2595b0c1fe9298eb02dd89a56b94c0006`
-- Workflow run: [48764762176](https://github.com/sayon-coder/menubar/actions/runs/48764762176)
+- Commit: `d0c17af2b6e1620c0670c2dc4c2b6caaa9150ecb`
+- Workflow run: [48765668730](https://github.com/sayon-coder/menubar/actions/runs/48765668730)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests only. The current no-dock-window and top-bar ShellHook routing change requires a fresh Windows CI run. No interactive Windows smoke test has yet been performed.
+This verifies compilation and automated tests only. The foreground-only app discovery change requires a fresh Windows CI run. No interactive Windows smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -69,6 +69,7 @@ This verifies compilation and automated tests only. The current no-dock-window a
 
 ## Progress in this continuation
 
+- Menu Bar Edition now resolves only the foreground window when refreshing the active-app label. It no longer polls the Recycle Bin, enumerates every visible top-level window, constructs a full `WinEntry` inventory, or retains dock flashing state. A new foreground-only resolver preserves the existing shell/AUMID and ApplicationFrameHost child-resolution rules; the shared title formatter keeps identical menu-bar label formatting. Battery status polling remains because the top bar displays it. Added a regression test for the title formatter. This performance change requires fresh Windows CI.
 - Menu Bar Edition no longer creates dormant bottom-dock monitor HWNDs in `reconcile_monitors`. The primary `TopBarPane` now owns ShellHook registration, and the dedicated top-bar WndProc dispatches those messages to the existing active-window/app-title refresh path. Dock mode retains its original ShellHook registration on the dock HWND. `DockMonitorPane::update_dpi` falls back to the top-bar HWND when the dock HWND is absent; top-bar windows are ensured before top-bar geometry and work-area reservations so per-monitor DPI remains correct. This removes one unused HWND per display from the menu-bar-only product without removing active-app detection. Requires fresh Windows CI.
 - CI test follow-up: updated the Wi-Fi popover click regression test to call the newly separated `handle_top_bar_lbutton_up` method instead of the now dock-only `handle_lbutton_up`. This preserves the actual popover test coverage and aligns its call with the new WndProc path.
 - Split the active top-bar input methods from dock input methods inside `MacDockEngine`. Top-bar/popover hit-testing, cursor selection, mouse move/leave, left-button down/up, mouse wheel and right-button-up now have dedicated `handle_top_bar_*` methods. The former `handle_*` methods retain only bottom-dock fallback logic. The dedicated WndProc now calls only the top-bar methods; dock middle-click, pin-drop and press-cancel paths are no longer dispatched to menu-bar windows.
@@ -128,7 +129,7 @@ This verifies compilation and automated tests only. The current no-dock-window a
 ## Remaining work — recommended order
 
 1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle, selectable hover/click animation modes, dock auto-hide modes, Explorer pin sync, Taskband pin discovery and persisted bottom-dock pin keys are now removed. The in-memory legacy pin vector remains only to compile the dormant dock handlers until engine extraction. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
-2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Per-monitor top-bar window, surface, acrylic backdrop, geometry, slots and pointer state have been isolated into `TopBarPane`; top-bar/popover input methods and WndProc routing are now distinct from dock input paths. In Menu Bar Edition, dormant bottom-dock HWND creation is skipped and the primary top-bar HWND receives ShellHook notifications. Next remove bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The `menu_bar_only` early-return is still a runtime guard for shared logic, not complete source extraction.
+2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Per-monitor top-bar state, lifecycle, pointer handling and WndProc routing are separated from dock input paths. In Menu Bar Edition, dormant bottom-dock HWND creation is skipped; the primary top-bar HWND receives ShellHook notifications; refreshes now query only the foreground window rather than enumerating all visible app windows or polling the Recycle Bin. Next remove remaining bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The `menu_bar_only` fast path has more source separation, but the shared engine and legacy dock renderer are not fully extracted yet.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Native taskbar mode scheduling, auto-hide and hide/peek APIs are removed. Keep the small Drop recovery guard, top-bar work-area reservations, emergency restoration, watchdog and clean shutdown. This helper is now trimmed to its recovery/work-area responsibilities.
 5. **Reduce `AppConfig` to the AutumnBar schema.** Remove dead dock pin/layout/thumbnail/animation and old native taskbar settings. Keep backward-compatible reading/migration so existing users do not lose working settings. Keep the existing data directory.
