@@ -416,6 +416,36 @@ pub(super) struct TopBarState {
     pub(super) tf_top_bold: Option<IDWriteTextFormat>,
     pub(super) tf_top_reg: Option<IDWriteTextFormat>,
     pub(super) tf_pop_left: Option<IDWriteTextFormat>,
+
+    // Live Windows system status consumed by the top bar and Control Center.
+    pub(super) tray_vol_pct: u8,
+    pub(super) tray_vol_muted: bool,
+    pub(super) tray_wifi_on: bool,
+    pub(super) tray_wifi_name: String,
+    pub(super) tray_wifi_signal: u8,
+    pub(super) tray_bt_on: bool,
+    pub(super) tray_bt_sub: String,
+    pub(super) tray_hot_on: bool,
+    pub(super) tray_air_on: bool,
+    pub(super) tray_night_on: bool,
+    pub(super) tray_near_on: bool,
+    pub(super) tray_cap_on: bool,
+    pub(super) tray_bright_pct: u8,
+    pub(super) tray_wifi_networks: Vec<WifiNetworkItem>,
+    pub(super) tray_wifi_status_msg: String,
+    pub(super) tray_bt_devices: Vec<BtDeviceItem>,
+    pub(super) tray_bt_status_msg: String,
+    pub(super) tray_project_topology: ProjectTopology,
+    pub(super) tray_audio_outputs: Vec<AudioOutputDevice>,
+    pub(super) tray_bat_pct: Option<u8>,
+    pub(super) tray_bat_charging: bool,
+    pub(super) tray_bat_saver: bool,
+    pub(super) tray_snapshot_inited: bool,
+    pub(super) tray_bat_inited: bool,
+    pub(super) tray_anim: TrayAnimState,
+    pub(super) vol_osd_until: Option<Instant>,
+    pub(super) wheel_accum: i32,
+    pub(super) wheel_last_at: Option<Instant>,
 }
 
 impl TopBarState {
@@ -426,6 +456,34 @@ impl TopBarState {
             tf_top_bold: None,
             tf_top_reg: None,
             tf_pop_left: None,
+            tray_vol_pct: 50,
+            tray_vol_muted: false,
+            tray_wifi_on: true,
+            tray_wifi_name: "Wi-Fi".to_string(),
+            tray_wifi_signal: 85,
+            tray_bt_on: true,
+            tray_bt_sub: "Devices".to_string(),
+            tray_hot_on: false,
+            tray_air_on: false,
+            tray_night_on: false,
+            tray_near_on: false,
+            tray_cap_on: false,
+            tray_bright_pct: 75,
+            tray_wifi_networks: Vec::new(),
+            tray_wifi_status_msg: String::new(),
+            tray_bt_devices: Vec::new(),
+            tray_bt_status_msg: String::new(),
+            tray_project_topology: ProjectTopology::PcOnly,
+            tray_audio_outputs: Vec::new(),
+            tray_bat_pct: None,
+            tray_bat_charging: false,
+            tray_bat_saver: false,
+            tray_snapshot_inited: false,
+            tray_bat_inited: false,
+            tray_anim: TrayAnimState::default(),
+            vol_osd_until: None,
+            wheel_accum: 0,
+            wheel_last_at: None,
         }
     }
 }
@@ -658,18 +716,18 @@ impl super::MacDockEngine {
 
         let clock_label = format_top_bar_clock(cfg);
         let fg_app = self.top_bar_app_name();
-        let net_is_wifi = !self.tray_wifi_name.eq_ignore_ascii_case("ethernet");
+        let net_is_wifi = !self.top_bar.tray_wifi_name.eq_ignore_ascii_case("ethernet");
         let info_for_layout = CleanTopBarRenderInfo {
             fg_app_name: &fg_app,
             clock_label: &clock_label,
-            vol_pct: self.tray_vol_pct,
-            vol_muted: self.tray_vol_muted,
-            net_connected: self.tray_wifi_on,
+            vol_pct: self.top_bar.tray_vol_pct,
+            vol_muted: self.top_bar.tray_vol_muted,
+            net_connected: self.top_bar.tray_wifi_on,
             net_wifi: net_is_wifi,
-            net_strength: self.tray_wifi_signal,
-            bat_pct: self.tray_bat_pct,
-            bat_charging: self.tray_bat_charging,
-            bat_saver: self.tray_bat_saver,
+            net_strength: self.top_bar.tray_wifi_signal,
+            bat_pct: self.top_bar.tray_bat_pct,
+            bat_charging: self.top_bar.tray_bat_charging,
+            bat_saver: self.top_bar.tray_bat_saver,
             hovered: top_bar.hovered,
             pressed: top_bar.pressed,
             floating,
@@ -738,13 +796,13 @@ impl super::MacDockEngine {
         cfg.w_apps.label_font_size_px.hash(&mut h);
         clock_label.hash(&mut h);
         fg_app.hash(&mut h);
-        self.tray_vol_pct.hash(&mut h);
-        self.tray_vol_muted.hash(&mut h);
-        self.tray_wifi_on.hash(&mut h);
-        self.tray_wifi_signal.hash(&mut h);
-        self.tray_bat_pct.hash(&mut h);
-        self.tray_bat_charging.hash(&mut h);
-        self.tray_bat_saver.hash(&mut h);
+        self.top_bar.tray_vol_pct.hash(&mut h);
+        self.top_bar.tray_vol_muted.hash(&mut h);
+        self.top_bar.tray_wifi_on.hash(&mut h);
+        self.top_bar.tray_wifi_signal.hash(&mut h);
+        self.top_bar.tray_bat_pct.hash(&mut h);
+        self.top_bar.tray_bat_charging.hash(&mut h);
+        self.top_bar.tray_bat_saver.hash(&mut h);
         (next_hov.map(|x| x as u8)).hash(&mut h);
         (top_bar.pressed.map(|x| x as u8)).hash(&mut h);
         win_rect.left.hash(&mut h);
@@ -824,18 +882,18 @@ impl super::MacDockEngine {
         }
         let clock_label = format_top_bar_clock(cfg);
         let fg_app = self.top_bar_app_name();
-        let net_is_wifi = !self.tray_wifi_name.eq_ignore_ascii_case("ethernet");
+        let net_is_wifi = !self.top_bar.tray_wifi_name.eq_ignore_ascii_case("ethernet");
         let info = CleanTopBarRenderInfo {
             fg_app_name: &fg_app,
             clock_label: &clock_label,
-            vol_pct: self.tray_vol_pct,
-            vol_muted: self.tray_vol_muted,
-            net_connected: self.tray_wifi_on,
+            vol_pct: self.top_bar.tray_vol_pct,
+            vol_muted: self.top_bar.tray_vol_muted,
+            net_connected: self.top_bar.tray_wifi_on,
             net_wifi: net_is_wifi,
-            net_strength: self.tray_wifi_signal,
-            bat_pct: self.tray_bat_pct,
-            bat_charging: self.tray_bat_charging,
-            bat_saver: self.tray_bat_saver,
+            net_strength: self.top_bar.tray_wifi_signal,
+            bat_pct: self.top_bar.tray_bat_pct,
+            bat_charging: self.top_bar.tray_bat_charging,
+            bat_saver: self.top_bar.tray_bat_saver,
             hovered: top_bar.hovered,
             pressed: top_bar.pressed,
             floating,
@@ -1069,20 +1127,20 @@ impl super::MacDockEngine {
         let u = self.top_bar.popover.dpi_u;
         let (vis_items, radio_on) = match (self.top_bar.popover.kind, self.top_bar.popover.cc_page) {
             (TopBarPopoverKind::ControlCenter, ControlCenterPage::Wifi) => {
-                let start = self.top_bar.popover.cc_scroll.min(self.tray_wifi_networks.len());
-                (self.tray_wifi_networks.len().saturating_sub(start), self.tray_wifi_on)
+                let start = self.top_bar.popover.cc_scroll.min(self.top_bar.tray_wifi_networks.len());
+                (self.top_bar.tray_wifi_networks.len().saturating_sub(start), self.top_bar.tray_wifi_on)
             }
             (TopBarPopoverKind::ControlCenter, ControlCenterPage::Bluetooth) => {
-                let start = self.top_bar.popover.cc_scroll.min(self.tray_bt_devices.len());
-                (self.tray_bt_devices.len().saturating_sub(start), self.tray_bt_on)
+                let start = self.top_bar.popover.cc_scroll.min(self.top_bar.tray_bt_devices.len());
+                (self.top_bar.tray_bt_devices.len().saturating_sub(start), self.top_bar.tray_bt_on)
             }
             (TopBarPopoverKind::ControlCenter, ControlCenterPage::Audio) => {
-                let start = self.top_bar.popover.cc_scroll.min(self.tray_audio_outputs.len());
-                (self.tray_audio_outputs.len().saturating_sub(start), true)
+                let start = self.top_bar.popover.cc_scroll.min(self.top_bar.tray_audio_outputs.len());
+                (self.top_bar.tray_audio_outputs.len().saturating_sub(start), true)
             }
             (TopBarPopoverKind::ControlCenter, ControlCenterPage::Cast) => {
                 let cnt = self
-                    .tray_bt_devices
+                    .top_bar.tray_bt_devices
                     .iter()
                     .filter(|d| d.kind == BtDeviceKind::Audio)
                     .count();
@@ -1155,31 +1213,31 @@ impl super::MacDockEngine {
             cc_page: self.top_bar.popover.cc_page,
             qs_vis,
             cc_scroll: self.top_bar.popover.cc_scroll,
-            wifi_on: self.tray_wifi_on,
-            wifi_name: &self.tray_wifi_name,
-            wifi_signal: self.tray_wifi_signal,
-            wifi_networks: &self.tray_wifi_networks,
-            wifi_status_msg: &self.tray_wifi_status_msg,
+            wifi_on: self.top_bar.tray_wifi_on,
+            wifi_name: &self.top_bar.tray_wifi_name,
+            wifi_signal: self.top_bar.tray_wifi_signal,
+            wifi_networks: &self.top_bar.tray_wifi_networks,
+            wifi_status_msg: &self.top_bar.tray_wifi_status_msg,
             wifi_pass_ssid: self.top_bar.popover.wifi_pass_ssid.as_deref(),
             wifi_pass_buf: &self.top_bar.popover.wifi_pass_buf,
             wifi_pass_reveal: self.top_bar.popover.wifi_pass_reveal,
-            bt_on: self.tray_bt_on,
-            bt_sub: &self.tray_bt_sub,
-            bt_devices: &self.tray_bt_devices,
-            bt_status_msg: &self.tray_bt_status_msg,
-            project_topology: self.tray_project_topology,
-            audio_outputs: &self.tray_audio_outputs,
-            hot_on: self.tray_hot_on,
-            air_on: self.tray_air_on,
-            night_on: self.tray_night_on,
-            near_on: self.tray_near_on,
-            cap_on: self.tray_cap_on,
-            bright_pct: self.tray_bright_pct,
-            vol_pct: self.tray_vol_pct,
-            vol_muted: self.tray_vol_muted,
-            bat_pct: self.tray_bat_pct,
-            bat_charging: self.tray_bat_charging,
-            bat_saver: self.tray_bat_saver,
+            bt_on: self.top_bar.tray_bt_on,
+            bt_sub: &self.top_bar.tray_bt_sub,
+            bt_devices: &self.top_bar.tray_bt_devices,
+            bt_status_msg: &self.top_bar.tray_bt_status_msg,
+            project_topology: self.top_bar.tray_project_topology,
+            audio_outputs: &self.top_bar.tray_audio_outputs,
+            hot_on: self.top_bar.tray_hot_on,
+            air_on: self.top_bar.tray_air_on,
+            night_on: self.top_bar.tray_night_on,
+            near_on: self.top_bar.tray_near_on,
+            cap_on: self.top_bar.tray_cap_on,
+            bright_pct: self.top_bar.tray_bright_pct,
+            vol_pct: self.top_bar.tray_vol_pct,
+            vol_muted: self.top_bar.tray_vol_muted,
+            bat_pct: self.top_bar.tray_bat_pct,
+            bat_charging: self.top_bar.tray_bat_charging,
+            bat_saver: self.top_bar.tray_bat_saver,
             media_title: &self.media_title,
             media_artist: &self.media_artist,
             media_playing: self.media_playing,
@@ -1349,8 +1407,8 @@ impl super::MacDockEngine {
                     let w = (tr.right - tr.left).max(8.0);
                     let frac = ((lx - tr.left) / w).clamp(0.0, 1.0);
                     let pct = (frac * 100.0).round() as u8;
-                    if pct != self.tray_bright_pct {
-                        self.tray_bright_pct = pct;
+                    if pct != self.top_bar.tray_bright_pct {
+                        self.top_bar.tray_bright_pct = pct;
                         self.render_top_popover(cfg);
                         return MacDockAction::TraySetBrightness(pct);
                     }
@@ -1361,10 +1419,10 @@ impl super::MacDockEngine {
                     let w = (tr.right - tr.left).max(8.0);
                     let frac = ((lx - tr.left) / w).clamp(0.0, 1.0);
                     let pct = (frac * 100.0).round() as u8;
-                    if pct != self.tray_vol_pct || self.tray_vol_muted {
-                        self.tray_vol_pct = pct;
+                    if pct != self.top_bar.tray_vol_pct || self.top_bar.tray_vol_muted {
+                        self.top_bar.tray_vol_pct = pct;
                         if pct > 0 {
-                            self.tray_vol_muted = false;
+                            self.top_bar.tray_vol_muted = false;
                         }
                         self.render_top_popover(cfg);
                         self.mark_dirty_paint();
@@ -1414,15 +1472,15 @@ impl super::MacDockEngine {
                 let tr = self.top_bar.popover.layout.bright_track_r;
                 let w = (tr.right - tr.left).max(8.0);
                 let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                self.tray_bright_pct = pct;
+                self.top_bar.tray_bright_pct = pct;
                 self.render_top_popover(cfg);
             } else if hit == Some(TopBarPopoverHit::VolumeTrack) {
                 let tr = self.top_bar.popover.layout.vol_track_r;
                 let w = (tr.right - tr.left).max(8.0);
                 let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                self.tray_vol_pct = pct;
+                self.top_bar.tray_vol_pct = pct;
                 if pct > 0 {
-                    self.tray_vol_muted = false;
+                    self.top_bar.tray_vol_muted = false;
                 }
                 self.render_top_popover(cfg);
             }
@@ -1443,7 +1501,7 @@ impl super::MacDockEngine {
                 let tr = self.top_bar.popover.layout.bright_track_r;
                 let w = (tr.right - tr.left).max(8.0);
                 let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                self.tray_bright_pct = pct;
+                self.top_bar.tray_bright_pct = pct;
                 self.render_top_popover(cfg);
                 return MacDockAction::TraySetBrightness(pct);
             }
@@ -1452,9 +1510,9 @@ impl super::MacDockEngine {
                 let tr = self.top_bar.popover.layout.vol_track_r;
                 let w = (tr.right - tr.left).max(8.0);
                 let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                self.tray_vol_pct = pct;
+                self.top_bar.tray_vol_pct = pct;
                 if pct > 0 {
-                    self.tray_vol_muted = false;
+                    self.top_bar.tray_vol_muted = false;
                 }
                 self.render_top_popover(cfg);
                 self.mark_dirty_paint();
@@ -1469,8 +1527,8 @@ impl super::MacDockEngine {
                     return MacDockAction::None;
                 }
                 TopBarPopoverHit::ToggleWifi => {
-                    self.tray_wifi_on = !self.tray_wifi_on;
-                    if !self.tray_wifi_on {
+                    self.top_bar.tray_wifi_on = !self.top_bar.tray_wifi_on;
+                    if !self.top_bar.tray_wifi_on {
                         self.top_bar.popover.wifi_pass_ssid = None;
                         self.top_bar.popover.wifi_pass_buf.clear();
                     }
@@ -1483,25 +1541,25 @@ impl super::MacDockEngine {
                     return MacDockAction::TrayRefreshWifi;
                 }
                 TopBarPopoverHit::WifiRefresh => {
-                    self.tray_wifi_status_msg.clear();
+                    self.top_bar.tray_wifi_status_msg.clear();
                     self.render_top_popover(cfg);
                     return MacDockAction::TrayRefreshWifi;
                 }
                 TopBarPopoverHit::WifiRowAction(vis_idx) => {
                     let idx = self.top_bar.popover.cc_scroll + vis_idx;
-                    if let Some(net) = self.tray_wifi_networks.get(idx).cloned() {
+                    if let Some(net) = self.top_bar.tray_wifi_networks.get(idx).cloned() {
                         if net.connected {
-                            if let Some(m) = self.tray_wifi_networks.get_mut(idx) {
+                            if let Some(m) = self.top_bar.tray_wifi_networks.get_mut(idx) {
                                 m.connected = false;
                             }
-                            self.tray_wifi_name = "Disconnected".to_string();
+                            self.top_bar.tray_wifi_name = "Disconnected".to_string();
                             self.render_top_popover(cfg);
                             self.mark_dirty_paint();
                             return MacDockAction::TrayDisconnectWifi;
                         } else if net.has_profile || !net.secured {
                             self.top_bar.popover.wifi_pass_ssid = None;
                             self.top_bar.popover.wifi_pass_buf.clear();
-                            self.tray_wifi_status_msg = format!("Connecting to {}…", net.ssid);
+                            self.top_bar.tray_wifi_status_msg = format!("Connecting to {}…", net.ssid);
                             self.render_top_popover(cfg);
                             return MacDockAction::TrayConnectWifi {
                                 ssid: net.ssid,
@@ -1514,7 +1572,7 @@ impl super::MacDockEngine {
                             self.top_bar.popover.wifi_pass_auth = net.auth_kind;
                             self.top_bar.popover.wifi_pass_buf.clear();
                             self.top_bar.popover.wifi_pass_reveal = false;
-                            self.tray_wifi_status_msg.clear();
+                            self.top_bar.tray_wifi_status_msg.clear();
                             self.render_top_popover(cfg);
                             unsafe {
                                 let _ = SetForegroundWindow(self.top_bar.popover.hwnd);
@@ -1543,8 +1601,8 @@ impl super::MacDockEngine {
                     return self.submit_wifi_password_connect(cfg);
                 }
                 TopBarPopoverHit::ToggleBluetooth => {
-                    self.tray_bt_on = !self.tray_bt_on;
-                    self.tray_bt_sub = if self.tray_bt_on {
+                    self.top_bar.tray_bt_on = !self.top_bar.tray_bt_on;
+                    self.top_bar.tray_bt_sub = if self.top_bar.tray_bt_on {
                         "On".to_string()
                     } else {
                         "Off".to_string()
@@ -1557,31 +1615,31 @@ impl super::MacDockEngine {
                     return MacDockAction::TrayRefreshBt;
                 }
                 TopBarPopoverHit::BtRefresh => {
-                    self.tray_bt_status_msg.clear();
+                    self.top_bar.tray_bt_status_msg.clear();
                     self.render_top_popover(cfg);
                     return MacDockAction::TrayRefreshBt;
                 }
                 TopBarPopoverHit::BtRowAction(vis_idx) => {
                     let target = if self.top_bar.popover.cc_page == ControlCenterPage::Cast {
-                        self.tray_bt_devices
+                        self.top_bar.tray_bt_devices
                             .iter()
                             .filter(|d| d.kind == BtDeviceKind::Audio)
                             .nth(vis_idx)
                             .cloned()
                     } else {
                         let idx = self.top_bar.popover.cc_scroll + vis_idx;
-                        self.tray_bt_devices.get(idx).cloned()
+                        self.top_bar.tray_bt_devices.get(idx).cloned()
                     };
                     if let Some(dev) = target {
                         let next_conn = !dev.connected;
                         if let Some(m) = self
-                            .tray_bt_devices
+                            .top_bar.tray_bt_devices
                             .iter_mut()
                             .find(|d| d.address == dev.address && d.name == dev.name)
                         {
                             m.connected = next_conn;
                         }
-                        self.tray_bt_status_msg = if next_conn {
+                        self.top_bar.tray_bt_status_msg = if next_conn {
                             format!("Connecting {}…", dev.name)
                         } else {
                             format!("Disconnecting {}…", dev.name)
@@ -1604,33 +1662,33 @@ impl super::MacDockEngine {
                     return MacDockAction::None;
                 }
                 TopBarPopoverHit::ToggleHotspot => {
-                    self.tray_hot_on = !self.tray_hot_on;
+                    self.top_bar.tray_hot_on = !self.top_bar.tray_hot_on;
                     self.render_top_popover(cfg);
                     return MacDockAction::TrayToggleHotspot;
                 }
                 TopBarPopoverHit::ToggleNightLight => {
-                    self.tray_night_on = !self.tray_night_on;
+                    self.top_bar.tray_night_on = !self.top_bar.tray_night_on;
                     self.render_top_popover(cfg);
                     return MacDockAction::TrayToggleNightLight;
                 }
                 TopBarPopoverHit::ToggleAirplane => {
-                    self.tray_air_on = !self.tray_air_on;
+                    self.top_bar.tray_air_on = !self.top_bar.tray_air_on;
                     self.render_top_popover(cfg);
                     return MacDockAction::TrayToggleAirplane;
                 }
                 TopBarPopoverHit::ToggleEnergySaver => {
-                    self.tray_bat_saver = !self.tray_bat_saver;
+                    self.top_bar.tray_bat_saver = !self.top_bar.tray_bat_saver;
                     self.render_top_popover(cfg);
                     self.mark_dirty_paint();
                     return MacDockAction::TrayToggleEnergySaver;
                 }
                 TopBarPopoverHit::ToggleNearby => {
-                    self.tray_near_on = !self.tray_near_on;
+                    self.top_bar.tray_near_on = !self.top_bar.tray_near_on;
                     self.render_top_popover(cfg);
                     return MacDockAction::TrayToggleNearby;
                 }
                 TopBarPopoverHit::ToggleCaptions => {
-                    self.tray_cap_on = !self.tray_cap_on;
+                    self.top_bar.tray_cap_on = !self.top_bar.tray_cap_on;
                     self.render_top_popover(cfg);
                     return MacDockAction::TrayToggleCaptions;
                 }
@@ -1656,7 +1714,7 @@ impl super::MacDockEngine {
                         2 => ProjectTopology::Extend,
                         _ => ProjectTopology::SecondOnly,
                     };
-                    self.tray_project_topology = topo;
+                    self.top_bar.tray_project_topology = topo;
                     self.render_top_popover(cfg);
                     return MacDockAction::TraySetProjectTopology(topo);
                 }
@@ -1674,8 +1732,8 @@ impl super::MacDockEngine {
                 }
                 TopBarPopoverHit::AudioOutputRow(vis_idx) => {
                     let idx = self.top_bar.popover.cc_scroll + vis_idx;
-                    if let Some(dev) = self.tray_audio_outputs.get(idx).cloned() {
-                        for d in &mut self.tray_audio_outputs {
+                    if let Some(dev) = self.top_bar.tray_audio_outputs.get(idx).cloned() {
+                        for d in &mut self.top_bar.tray_audio_outputs {
                             d.is_default = d.id == dev.id;
                         }
                         self.render_top_popover(cfg);
@@ -1687,12 +1745,12 @@ impl super::MacDockEngine {
                     let tr = self.top_bar.popover.layout.bright_track_r;
                     let w = (tr.right - tr.left).max(8.0);
                     let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                    self.tray_bright_pct = pct;
+                    self.top_bar.tray_bright_pct = pct;
                     self.render_top_popover(cfg);
                     return MacDockAction::TraySetBrightness(pct);
                 }
                 TopBarPopoverHit::ToggleMute => {
-                    self.tray_vol_muted = !self.tray_vol_muted;
+                    self.top_bar.tray_vol_muted = !self.top_bar.tray_vol_muted;
                     self.render_top_popover(cfg);
                     self.mark_dirty_paint();
                     return MacDockAction::TrayToggleMute;
@@ -1701,17 +1759,17 @@ impl super::MacDockEngine {
                     let tr = self.top_bar.popover.layout.vol_track_r;
                     let w = (tr.right - tr.left).max(8.0);
                     let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                    self.tray_vol_pct = pct;
+                    self.top_bar.tray_vol_pct = pct;
                     if pct > 0 {
-                        self.tray_vol_muted = false;
+                        self.top_bar.tray_vol_muted = false;
                     }
                     self.render_top_popover(cfg);
                     self.mark_dirty_paint();
                     return MacDockAction::TraySetVolume(pct);
                 }
                 TopBarPopoverHit::VolumePreset(pct) => {
-                    self.tray_vol_pct = pct;
-                    self.tray_vol_muted = pct == 0;
+                    self.top_bar.tray_vol_pct = pct;
+                    self.top_bar.tray_vol_muted = pct == 0;
                     self.render_top_popover(cfg);
                     self.mark_dirty_paint();
                     return if pct == 0 {
@@ -2030,12 +2088,12 @@ impl super::MacDockEngine {
         let auth_kind = self.top_bar.popover.wifi_pass_auth;
         self.top_bar.popover.wifi_pass_reveal = false;
         if pw.trim().is_empty() {
-            self.tray_wifi_status_msg = "Enter a password to connect".to_string();
+            self.top_bar.tray_wifi_status_msg = "Enter a password to connect".to_string();
             self.top_bar.popover.wifi_pass_ssid = Some(ssid);
             self.render_top_popover(cfg);
             return MacDockAction::None;
         }
-        self.tray_wifi_status_msg = format!("Connecting to {}…", ssid);
+        self.top_bar.tray_wifi_status_msg = format!("Connecting to {}…", ssid);
         self.render_top_popover(cfg);
         MacDockAction::TrayConnectWifi {
             ssid,
@@ -2057,11 +2115,11 @@ impl super::MacDockEngine {
             if self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
                 let (total, page_cap) = match self.top_bar.popover.cc_page {
                     ControlCenterPage::Wifi => (
-                        self.tray_wifi_networks.len(),
+                        self.top_bar.tray_wifi_networks.len(),
                         if self.top_bar.popover.wifi_pass_ssid.is_some() { 4 } else { 6 },
                     ),
-                    ControlCenterPage::Bluetooth => (self.tray_bt_devices.len(), 6),
-                    ControlCenterPage::Audio => (self.tray_audio_outputs.len(), 5),
+                    ControlCenterPage::Bluetooth => (self.top_bar.tray_bt_devices.len(), 6),
+                    ControlCenterPage::Audio => (self.top_bar.tray_audio_outputs.len(), 5),
                     _ => (0, 6),
                 };
                 if total > page_cap {
@@ -2085,33 +2143,33 @@ impl super::MacDockEngine {
             }
             let now = Instant::now();
             let stale = self
-                .wheel_last_at
+                .top_bar.wheel_last_at
                 .map(|t| now.duration_since(t) > Duration::from_millis(450))
                 .unwrap_or(true);
             let d = delta as i32;
-            if stale || (self.wheel_accum != 0 && self.wheel_accum.signum() != d.signum()) {
-                self.wheel_accum = 0;
+            if stale || (self.top_bar.wheel_accum != 0 && self.top_bar.wheel_accum.signum() != d.signum()) {
+                self.top_bar.wheel_accum = 0;
             }
-            self.wheel_last_at = Some(now);
-            self.wheel_accum = (self.wheel_accum + d).clamp(-360, 360);
-            if self.wheel_accum.abs() < 120 {
+            self.top_bar.wheel_last_at = Some(now);
+            self.top_bar.wheel_accum = (self.top_bar.wheel_accum + d).clamp(-360, 360);
+            if self.top_bar.wheel_accum.abs() < 120 {
                 return MacDockAction::None;
             }
-            let notches = (self.wheel_accum / 120).clamp(-2, 2);
-            self.wheel_accum %= 120;
+            let notches = (self.top_bar.wheel_accum / 120).clamp(-2, 2);
+            self.top_bar.wheel_accum %= 120;
             let unit = cfg.w_tray.wheel_step_pct.clamp(1, 10) as i32;
-            let prev_v = self.tray_vol_pct;
-            let prev_m = self.tray_vol_muted;
-            let next_v = (self.tray_vol_pct as i32 + notches * unit).clamp(0, 100) as u8;
-            self.tray_vol_pct = next_v;
+            let prev_v = self.top_bar.tray_vol_pct;
+            let prev_m = self.top_bar.tray_vol_muted;
+            let next_v = (self.top_bar.tray_vol_pct as i32 + notches * unit).clamp(0, 100) as u8;
+            self.top_bar.tray_vol_pct = next_v;
             if next_v > 0 {
-                self.tray_vol_muted = false;
+                self.top_bar.tray_vol_muted = false;
             }
-            self.tray_anim.on_volume_change(
+            self.top_bar.tray_anim.on_volume_change(
                 prev_v,
                 next_v,
                 prev_m,
-                self.tray_vol_muted,
+                self.top_bar.tray_vol_muted,
                 cfg.w_tray.show_osd_on_scroll,
             );
             self.mark_dirty_paint();

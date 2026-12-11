@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `1b2bc6e19cf7475b2ecbdec7bd5cc61e529810f8`
-- Workflow run: [48801362023](https://github.com/sayon-coder/menubar/actions/runs/48801362023)
+- Commit: `723e604b217799abed237c966f59c28d7ec441d6`
+- Workflow run: [48801880017](https://github.com/sayon-coder/menubar/actions/runs/48801880017)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed — 97 tests, 0 failed
 
-The per-monitor backdrop migration, top-bar dock-pane decoupling, `TopBarState` bundle, top-bar DirectWrite-cache ownership and standalone tick/work-area paths are verified. This monitor-reconciliation change requires a fresh Windows MSVC CI run.
+The per-monitor backdrop migration, top-bar dock-pane decoupling, `TopBarState` bundle, top-bar DirectWrite-cache ownership, standalone tick/work-area paths and dock-free monitor reconciliation are verified. This status-state ownership change requires fresh Windows MSVC CI.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -78,6 +78,7 @@ The per-monitor backdrop migration, top-bar dock-pane decoupling, `TopBarState` 
 - Separated the standalone menu-bar runtime tick from the bottom-dock monitor loop. In `menu_bar_only` mode, the engine now updates the foreground-app snapshot through the existing menu-bar-safe slot rebuild, then iterates `TopBarPane` and its monitor backdrop directly. The legacy combined dock+topbar loop remains for non-standalone mode. Bottom-dock tray animation and idle-poll decisions are bypassed in menu-bar-only mode; a 240 ms idle refresh preserves clock/foreground-label updates while input events remain immediate.
 - Added a menu-bar-only work-area reservation path that reads monitor bounds/DPI directly from `TopBarPane`; the legacy dock-derived path remains for old combined mode. A regression test constructs top-bar state with no DockMonitorPane and verifies the reservation.
 - Monitor reconciliation no longer allocates placeholder `DockMonitorPane` objects in menu-bar-only mode. Top-bar monitor identity/DPI comes from `TopBarPane`, backdrop cache identity comes from `MonitorBackdropPane`, and any previous dock panes are destroyed when switching into standalone mode. The combined-mode path still constructs and reuses dock panes. Requires fresh Windows MSVC CI.
+- Moved the live system-tray snapshot and its transient interaction state (volume, Wi-Fi, Bluetooth, brightness, audio outputs, battery, animation/OSD and wheel state) from loose `MacDockEngine` fields into `TopBarState`. Both the menu bar/Control Center and legacy combined renderer use the same nested state; `tray_input_tag` remains in the legacy dock because it feeds the old input-language dock slot. Requires fresh Windows MSVC CI.
 - Completed the `TopBarState` member migration inside `src/mac_dock/top_bar_pane.rs`: all former `self.top_bar_panes` and `self.top_popover` accesses now go through the state bundle. The earlier state-bundle commit's nested-module references were not all updated; this follow-up corrects them. Requires fresh Windows MSVC CI.
 - Bundled the extracted menu-bar pane collection and its Control Center popover into `TopBarState` in `src/mac_dock/top_bar_pane.rs`. `MacDockEngine` now owns a single top-bar state object instead of separate `top_bar_panes` and `top_popover` fields. The nested module's render, input, lifecycle and test references were migrated to `self.top_bar.panes` and `self.top_bar.popover`; rendering and input logic are unchanged. The first bundle commit missed those nested-module paths, fixed in the follow-up commit.
 - Moved the top-bar-only DirectWrite formats (`tf_top_bold`, `tf_top_reg`, `tf_pop_left`) into `TopBarState`. The legacy engine no longer holds these top-bar presentation caches as independent fields; initialization, reset, rendering and test access all use the top-bar state bundle. Requires fresh Windows MSVC CI.
