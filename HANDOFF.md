@@ -39,7 +39,7 @@ Latest verified Windows MSVC workflow:
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. The taskbar helper pruning in the current commit requires its own Windows CI run. No final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. The first helper-pruning CI attempt stopped at a leftover standalone `#[test]` attribute after removing the obsolete show-event test. That orphan attribute is removed in the current commit; the actual remaining recovery and work-area tests are unchanged. Windows CI is rerun from this commit. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 

@@ -982,5 +982,4 @@ mod tests {
         assert!(!classify_fullscreen_window(false, false, false, false, false));
     }
 
-    #[test]
 }
