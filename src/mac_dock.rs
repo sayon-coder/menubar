@@ -729,19 +729,12 @@ impl DockMonitorPane {
     }
 
     fn update_dpi(&mut self) {
-        unsafe {
-            let dpi_hwnd = if !self.hwnd.0.is_null() {
-                self.hwnd
-            } else {
-                self.top_bar.hwnd
-            };
-            let dpi = if !dpi_hwnd.0.is_null() {
-                GetDpiForWindow(dpi_hwnd).max(96) as f32
-            } else {
-                96.0
-            };
-            self.dpi_u = (dpi / 96.0).clamp(1.0, 2.5);
-        }
+        let dpi = if self.hwnd.0.is_null() {
+            96.0
+        } else {
+            unsafe { GetDpiForWindow(self.hwnd).max(96) as f32 }
+        };
+        self.dpi_u = (dpi / 96.0).clamp(1.0, 2.5);
     }
 
     fn destroy(&mut self, deregister_shell: bool) {
@@ -1571,7 +1564,11 @@ impl MacDockEngine {
                 MacDockEdge::Right => crate::taskbar_hide::TaskbarEdge::Right,
             };
             let stacked_bottom = pcfg.is_bottom_stacked_top_bar();
-            let u = pane.dpi_u.max(0.75);
+            let u = if want_dock {
+                pane.dpi_u.max(0.75)
+            } else {
+                pane.top_bar.dpi_u.max(0.75)
+            };
             let top_h = if want_top_bar {
                 if floating_top {
                     (36.0 * u).ceil() as i32
@@ -1640,6 +1637,7 @@ impl MacDockEngine {
                 pane.top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
                 let register_shell_hook = cfg.menu_bar_only && pane.top_bar.is_primary;
                 let _ = pane.top_bar.ensure_window(self.hinst, register_shell_hook);
+                pane.top_bar.update_dpi();
             }
             pane.update_dpi();
         }

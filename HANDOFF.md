@@ -34,8 +34,8 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `4ada2709180e216e686fff03cf7755c9e1e5b88f`
-- Workflow run: [48787351537](https://github.com/sayon-coder/menubar/actions/runs/48787351537)
+- Commit: `8709415dbf5ab1114ed4d79d17ef269286250082`
+- Workflow run: [48787664203](https://github.com/sayon-coder/menubar/actions/runs/48787664203)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
@@ -75,6 +75,7 @@ No interactive Windows desktop smoke test has yet been performed.
 
 ## Progress in this continuation
 
+- Made the dock monitor's DPI calculation independent of the top bar: `DockMonitorPane::update_dpi` now reads only its own dock HWND and no longer falls back to `TopBarPane.hwnd`. Top-bar-only work-area calculations now use `TopBarPane.dpi_u`, refreshed after its HWND is ensured. This removes the remaining DPI ownership back-reference from the dock pane. Requires a fresh Windows MSVC CI run.
 - Made `TopBarPane::ensure_window` self-contained: it now creates the HWND from the monitor bounds already stored on `TopBarPane`, rather than accepting another rectangle from the dock pane. Both normal tick and initial work-area reservation paths set monitor identity before ensuring the window. This change requires a fresh Windows MSVC CI run.
 - Moved monitor geometry and primary-monitor identity into `TopBarPane`. The top-bar tick no longer accepts a temporary `TopBarMonitorContext`; it receives the top-bar pane plus the shared monitor backdrop cache directly. Monitor metadata updates mark the bar dirty only when its display identity or bounds actually change. Added regression coverage for monitor identity updates and no-op repeats. The wallpaper cache remains shared intentionally with the legacy dock. This change requires a fresh Windows MSVC CI run.
 - Moved DPI ownership into `TopBarPane`. It now samples `GetDpiForWindow` from its own HWND and stores a clamped scale (1.0–2.5); `TopBarMonitorContext` no longer borrows the dormant dock HWND or `DockMonitorPane.dpi_u`. Added regression coverage for 96/120/144/192/384 DPI scaling. The per-monitor wallpaper backdrop cache remains shared intentionally. This change requires a fresh Windows MSVC CI run.
