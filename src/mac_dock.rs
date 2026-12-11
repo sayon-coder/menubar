@@ -107,7 +107,7 @@ use windows_core::BOOL;
 use windows_numerics::Vector2;
 
 use crate::config::{
-    is_dock_spacer_pin, make_dock_spacer_pin, read_windows_taskbar_pins,
+    is_dock_spacer_pin, make_dock_spacer_pin,
     save_config, to_wide, AppConfig, AppShortcut, CleanTopBarEdge, CleanTopBarStyle,
     DockClockEngine, DockClockWheelAction, DockDividerStyle, DockIndicatorStyle,
     DockRunningLabelMode, DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape,
@@ -191,7 +191,6 @@ const IDM_CLEAN_TOPBAR_DESK_ONLY: usize = 4176;
 const IDM_CLEAN_TOPBAR_STACKED: usize = 4177;
 const IDM_DOCK_ICON_SIZE_BASE: usize = 4180;
 const DOCK_ICON_SIZE_PRESETS: [u8; 8] = [24, 32, 36, 44, 48, 64, 80, 96];
-const IDM_DOCK_SYNC_WIN_PINS: usize = 4133;
 const IDM_DOCK_ADD_SPACER: usize = 4137;
 const IDM_DOCK_ADD_SPACER_BEFORE: usize = 4138;
 const IDM_DOCK_ADD_SPACER_AFTER: usize = 4139;
@@ -6976,7 +6975,6 @@ impl MacDockEngine {
                 append_dock_icon_size_submenu(hmenu, cfg);
                 append_widget_customize_submenu(hmenu, TaskbarWidgetId::Utilities, cfg);
                 append_widget_customize_submenu(hmenu, TaskbarWidgetId::ShelfFrame, cfg);
-                add_menu_item(hmenu, IDM_DOCK_SYNC_WIN_PINS, "Sync Pins from Windows Taskbar");
                 add_menu_item(hmenu, IDM_DOCK_SETTINGS, "Menu Bar Settings...");
                 add_menu_item(hmenu, IDM_DOCK_EXIT_DOCK, "Switch to Standard Taskbar Theme");
 
@@ -7021,15 +7019,6 @@ impl MacDockEngine {
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
-                    }
-                    IDM_DOCK_SYNC_WIN_PINS => {
-                        let win_pins = read_windows_taskbar_pins();
-                        if !win_pins.is_empty() {
-                            cfg.mac_dock_pinned = win_pins;
-                        }
-                        self.clear_icon_cache();
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
                     }
                     IDM_DOCK_SETTINGS => { keep_focus = true; action = MacDockAction::OpenSettingsDock; }
                     IDM_DOCK_EXIT_DOCK => {

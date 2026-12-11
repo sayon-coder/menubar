@@ -7,30 +7,23 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use windows::core::{s, w, Interface, PCWSTR};
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Storage::FileSystem::{
     MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
 };
-use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
 use windows::Win32::System::LibraryLoader::{
     GetModuleFileNameW, GetModuleHandleW, GetProcAddress,
 };
 use windows::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
-    RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_BINARY,
+    RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE,
     REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
 };
 use windows::Win32::UI::Controls::Dialogs::{
     ChooseColorW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW,
 };
-use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-use windows::Win32::UI::Shell::PropertiesSystem::{
-    IPropertyStore, SHGetPropertyStoreFromIDList, GPS_DEFAULT,
-};
 use windows::Win32::UI::Shell::{
-    SHAppBarMessage, SHGetNameFromIDList, APPBARDATA, SIGDN_DESKTOPABSOLUTEPARSING,
-    SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    SHAppBarMessage, APPBARDATA,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, SendNotifyMessageW, HWND_BROADCAST, SMTO_ABORTIFHUNG,
@@ -4687,202 +4680,9 @@ pub fn save_pill_cache(bar_rect: RECT, pill_mode: PillMode, u: f32, pills: &[REC
     let updated = merge_pill_cache_text(&existing, bar_rect, pill_mode, u, pills);
     let _ = fs::write(path, updated);
 }
-
-fn read_taskband_favorites_pins() -> Vec<AppShortcut> {
-    const PKEY_AUMID: PROPERTYKEY = PROPERTYKEY {
-        fmtid: windows::core::GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
-        pid: 5,
-    };
-    let mut out = Vec::new();
-    let mut seen: Vec<String> = Vec::new();
-    unsafe {
-        let mut hk = HKEY::default();
-        if RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband"),
-            None,
-            KEY_READ,
-            &mut hk,
-        )
-        .is_err()
-        {
-            return out;
-        }
-        let mut val_type = REG_VALUE_TYPE::default();
-        let mut cb = 0u32;
-        if RegQueryValueExW(hk, w!("Favorites"), None, Some(&mut val_type), None, Some(&mut cb))
-            .is_err()
-            || val_type != REG_BINARY
-            || cb < 8
-            || cb > 512 * 1024
-        {
-            let _ = RegCloseKey(hk);
-            return out;
-        }
-        let mut raw = vec![0u8; cb as usize];
-        let ok = RegQueryValueExW(
-            hk,
-            w!("Favorites"),
-            None,
-            Some(&mut val_type),
-            Some(raw.as_mut_ptr()),
-            Some(&mut cb),
-        )
-        .is_ok();
-        let _ = RegCloseKey(hk);
-        if !ok || cb < 8 {
-            return out;
-        }
-        raw.truncate(cb as usize);
-
-        let mut off = 0usize;
-        while off + 5 <= raw.len() && out.len() < 16 {
-            let tag = raw[off];
-            let len = i32::from_le_bytes([raw[off + 1], raw[off + 2], raw[off + 3], raw[off + 4]]);
-            if tag == 0xFF || len <= 4 || off + 5 + (len as usize) > raw.len() {
-                break;
-            }
-            let len_u = len as usize;
-            let mut aligned = vec![0u32; (len_u + 3) / 4];
-            std::ptr::copy_nonoverlapping(
-                raw[off + 5..off + 5 + len_u].as_ptr(),
-                aligned.as_mut_ptr() as *mut u8,
-                len_u,
-            );
-            let pidl = aligned.as_ptr() as *const ITEMIDLIST;
-
-            let disp = SHGetNameFromIDList(pidl, SIGDN_NORMALDISPLAY)
-                .ok()
-                .map(|p| {
-                    let s = p.to_string().unwrap_or_default();
-                    CoTaskMemFree(Some(p.0 as *const c_void));
-                    s
-                })
-                .unwrap_or_default();
-            let pars = SHGetNameFromIDList(pidl, SIGDN_DESKTOPABSOLUTEPARSING)
-                .ok()
-                .map(|p| {
-                    let s = p.to_string().unwrap_or_default();
-                    CoTaskMemFree(Some(p.0 as *const c_void));
-                    s
-                })
-                .unwrap_or_default();
-            let rel = SHGetNameFromIDList(pidl, SIGDN_PARENTRELATIVEPARSING)
-                .ok()
-                .map(|p| {
-                    let s = p.to_string().unwrap_or_default();
-                    CoTaskMemFree(Some(p.0 as *const c_void));
-                    s
-                })
-                .unwrap_or_default();
-
-            let mut aumid = String::new();
-            let mut ps_raw: *mut c_void = std::ptr::null_mut();
-            if SHGetPropertyStoreFromIDList(pidl, GPS_DEFAULT, &IPropertyStore::IID, &mut ps_raw)
-                .is_ok()
-                && !ps_raw.is_null()
-            {
-                let ps = IPropertyStore::from_raw(ps_raw);
-                if let Ok(mut pv) = ps.GetValue(&PKEY_AUMID) {
-                    if let Ok(pw) = PropVariantToStringAlloc(&pv) {
-                        aumid = pw.to_string().unwrap_or_default();
-                        CoTaskMemFree(Some(pw.0 as *const c_void));
-                    }
-                    let _ = PropVariantClear(&mut pv);
-                }
-            }
-
-            let target_path = if pars.to_ascii_lowercase().ends_with(".lnk") && Path::new(&pars).exists()
-            {
-                pars
-            } else if !aumid.trim().is_empty() {
-                format!("shell:AppsFolder\\{}", aumid.trim())
-            } else if rel.contains('!') {
-                format!("shell:AppsFolder\\{}", rel.trim())
-            } else if !pars.trim().is_empty() {
-                pars
-            } else {
-                String::new()
-            };
-
-            let clean_name = disp.trim().to_string();
-            let key = target_path.to_ascii_lowercase();
-            if !target_path.is_empty() && !clean_name.is_empty() && !seen.contains(&key) {
-                seen.push(key);
-                out.push(AppShortcut {
-                    name: clean_name,
-                    path: target_path,
-                    offset_x: 0,
-                    offset_y: 0,
-                });
-            }
-            off += 5 + len_u;
-        }
-    }
-    out
-}
-
-pub fn read_windows_taskbar_pins() -> Vec<AppShortcut> {
-    let fav_pins = read_taskband_favorites_pins();
-    if !fav_pins.is_empty() {
-        return fav_pins;
-    }
-    let mut out: Vec<AppShortcut> = Vec::new();
-    let appdata = std::env::var("APPDATA").unwrap_or_default();
-    if !appdata.is_empty() {
-        let pinned_dir = PathBuf::from(&appdata)
-            .join("Microsoft")
-            .join("Internet Explorer")
-            .join("Quick Launch")
-            .join("User Pinned")
-            .join("TaskBar");
-        if let Ok(entries) = fs::read_dir(&pinned_dir) {
-            let mut lnks: Vec<(String, String)> = entries
-                .filter_map(|e| e.ok())
-                .map(|e| e.path())
-                .filter(|p| {
-                    p.extension()
-                        .and_then(|s| s.to_str())
-                        .map(|s| s.eq_ignore_ascii_case("lnk"))
-                        .unwrap_or(false)
-                })
-                .filter_map(|p| {
-                    let name = p.file_stem()?.to_string_lossy().trim().to_string();
-                    let full = p.to_string_lossy().to_string();
-                    if name.is_empty() { None } else { Some((name, full)) }
-                })
-                .collect();
-            lnks.sort_by(|a, b| a.0.to_ascii_lowercase().cmp(&b.0.to_ascii_lowercase()));
-            for (name, path) in lnks.into_iter().take(MAX_PINNED_APPS) {
-                out.push(AppShortcut {
-                    name,
-                    path,
-                    offset_x: 0,
-                    offset_y: 0,
-                });
-            }
-        }
-    }
-    out
-}
-
+/// AutumnBar is menu-bar-only; a fresh profile starts without inherited bottom-dock pins.
 pub fn default_dock_pinned() -> Vec<AppShortcut> {
-    let mut out = read_windows_taskbar_pins();
-    if out.is_empty() {
-        out.push(AppShortcut {
-            name: "File Explorer".to_string(),
-            path: "explorer.exe".to_string(),
-            offset_x: 0,
-            offset_y: 0,
-        });
-        out.push(AppShortcut {
-            name: "Microsoft Edge".to_string(),
-            path: "msedge.exe".to_string(),
-            offset_x: 0,
-            offset_y: 0,
-        });
-    }
-    out
+    Vec::new()
 }
 
 pub fn config_path() -> PathBuf {

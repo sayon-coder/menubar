@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `511d328f1dbe81c072a1d7bda913c4db9622299f`
-- Workflow run: [48745280106](https://github.com/sayon-coder/menubar/actions/runs/48745280106)
+- Commit: `a6f736c044917686c40a1ff288ba8f1a98cd917a`
+- Workflow run: [48745993756](https://github.com/sayon-coder/menubar/actions/runs/48745993756)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. The Explorer pin-sync cleanup in the current commit requires a fresh Windows CI run. No final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. The final manual Taskband menu/reader cleanup in the current commit requires a fresh Windows CI run. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -69,6 +69,8 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 
 ## Progress in this continuation
 
+- Removed the three dormant bottom-dock “Sync Pins from Windows Taskbar” context-menu entries and their command handlers. Removed Windows Taskband Favorites parsing, fallback shortcut-folder enumeration and default pin inheritance; fresh AutumnBar profiles now start with an empty legacy dock pin list. Existing manually saved dock-pin INI values remain parseable and portable path localization remains available until the dock schema and handlers are removed together.
+- Removed the Taskband-specific COM/PIDL/Shell imports used only by that discovery code. This does not affect top-bar Quick Settings or Explorer preference monitoring already removed.
 - Removed the Explorer registry preference watcher and `WM_APP_EXPLORER_PREF_CHANGED` route. Removed `dock_sync_win_pins` from `AppConfig`, defaulting and serialization; its legacy INI key is accepted only as a migration marker and forces the next config save to drop it. Removed automatic Windows Taskband pin import/overwrite at config load and from the main runtime watcher. The dormant bottom-dock manual pin list and portable shortcut localization remain untouched in this slice.
 - Removed the 14 remaining assignments to the retired sync toggle from the dormant dock menus. Legacy saved dock pin entries are still loaded/saved because the bottom-dock renderer is not yet extracted.
 - Latest verified CI before this slice: commit `511d328f1dbe81c072a1d7bda913c4db9622299f`, run [48745280106](https://github.com/sayon-coder/menubar/actions/runs/48745280106). This pin-sync cleanup requires a fresh Windows CI run.
@@ -109,7 +111,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 
 ## Remaining work — recommended order
 
-1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle, selectable hover/click animation modes, dock auto-hide modes and automatic Explorer pin sync are now removed. The persisted manual bottom-dock pin/layout model still remains and should be removed after its renderer/event handlers are severed. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
+1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle, selectable hover/click animation modes, dock auto-hide modes, Explorer pin sync and Taskband pin discovery are now removed. Existing manual bottom-dock pin/layout INI values are still read for migration compatibility; remove that schema after the remaining dock renderer/event handlers are severed. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Native taskbar mode scheduling, auto-hide and hide/peek APIs are removed. Keep the small Drop recovery guard, top-bar work-area reservations, emergency restoration, watchdog and clean shutdown. This helper is now trimmed to its recovery/work-area responsibilities.
