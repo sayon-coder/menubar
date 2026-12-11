@@ -522,7 +522,7 @@ fn pane_effective_config<'a>(
 }
 
 mod top_bar_pane;
-use self::top_bar_pane::{TopBarMonitorContext, TopBarPaintContext, TopBarPane, TopBarPopoverState};
+use self::top_bar_pane::{TopBarPaintContext, TopBarPane, TopBarPopoverState};
 
 struct MonitorBackdropCache {
     key: String,
@@ -3144,14 +3144,10 @@ impl MacDockEngine {
             if !cfg.menu_bar_only {
                 self.tick_pane(pane, &pcfg, pt, got_cursor, dt, now);
             }
-            let mut top_bar_context = TopBarMonitorContext {
-                monitor_rect: pane.mon_rect,
-                is_primary: pane.is_primary,
-                backdrop: &mut pane.backdrop,
-            };
+            pane.top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
             self.tick_top_bar_pane(
                 &mut pane.top_bar,
-                &mut top_bar_context,
+                &mut pane.backdrop,
                 &pcfg,
                 pt,
                 got_cursor,

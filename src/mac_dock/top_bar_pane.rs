@@ -193,6 +193,8 @@ pub(super) struct TopBarPane {
     pub(super) backdrop: LiquidBackdropWindow,
     pub(super) win_rect: RECT,
     pub(super) last_win_rect: RECT,
+    pub(super) monitor_rect: RECT,
+    pub(super) is_primary: bool,
     pub(super) dpi_u: f32,
     pub(super) bar_local: D2D_RECT_F,
     pub(super) slots: Vec<CleanTopBarSlot>,
@@ -213,6 +215,8 @@ impl TopBarPane {
             backdrop: LiquidBackdropWindow::new(),
             win_rect: RECT::default(),
             last_win_rect: RECT::default(),
+            monitor_rect: RECT::default(),
+            is_primary: false,
             dpi_u: 1.0,
             bar_local: D2D_RECT_F::default(),
             slots: Vec::new(),
@@ -261,6 +265,19 @@ impl TopBarPane {
         }
         self.sync_shell_hook_registration(register_shell_hook);
         true
+    }
+
+    pub(super) fn set_monitor_context(&mut self, monitor_rect: RECT, is_primary: bool) {
+        let changed = self.monitor_rect.left != monitor_rect.left
+            || self.monitor_rect.top != monitor_rect.top
+            || self.monitor_rect.right != monitor_rect.right
+            || self.monitor_rect.bottom != monitor_rect.bottom
+            || self.is_primary != is_primary;
+        if changed {
+            self.monitor_rect = monitor_rect;
+            self.is_primary = is_primary;
+            self.dirty = true;
+        }
     }
 
     pub(super) fn update_dpi(&mut self) {
@@ -394,19 +411,14 @@ impl TopBarPane {
     }
 }
 
-pub(super) struct TopBarMonitorContext<'a> {
-    pub(super) monitor_rect: RECT,
-    pub(super) is_primary: bool,
-    pub(super) backdrop: &'a mut MonitorBackdropCache,
-}
-
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
     (dpi.max(96) as f32 / 96.0).clamp(1.0, 2.5)
 }
 
 #[cfg(test)]
 mod dpi_tests {
-    use super::dpi_scale_from_dpi;
+    use super::{dpi_scale_from_dpi, TopBarPane};
+    use windows::Win32::Foundation::RECT;
 
     #[test]
     fn top_bar_dpi_scale_is_clamped_and_never_below_one() {
@@ -416,6 +428,37 @@ mod dpi_tests {
         assert_eq!(dpi_scale_from_dpi(144), 1.5);
         assert_eq!(dpi_scale_from_dpi(192), 2.0);
         assert_eq!(dpi_scale_from_dpi(384), 2.5);
+    }
+
+    #[test]
+    fn monitor_context_updates_only_when_identity_changes() {
+        let mut pane = TopBarPane::new();
+        let first = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        };
+        pane.set_monitor_context(first, true);
+        assert_eq!(pane.monitor_rect.left, 0);
+        assert_eq!(pane.monitor_rect.right, 1920);
+        assert!(pane.is_primary);
+        assert!(pane.dirty);
+
+        pane.dirty = false;
+        pane.set_monitor_context(first, true);
+        assert!(!pane.dirty);
+
+        let second = RECT {
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1080,
+        };
+        pane.set_monitor_context(second, false);
+        assert_eq!(pane.monitor_rect.left, 1920);
+        assert!(!pane.is_primary);
+        assert!(pane.dirty);
     }
 }
 
@@ -517,19 +560,21 @@ impl super::MacDockEngine {
     pub(super) fn tick_top_bar_pane(
         &mut self,
         top_bar: &mut TopBarPane,
-        context: &mut TopBarMonitorContext<'_>,
+        backdrop: &mut MonitorBackdropCache,
         cfg: &AppConfig,
         pt: POINT,
         got_cursor: bool,
     ) {
+        let monitor_rect = top_bar.monitor_rect;
+        let is_primary = top_bar.is_primary;
         if !cfg.is_clean_top_bar_active() {
             top_bar.hide();
             return;
         }
         if !top_bar.ensure_window(
             self.hinst,
-            context.monitor_rect,
-            cfg.menu_bar_only && context.is_primary,
+            monitor_rect,
+            cfg.menu_bar_only && is_primary,
         ) {
             return;
         }
@@ -542,12 +587,12 @@ impl super::MacDockEngine {
         } else {
             (bar_h_dip * u).round() as i32
         };
-        if self.should_hide_top_bar_for_apps(&top_bar, context.monitor_rect, cfg, bar_reserve_px, pt, got_cursor) {
+        if self.should_hide_top_bar_for_apps(&top_bar, monitor_rect, cfg, bar_reserve_px, pt, got_cursor) {
             top_bar.hide();
             return;
         }
         let at_bottom = cfg.clean_top_bar_edge.is_bottom();
-        let mon_w = (context.monitor_rect.right - context.monitor_rect.left).max(320);
+        let mon_w = (monitor_rect.right - monitor_rect.left).max(320);
         let bar_h = (bar_h_dip * u).round();
         let ch = if floating {
             ((bar_h_dip + 16.0) * u).round() as i32
@@ -556,17 +601,17 @@ impl super::MacDockEngine {
         };
         let win_rect = if at_bottom {
             RECT {
-                left: context.monitor_rect.left,
-                top: context.monitor_rect.bottom - ch,
-                right: context.monitor_rect.right,
-                bottom: context.monitor_rect.bottom,
+                left: monitor_rect.left,
+                top: monitor_rect.bottom - ch,
+                right: monitor_rect.right,
+                bottom: monitor_rect.bottom,
             }
         } else {
             RECT {
-                left: context.monitor_rect.left,
-                top: context.monitor_rect.top,
-                right: context.monitor_rect.right,
-                bottom: context.monitor_rect.top + ch,
+                left: monitor_rect.left,
+                top: monitor_rect.top,
+                right: monitor_rect.right,
+                bottom: monitor_rect.top + ch,
             }
         };
         let bar_local = if floating {
@@ -698,11 +743,12 @@ impl super::MacDockEngine {
         if top_bar.dirty || !top_bar.shown || top_bar.last_sig != sig {
             top_bar.last_sig = sig;
             top_bar.dirty = false;
+            let dpi_u = top_bar.dpi_u;
             self.render_top_bar_pane(
                 top_bar,
-                context.monitor_rect,
-                top_bar.dpi_u,
-                context.backdrop,
+                monitor_rect,
+                dpi_u,
+                backdrop,
                 cfg,
             );
         }
