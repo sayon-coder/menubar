@@ -5990,7 +5990,6 @@ impl MacDockEngine {
                     cursor_axis,
                 );
                 if reorder_pinned_app(&mut cfg.mac_dock_pinned, drag.from_pin_idx, final_to) {
-                    cfg.dock_sync_win_pins = false;
                     save_config(cfg);
                     self.dirty_windows = true;
                     self.mark_dirty_paint();
@@ -6788,7 +6787,6 @@ impl MacDockEngine {
             .unwrap_or(cfg.mac_dock_pinned.len());
 
         if pin_dropped_items_at(cfg, &normalized, insert_at) {
-            cfg.dock_sync_win_pins = false;
             save_config(cfg);
             self.clear_icon_cache();
             self.dirty_windows = true;
@@ -7020,7 +7018,6 @@ impl MacDockEngine {
                     IDM_DOCK_ADD_SPACER => {
                         if cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
                             cfg.mac_dock_pinned.push(make_dock_spacer_pin());
-                            cfg.dock_sync_win_pins = false;
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
@@ -7030,7 +7027,6 @@ impl MacDockEngine {
                         if !win_pins.is_empty() {
                             cfg.mac_dock_pinned = win_pins;
                         }
-                        cfg.dock_sync_win_pins = true;
                         self.clear_icon_cache();
                         save_config(cfg);
                         action = MacDockAction::ConfigUpdated;
@@ -7336,7 +7332,6 @@ impl MacDockEngine {
                     IDM_DOCK_ADD_SPACER => {
                         if cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
                             cfg.mac_dock_pinned.push(make_dock_spacer_pin());
-                            cfg.dock_sync_win_pins = false;
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
@@ -7346,7 +7341,6 @@ impl MacDockEngine {
                         if !win_pins.is_empty() {
                             cfg.mac_dock_pinned = win_pins;
                         }
-                        cfg.dock_sync_win_pins = true;
                         self.clear_icon_cache();
                         save_config(cfg);
                         action = MacDockAction::ConfigUpdated;
@@ -7415,7 +7409,6 @@ impl MacDockEngine {
                     IDM_DOCK_ADD_SPACER => {
                         if cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
                             cfg.mac_dock_pinned.push(make_dock_spacer_pin());
-                            cfg.dock_sync_win_pins = false;
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
@@ -7425,7 +7418,6 @@ impl MacDockEngine {
                         if !win_pins.is_empty() {
                             cfg.mac_dock_pinned = win_pins;
                         }
-                        cfg.dock_sync_win_pins = true;
                         self.clear_icon_cache();
                         save_config(cfg);
                         action = MacDockAction::ConfigUpdated;
@@ -7489,7 +7481,6 @@ impl MacDockEngine {
                             && is_dock_spacer_pin(&cfg.mac_dock_pinned[pin_idx])
                         {
                             cfg.mac_dock_pinned.remove(pin_idx);
-                            cfg.dock_sync_win_pins = false;
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
@@ -7498,7 +7489,6 @@ impl MacDockEngine {
                         if cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
                             let ins = (pin_idx + 1).min(cfg.mac_dock_pinned.len());
                             cfg.mac_dock_pinned.insert(ins, make_dock_spacer_pin());
-                            cfg.dock_sync_win_pins = false;
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
@@ -7507,7 +7497,6 @@ impl MacDockEngine {
                         let prev = cfg.mac_dock_pinned.len();
                         cfg.mac_dock_pinned.retain(|a| !is_dock_spacer_pin(a));
                         if cfg.mac_dock_pinned.len() != prev {
-                            cfg.dock_sync_win_pins = false;
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
@@ -7771,7 +7760,6 @@ impl MacDockEngine {
                                 if cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
                                     let ins = idx.min(cfg.mac_dock_pinned.len());
                                     cfg.mac_dock_pinned.insert(ins, make_dock_spacer_pin());
-                                    cfg.dock_sync_win_pins = false;
                                     save_config(cfg);
                                     action = MacDockAction::ConfigUpdated;
                                 }
@@ -7782,7 +7770,6 @@ impl MacDockEngine {
                                 if cfg.mac_dock_pinned.len() < MAX_PINNED_APPS {
                                     let ins = (idx + 1).min(cfg.mac_dock_pinned.len());
                                     cfg.mac_dock_pinned.insert(ins, make_dock_spacer_pin());
-                                    cfg.dock_sync_win_pins = false;
                                     save_config(cfg);
                                     action = MacDockAction::ConfigUpdated;
                                 }
@@ -7806,7 +7793,6 @@ impl MacDockEngine {
                                     });
                                 }
                             }
-                            cfg.dock_sync_win_pins = false;
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }

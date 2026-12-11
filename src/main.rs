@@ -64,7 +64,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use config::{
     flush_pending_config_save, get_native_autohide, load_config, save_config_async,
-    start_explorer_pref_watcher, to_wide, AppConfig,
+    to_wide, AppConfig,
 };
 use mac_dock::{MacDockAction, MacDockEngine};
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
@@ -80,7 +80,6 @@ const WM_APP_QUIT: u32 = WM_APP + 14;
 const WM_APP_PING: u32 = WM_APP + 18;
 const WM_APP_MEDIA_REDRAW: u32 = WM_APP + 22;
 const WM_APP_DEFERRED_INIT: u32 = WM_APP + 24;
-const WM_APP_EXPLORER_PREF_CHANGED: u32 = WM_APP + 26;
 const WM_APP_MAC_DOCK_SYNC: u32 = WM_APP + 27;
 const WM_APP_EXPORT_LOGS: u32 = WM_APP + 29;
 const WM_APP_DOCK_ICON_READY: u32 = WM_APP + 31;
@@ -1324,7 +1323,6 @@ unsafe extern "system" fn global_wnd_proc(
                     let _ = SetTimer(Some(state.hidden_hwnd), TIMER_ENSURE_TASKBAR, 600, None);
                 }
 
-                start_explorer_pref_watcher(state.hidden_hwnd, WM_APP_EXPLORER_PREF_CHANGED);
 
                 let sm_arg = state.config.start_minimized;
                 std::thread::spawn(move || {
@@ -1351,26 +1349,6 @@ unsafe extern "system" fn global_wnd_proc(
                 update_dock_timer(state);
             }
             update_viz_timer(state);
-            LRESULT(0)
-        }
-        WM_APP_EXPLORER_PREF_CHANGED => {
-            
-            if state.config.dock_sync_win_pins {
-                let win_pins = config::read_windows_taskbar_pins();
-                if !win_pins.is_empty() {
-                    let changed = win_pins.len() != state.config.mac_dock_pinned.len()
-                        || win_pins.iter().zip(&state.config.mac_dock_pinned).any(|(a, b)| {
-                            a.name != b.name || !a.path.eq_ignore_ascii_case(&b.path)
-                        });
-                    if changed {
-                        state.config.mac_dock_pinned = win_pins;
-                        state.mac_dock.clear_icon_cache();
-                        schedule_config_save(state);
-                    }
-                }
-            }
-            evaluate_mode_and_apply(state, true);
-            write_status_snapshot("PREF_CHANGED", state);
             LRESULT(0)
         }
         WM_APP_MAC_DOCK_SYNC => {

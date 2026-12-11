@@ -2237,7 +2237,6 @@ pub struct AppConfig {
     /// When `true` in Split Pills (`MultiIslandBar`), pins the System Tray + Clock pill flush to the
     /// right monitor corner (exact Windows 11 Split Pills behavior) while Apps align Center or Left.
     pub mac_dock_split_tray_right: bool,
-    pub dock_sync_win_pins: bool,
     pub mac_dock_pinned: Vec<AppShortcut>,
 
     // Native Taskbar custom pill/tray background colors (e.g., Autumn Crystal / Split Pills)
@@ -3798,7 +3797,6 @@ impl Default for AppConfig {
             qs_show_settings_btn: true,
             mac_dock_align_left: false,
             mac_dock_split_tray_right: false,
-            dock_sync_win_pins: true,
             mac_dock_pinned: default_dock_pinned(),
 
             dock_bar_enabled: true,
@@ -5006,17 +5004,6 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
     let (mut cfg, saw_tb_match_wallpaper, saw_dock_sync_flag) =
         parse_config_body(&text, is_v5);
     let mut pins_changed = false;
-    if !saw_dock_sync_flag || cfg.dock_sync_win_pins {
-        let win_pins = read_windows_taskbar_pins();
-        if !win_pins.is_empty() {
-            pins_changed = win_pins.len() != cfg.mac_dock_pinned.len()
-                || win_pins.iter().zip(&cfg.mac_dock_pinned).any(|(a, b)| {
-                    a.name != b.name || !a.path.eq_ignore_ascii_case(&b.path)
-                });
-            cfg.mac_dock_pinned = win_pins;
-            cfg.dock_sync_win_pins = true;
-        }
-    }
     if let Some(dir) = path.parent() {
         if is_portable_data_dir(dir) {
             pins_changed |= localize_pins_for_portable_in(&mut cfg.mac_dock_pinned, dir);
@@ -5032,7 +5019,7 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
         || !bak_exists
         || !is_v5
         || !saw_tb_match_wallpaper
-        || !saw_dock_sync_flag
+        || saw_dock_sync_flag
         || pins_changed
     {
         save_config_to_path(&cfg, path);
@@ -5307,7 +5294,8 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 }
                 "dock_idle_anim" => cfg.dock_idle_anim = DockIdleAnim::from_str(val),
                 "dock_sync_win_pins" => {
-                    cfg.dock_sync_win_pins = parse_bool(val);
+                    // Retired Explorer pin-sync toggle: accept its presence only so old
+                    // config.ini files are rewritten without the removed key.
                     saw_dock_sync_flag = true;
                 }
                 "dock_pin_count" => {
@@ -5609,7 +5597,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("top_bar_show_cc={}\n", b(cfg.top_bar_show_cc)));
     out.push_str(&format!("top_bar_show_clock={}\n", b(cfg.top_bar_show_clock)));
     out.push_str(&format!("dock_idle_anim={}\n", cfg.dock_idle_anim.as_str()));
-    out.push_str(&format!("dock_sync_win_pins={}\n", b(cfg.dock_sync_win_pins)));
     let dcnt = cfg.mac_dock_pinned.len().min(MAX_PINNED_APPS);
     out.push_str(&format!("dock_pin_count={}\n", dcnt));
     for (i, app) in cfg.mac_dock_pinned.iter().take(dcnt).enumerate() {
@@ -6277,93 +6264,6 @@ pub fn windows_system_uses_light_theme() -> bool {
     let sub = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
     read_hkcu_dword(sub, "SystemUsesLightTheme", 0) != 0
 }
-
-/// Watches Explorer's taskbar registry keys at 0% CPU and notifies `notify_hwnd` whenever
-/// taskbar size, screen position, icon alignment, or auto-hide preferences change.
-pub fn start_explorer_pref_watcher(notify_hwnd: windows::Win32::Foundation::HWND, notify_msg: u32) {
-    use windows::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows::Win32::System::Registry::{RegNotifyChangeKeyValue, REG_NOTIFY_CHANGE_LAST_SET};
-    use windows::Win32::System::Threading::{CreateEventW, WaitForMultipleObjects, INFINITE};
-    use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
-
-    let hw_raw = notify_hwnd.0 as isize;
-    std::thread::spawn(move || unsafe {
-        let mut hk_adv = HKEY::default();
-        let ok_adv = RegOpenKeyExW(HKEY_CURRENT_USER, REG_EXPLORER_ADV, None, KEY_READ, &mut hk_adv).is_ok();
-        let mut hk_stuck = HKEY::default();
-        let sub_stuck = w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3");
-        let ok_stuck = RegOpenKeyExW(HKEY_CURRENT_USER, sub_stuck, None, KEY_READ, &mut hk_stuck).is_ok();
-        let mut hk_taskband = HKEY::default();
-        let sub_taskband = w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband");
-        let ok_taskband = RegOpenKeyExW(HKEY_CURRENT_USER, sub_taskband, None, KEY_READ, &mut hk_taskband).is_ok();
-
-        let ev_adv = if ok_adv { CreateEventW(None, false, false, PCWSTR::null()).ok() } else { None };
-        let ev_stuck = if ok_stuck { CreateEventW(None, false, false, PCWSTR::null()).ok() } else { None };
-        let ev_taskband = if ok_taskband { CreateEventW(None, false, false, PCWSTR::null()).ok() } else { None };
-
-        let mut pairs: Vec<(HKEY, HANDLE)> = Vec::new();
-        if let Some(e) = ev_adv {
-            if RegNotifyChangeKeyValue(hk_adv, false, REG_NOTIFY_CHANGE_LAST_SET, Some(e), true).is_ok() {
-                pairs.push((hk_adv, e));
-            } else {
-                let _ = CloseHandle(e);
-            }
-        }
-        if let Some(e) = ev_stuck {
-            if RegNotifyChangeKeyValue(hk_stuck, false, REG_NOTIFY_CHANGE_LAST_SET, Some(e), true).is_ok() {
-                pairs.push((hk_stuck, e));
-            } else {
-                let _ = CloseHandle(e);
-            }
-        }
-        if let Some(e) = ev_taskband {
-            if RegNotifyChangeKeyValue(hk_taskband, false, REG_NOTIFY_CHANGE_LAST_SET, Some(e), true).is_ok() {
-                pairs.push((hk_taskband, e));
-            } else {
-                let _ = CloseHandle(e);
-            }
-        }
-        if pairs.is_empty() {
-            if ok_adv { let _ = RegCloseKey(hk_adv); }
-            if ok_stuck { let _ = RegCloseKey(hk_stuck); }
-            if ok_taskband { let _ = RegCloseKey(hk_taskband); }
-            return;
-        }
-        let handles: Vec<HANDLE> = pairs.iter().map(|p| p.1).collect();
-
-        loop {
-            let wait = WaitForMultipleObjects(&handles, false, INFINITE);
-            let idx = wait.0 as usize;
-            if idx >= pairs.len() {
-                break;
-            }
-            // Coalesce burst registry writes (e.g. TaskbarSize + SmallIcons together)
-            std::thread::sleep(std::time::Duration::from_millis(35));
-            let _ = PostMessageW(
-                Some(windows::Win32::Foundation::HWND(hw_raw as *mut std::ffi::c_void)),
-                notify_msg,
-                WPARAM(0),
-                LPARAM(0),
-            );
-            for (i, &(hk, ev)) in pairs.iter().enumerate() {
-                if i == idx
-                    || windows::Win32::System::Threading::WaitForSingleObject(ev, 0)
-                        == windows::Win32::Foundation::WAIT_OBJECT_0
-                {
-                    let _ = RegNotifyChangeKeyValue(hk, false, REG_NOTIFY_CHANGE_LAST_SET, Some(ev), true);
-                }
-            }
-        }
-
-        for &(_, ev) in &pairs {
-            let _ = CloseHandle(ev);
-        }
-        if ok_adv { let _ = RegCloseKey(hk_adv); }
-        if ok_stuck { let _ = RegCloseKey(hk_stuck); }
-        if ok_taskband { let _ = RegCloseKey(hk_taskband); }
-    });
-}
-
 /// Hints Windows to release cold one-time setup pages (shader JIT, shell COM, Studio UI)
 /// back to the OS standby list when heavy UI or video pipelines idle or close.
 pub fn trim_process_working_set() {
@@ -7072,7 +6972,7 @@ dock_click_anim=off
             "soundscape_track=", "soundscape_volume_pct=", "soundscape_pause_on_media=",
             "soundscape_custom_path=", "secondary_wallpaper_theme=", "smart_rules_enabled=",
             "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
-            "mode=", "mac_dock_hide=", "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
+            "dock_sync_win_pins=", "mode=", "mac_dock_hide=", "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
         ] {
             assert!(!saved.lines().any(|line| line.starts_with(removed_key)), "removed key was re-emitted: {removed_key}");
         }
