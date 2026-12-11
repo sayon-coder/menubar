@@ -111,7 +111,7 @@ use crate::config::{
     save_config, to_wide, AppConfig, AppShortcut, CleanTopBarEdge, CleanTopBarStyle,
     DockClockEngine, DockClockWheelAction, DockDividerStyle, DockIndicatorStyle,
     DockRunningLabelMode, DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape,
-    MacDockEdge, MacDockHideMode, StartBadgeStyle, TaskbarTheme, TrayAudioMeterStyle,
+    MacDockEdge, StartBadgeStyle, TaskbarTheme, TrayAudioMeterStyle,
     TrayBatteryMeterStyle, TrayNetMeterStyle, DOCK_SPACER_PATH, MAX_PINNED_APPS,
 };
 use crate::bar_render_support::{
@@ -1772,7 +1772,6 @@ impl MacDockEngine {
         let want_top_bar = cfg.is_clean_top_bar_active() && !cfg.clean_top_bar_desktop_only;
         let want_dock = cfg.mac_dock_enabled
             && !cfg.menu_bar_only
-            && cfg.mac_dock_hide == MacDockHideMode::AlwaysVisible
             && !cfg.is_dock_all_elements_off();
         if (!want_top_bar && !want_dock) || self.panes.is_empty() {
             return Vec::new();
@@ -1854,7 +1853,6 @@ impl MacDockEngine {
         let want_top_bar = cfg.is_clean_top_bar_active() && !cfg.clean_top_bar_desktop_only;
         let want_dock = cfg.mac_dock_enabled
             && !cfg.menu_bar_only
-            && cfg.mac_dock_hide == MacDockHideMode::AlwaysVisible
             && !cfg.is_dock_all_elements_off();
         if !want_top_bar && !want_dock {
             return Vec::new();
@@ -2291,51 +2289,16 @@ impl MacDockEngine {
         let cur_bucket = clock_bucket(cfg);
         let clock_changed = cur_bucket != self.last_clock_bucket;
         let full_due = now.duration_since(self.last_full_sync) >= self.fallback_full_sync_interval();
-
-        if cfg.mac_dock_hide == MacDockHideMode::StealthHide {
-            if self.panes.iter().any(|p| p.window_shown || p.slide_t > 0.005) {
-                self.tick(cfg);
+        if self.panes.iter().all(|p| p.window_shown) {
+            if !clock_changed && !full_due {
+                return;
             }
-            return;
-        }
-
-        if cfg.mac_dock_hide == MacDockHideMode::AlwaysVisible {
-            if self.panes.iter().all(|p| p.window_shown) {
-                if !clock_changed && !full_due {
-                    return;
-                }
-                if clock_changed && !full_due {
-                    self.update_clock_slot_only(cfg, cur_bucket);
-                    return;
-                }
+            if clock_changed && !full_due {
+                self.update_clock_slot_only(cfg, cur_bucket);
+                return;
             }
-            self.tick(cfg);
-            return;
         }
-
-        // Auto-hide / Hover-reveal: wake immediately on screen-edge hit, otherwise throttle hidden checks
-        let mut pt = POINT::default();
-        let got_cursor = unsafe { GetCursorPos(&mut pt).is_ok() };
-        let on_edge = got_cursor
-            && self.panes.iter().any(|p| {
-                is_point_on_dock_reveal_edge(
-                    pt,
-                    p.mon_rect,
-                    p.shelf_rect,
-                    effective_pane_dock_edge(cfg, p.is_primary),
-                    p.dpi_u,
-                )
-            });
-        let any_shown = self.panes.iter().any(|p| p.window_shown);
-        if on_edge
-            || any_shown
-            || clock_changed && any_shown
-            || now.duration_since(self.last_idle_check) >= Duration::from_millis(240)
-            || full_due
-        {
-            self.last_idle_check = now;
-            self.tick(cfg);
-        }
+        self.tick(cfg);
     }
 
     pub fn force_clock_refresh(&mut self, cfg: &AppConfig) {
@@ -3489,36 +3452,7 @@ impl MacDockEngine {
         }
 
         let game_fs = cfg.game_mode_pause && is_fullscreen_game_on_monitor(pane.mon_rect);
-        let on_edge = !game_fs
-            && got_cursor
-            && is_point_on_dock_reveal_edge(
-                pt,
-                pane.mon_rect,
-                pane.shelf_rect,
-                cfg.mac_dock_edge,
-                u,
-            );
-        let want_visible = if game_fs {
-            false
-        } else {
-            match cfg.mac_dock_hide {
-                MacDockHideMode::AlwaysVisible => true,
-                MacDockHideMode::StealthHide => false,
-                MacDockHideMode::HoverReveal => {
-                    self.menu_open
-                        || tray_ov_open
-                        || on_edge
-                        || (docked_open && (in_band_raw || in_stacked_bar))
-                }
-                MacDockHideMode::SmartAutoHide => {
-                    !has_maximized_or_fullscreen_on_monitor(pane.mon_rect)
-                        || self.menu_open
-                        || tray_ov_open
-                        || on_edge
-                        || (docked_open && (in_band_raw || in_stacked_bar))
-                }
-            }
-        };
+        let want_visible = !game_fs;
 
         let mut lerping = false;
         let target_slide = if want_visible { 1.0 } else { 0.0 };
@@ -8438,17 +8372,8 @@ impl MacDockEngine {
         } else {
             (bar_h_dip * u).round() as i32
         };
-        let stacked_bottom = cfg.is_bottom_stacked_top_bar();
-        let hide_for_locked_dock = stacked_bottom
-            && cfg.mac_dock_hide != MacDockHideMode::AlwaysVisible
-            && !self.top_popover.visible
-            && !is_tray_overflow_active()
-            && (!pane.window_shown || pane.slide_t <= 0.05);
-        let skip_app_dodge = stacked_bottom && cfg.mac_dock_hide != MacDockHideMode::AlwaysVisible;
         if !cfg.is_clean_top_bar_active()
-            || hide_for_locked_dock
-            || (!skip_app_dodge
-                && self.should_hide_top_bar_for_apps(pane, cfg, bar_reserve_px, pt, got_cursor))
+            || self.should_hide_top_bar_for_apps(pane, cfg, bar_reserve_px, pt, got_cursor)
         {
             pane.hide_top_bar();
             return;
@@ -23671,7 +23596,6 @@ mod tests {
         let mut cfg = AppConfig::default();
         cfg.apply_taskbar_theme_preset(TaskbarTheme::AutumnCrystal);
         cfg.mac_dock_enabled = true;
-        cfg.mac_dock_hide = MacDockHideMode::AlwaysVisible;
         cfg.tb_hover_react = true;
         let now = Instant::now();
 

@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `fe61729080888585cba26c197f92a4b920ce9c0d`
-- Workflow run: [48720192244](https://github.com/sayon-coder/menubar/actions/runs/48720192244)
+- Commit: `4f181bbf51c822866ecbd0f4c33c52d851f76295`
+- Workflow run: [48720424579](https://github.com/sayon-coder/menubar/actions/runs/48720424579)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. The compatibility follow-up is the latest unverified source change; no final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -69,6 +69,11 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 
 ## Progress in this continuation
 
+- Removed `MacDockHideMode` and the `mac_dock_hide` setting entirely. Bottom-dock auto-hide, hover-reveal and stealth-hide no longer affect the menu-bar engine. The top bar no longer inherits visibility from the bottom dock; active-window avoidance remains. Legacy `mac_dock_hide` keys are ignored and legacy `mode=...` values are coerced to `always`.
+- `AppConfig::apply_menu_bar_edition()` now explicitly forces the native taskbar's legacy mode to `AlwaysVisible` while enabling the menu-bar-only engine. The native-taskbar hide-controller/recovery code is still present and is a separate cleanup task; recovery and work-area APIs remain intact.
+- The dormant bottom-dock pane path uses fixed always-visible semantics, with fullscreen-game pause preserved. The actual bottom-dock extraction is not complete.
+- Latest verified CI before this slice: commit `4f181bbf51c822866ecbd0f4c33c52d851f76295`, run [48720424579](https://github.com/sayon-coder/menubar/actions/runs/48720424579). This change requires its own Windows CI run.
+
 - Removed the obsolete bottom-dock running-app indicator-dot toggle, its config default/reset/INI persistence and its single rendering path. Legacy `mac_dock_dots` values are ignored. The top menu bar's status glyphs and Quick Settings are unaffected.
 - Removed five empty no-op `if` blocks left behind in `src/main.rs` by earlier feature removal. Four were empty `mac_dock_enabled` branches; the fifth was an empty `was_hidden` branch. This changes no runtime behaviour and removes misleading dead control-flow scaffolding.
 - Audited the three remaining `assets/icons/*.png` files. They were only referenced by hard-coded Gemini, Wispr Flow and Windows Settings dock-icon overrides; those overrides and their PNG decoder helpers are now removed from `src/bar_render_support.rs`. Native Windows Shell icon extraction remains, including the Settings executable fallback. The three PNG files are removed from the repository, eliminating embedded copies from the binary.
@@ -87,10 +92,10 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 
 ## Remaining work — recommended order
 
-1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle and selectable hover/click animation modes are now removed. Continue auditing legacy bottom-dock pin/layout and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
+1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle, selectable hover/click animation modes and dock auto-hide modes are now removed. Continue auditing legacy bottom-dock pin/layout and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
-4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Remove unreachable hide/peek/stealth taskbar control, edge-hover state and stale taskbar mode branches. Keep top-bar visibility policy, work-area reserve, native taskbar recovery, watchdog and clean shutdown.
+4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Dock-specific hide/peek modes are removed and legacy config values are coerced to `AlwaysVisible`. The remaining native-taskbar hide-controller branch and hotkey/peek scheduling still need removal after the recovery path is separated. Keep top-bar visibility policy, work-area reserve, native taskbar recovery, watchdog and clean shutdown.
 5. **Reduce `AppConfig` to the AutumnBar schema.** Remove dead dock pin/layout/thumbnail/animation and old native taskbar settings. Keep backward-compatible reading/migration so existing users do not lose working settings. Keep the existing data directory.
 6. **Rebrand and build.** Current Cargo/bin, build script, resource files, mutex/window class and main icon still use AutumnDeck / AutumnWatchdog names. Rebrand executable/product metadata to AutumnBar when the architecture is stable; keep the data path compatibility rule above. The three dock-only branded PNG overrides have been removed; retain the `.ico` and `.rc` resources until replacement branding resources are ready.
 7. **Final verification.** Every Rust change must pass Windows MSVC CI (`cargo check --locked --all-targets` and the full `cargo test --locked`). Then perform interactive Windows smoke tests for top bar rendering, no native taskbar hiding, all popovers/Quick Settings, settings live-apply, multiple monitors/DPI, sleep/resume, Start-with-Windows and clean recovery.

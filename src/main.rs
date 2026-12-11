@@ -64,7 +64,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use config::{
     flush_pending_config_save, get_native_autohide, load_config, save_config_async,
-    start_explorer_pref_watcher, to_wide, AppConfig, MacDockHideMode, TaskbarMode,
+    start_explorer_pref_watcher, to_wide, AppConfig, TaskbarMode,
 };
 use mac_dock::{MacDockAction, MacDockEngine};
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
@@ -1020,8 +1020,7 @@ unsafe extern "system" fn win_event_proc(
         return;
     }
 
-    let eval_needed = state.config.mode == TaskbarMode::SmartMaximize
-        || (state.config.mac_dock_enabled && state.config.mac_dock_hide == MacDockHideMode::SmartAutoHide);
+    let eval_needed = state.config.mode == TaskbarMode::SmartMaximize;
 
     let post_dock_sync = || {
         if !DOCK_SYNC_QUEUED.swap(true, Ordering::AcqRel) {
@@ -1328,7 +1327,6 @@ unsafe extern "system" fn global_wnd_proc(
     match msg {
         WM_APP_FORCE_SHOW => {
             state.config.mode = TaskbarMode::AlwaysVisible;
-            state.config.sync_dock_hide_from_mode();
             schedule_config_save(state);
             evaluate_mode_and_apply(state, true);
             LRESULT(0)
@@ -1609,9 +1607,7 @@ unsafe extern "system" fn global_wnd_proc(
                 TIMER_EVAL_DEBOUNCE => {
                     let _ = KillTimer(Some(state.hidden_hwnd), TIMER_EVAL_DEBOUNCE);
                     if state.config.mac_dock_enabled {
-                        if state.config.mac_dock_hide == MacDockHideMode::SmartAutoHide
-                            || state.config.game_mode_pause
-                        {
+                        if state.config.game_mode_pause {
                             let game_fs = state.config.game_mode_pause
                                 && is_fullscreen_game_or_app_active();
                             state.game_mode_active = game_fs;
@@ -1797,7 +1793,6 @@ unsafe extern "system" fn global_wnd_proc(
                     }
                     let audio_on = state.media_engine.is_audio_active();
                     let dock_vu_active = state.config.mac_dock_enabled
-                        && state.config.mac_dock_hide != MacDockHideMode::StealthHide
                         && state.config.w_tray.audio_style
                             == config::TrayAudioMeterStyle::LiveVuEqualizer;
                     let bands = if audio_on && dock_vu_active {
@@ -2385,7 +2380,6 @@ fn compute_viz_timer_ms(anim_fps: u32, game_mode_paused: bool, active: bool) -> 
 
 fn update_viz_timer(state: &mut AppState) {
     let dock_vu_enabled = state.config.mac_dock_enabled
-        && state.config.mac_dock_hide != MacDockHideMode::StealthHide
         && state.config.w_tray.audio_style == config::TrayAudioMeterStyle::LiveVuEqualizer;
     let eff_fps = state
         .config

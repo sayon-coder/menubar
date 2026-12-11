@@ -124,34 +124,6 @@ impl MacDockEdge {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum MacDockHideMode {
-    SmartAutoHide,
-    HoverReveal,
-    AlwaysVisible,
-    StealthHide,
-}
-
-impl MacDockHideMode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            MacDockHideMode::SmartAutoHide => "smart",
-            MacDockHideMode::HoverReveal => "hover",
-            MacDockHideMode::AlwaysVisible => "always",
-            MacDockHideMode::StealthHide => "stealth",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "hover" | "edge" => MacDockHideMode::HoverReveal,
-            "always" | "visible" => MacDockHideMode::AlwaysVisible,
-            "stealth" | "hidden" | "hide" => MacDockHideMode::StealthHide,
-            _ => MacDockHideMode::SmartAutoHide,
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PillMode {
     SplitPills,
     UnifiedPill,
@@ -2291,7 +2263,6 @@ pub struct AppConfig {
     /// space for the bottom dock, and never hide the native Windows taskbar.
     pub menu_bar_only: bool,
     pub mac_dock_edge: MacDockEdge,
-    pub mac_dock_hide: MacDockHideMode,
     pub mac_dock_icon_size: u8,
     pub mac_dock_mag_pct: u16,
     pub mac_dock_bounce: bool,
@@ -3860,7 +3831,6 @@ impl Default for AppConfig {
             mac_dock_enabled: true,
             menu_bar_only: true,
             mac_dock_edge: MacDockEdge::Bottom,
-            mac_dock_hide: MacDockHideMode::AlwaysVisible,
             mac_dock_icon_size: 36,
             mac_dock_mag_pct: 155,
             mac_dock_bounce: true,
@@ -3948,10 +3918,8 @@ impl AppConfig {
         self.mac_dock_enabled = true;
         self.dock_bar_enabled = true;
         self.clean_top_bar_enabled = true;
+        self.mode = TaskbarMode::AlwaysVisible;
         self.tb_match_wallpaper = false;
-        if self.mac_dock_hide == MacDockHideMode::StealthHide {
-            self.mac_dock_hide = MacDockHideMode::AlwaysVisible;
-        }
     }
 
     pub fn reset_quick_settings_sections(&mut self) {
@@ -3981,9 +3949,7 @@ impl AppConfig {
     /// True when the macOS / Windhawk Status Menu Bar should render for the active Virtual Dock.
     /// Locked OFF whenever Bar mode is OFF or the dock is in Full Stealth Hide.
     pub fn is_clean_top_bar_active(&self) -> bool {
-        self.is_dock_bar_on()
-            && self.clean_top_bar_enabled
-            && self.mac_dock_hide != MacDockHideMode::StealthHide
+        self.is_dock_bar_on() && self.clean_top_bar_enabled
     }
 
     /// Resolves whether the Clean & Minimal Top Bar uses Floating Glass Pill silhouette vs Full-Width macOS band.
@@ -4046,15 +4012,11 @@ impl AppConfig {
         }
         self.mac_dock_enabled = enable;
         if enable {
-            // Default to all-in-one dock (apps + ^ + tray + clock) matching the real Windows taskbar.
-            // When the theme uses Split Pills, pin the System Tray + Clock pill to the right edge
-            // so it mirrors native Windows 11 Split Pills 1:1.
+            // Retained for legacy theme migration. Menu Bar Edition is re-applied
+            // after settings changes, so the bottom dock remains disabled.
             self.dock_bar_enabled = false;
             self.clean_top_bar_enabled = false;
             self.mac_dock_split_tray_right = self.pill_mode == PillMode::SplitPills;
-            self.sync_dock_hide_from_mode();
-        } else {
-            self.sync_hide_mode_from_dock();
         }
     }
 
@@ -4064,7 +4026,6 @@ impl AppConfig {
         let cur_theme = self.tb_theme;
         let cur_pins = self.mac_dock_pinned.clone();
         let cur_edge = self.mac_dock_edge;
-        let cur_hide = self.mac_dock_hide;
         let keep_super_dock = cur_theme.supports_super_dock() && self.mac_dock_enabled;
         self.reset_dock_widget_overrides();
         self.mac_dock_icon_size = 36;
@@ -4097,8 +4058,6 @@ impl AppConfig {
             self.set_super_dock_mode(true);
         }
         self.mac_dock_pinned = cur_pins;
-        self.mac_dock_hide = cur_hide;
-        self.sync_hide_mode_from_dock();
         self.set_mac_dock_edge_smart(cur_edge);
     }
 
@@ -4288,20 +4247,12 @@ impl AppConfig {
         } else {
             VizColorMode::ThemeNative
         };
-        let was_dock = self.mac_dock_enabled;
         let now_dock = theme.uses_virtual_dock();
         self.mac_dock_enabled = now_dock;
         self.dock_bar_enabled = theme.uses_clean_dock_architecture();
         self.clean_top_bar_enabled = theme.uses_clean_dock_architecture();
         if self.is_clean_top_bar_active() {
             self.set_clean_top_bar_edge(self.clean_top_bar_edge);
-        }
-        if was_dock && !now_dock {
-            self.sync_hide_mode_from_dock();
-        } else if !was_dock && now_dock {
-            self.sync_dock_hide_from_mode();
-        } else if now_dock && self.mac_dock_hide == MacDockHideMode::SmartAutoHide {
-            self.mac_dock_hide = MacDockHideMode::AlwaysVisible;
         }
     }
 
@@ -4317,25 +4268,6 @@ impl AppConfig {
         } else if self.tb_viz_color_mode == VizColorMode::MatchWallpaper {
             self.tb_viz_color_mode = VizColorMode::ThemeNative;
         }
-    }
-
-    pub fn sync_hide_mode_from_dock(&mut self) {
-        self.mode = match self.mac_dock_hide {
-            MacDockHideMode::AlwaysVisible => TaskbarMode::AlwaysVisible,
-            MacDockHideMode::HoverReveal => TaskbarMode::HoverReveal,
-            MacDockHideMode::SmartAutoHide => TaskbarMode::SmartMaximize,
-            MacDockHideMode::StealthHide => TaskbarMode::StealthHide,
-        };
-    }
-
-    pub fn sync_dock_hide_from_mode(&mut self) {
-        self.mac_dock_hide = match self.mode {
-            TaskbarMode::AlwaysVisible | TaskbarMode::SmartMaximize => {
-                MacDockHideMode::AlwaysVisible
-            }
-            TaskbarMode::HoverReveal => MacDockHideMode::HoverReveal,
-            TaskbarMode::StealthHide => MacDockHideMode::StealthHide,
-        };
     }
 
 }
@@ -5330,7 +5262,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
             let key = k.trim();
             let val = v.trim();
             match key {
-                "mode" => cfg.mode = TaskbarMode::from_str(val),
+                "mode" => cfg.mode = TaskbarMode::AlwaysVisible,
                 "pill_mode" => cfg.pill_mode = PillMode::from_str(val),
                 "surface_mode" => cfg.surface_mode = SurfaceMode::from_str(val),
                 "tint_alpha" => {
@@ -5377,7 +5309,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "start_minimized" => cfg.start_minimized = parse_bool(val),
                 "mac_dock_enabled" => cfg.mac_dock_enabled = parse_bool(val),
                 "mac_dock_edge" => cfg.mac_dock_edge = MacDockEdge::from_str(val),
-                "mac_dock_hide" => cfg.mac_dock_hide = MacDockHideMode::from_str(val),
                 "mac_dock_icon_size" => if let Ok(v) = val.parse::<u8>() { cfg.mac_dock_icon_size = v.clamp(24, 96); },
                 "mac_dock_mag_pct" => if let Ok(v) = val.parse::<u16>() { cfg.mac_dock_mag_pct = v.clamp(100, 400); },
                 "mac_dock_bounce" => cfg.mac_dock_bounce = parse_bool(val),
@@ -5555,9 +5486,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
     if !saw_dock_bar_enabled {
         cfg.dock_bar_enabled = cfg.clean_top_bar_enabled;
     }
-    if cfg.mac_dock_enabled && cfg.mac_dock_hide == MacDockHideMode::SmartAutoHide {
-        cfg.mac_dock_hide = MacDockHideMode::AlwaysVisible;
-    }
 
     if !saw_tb_match_wallpaper {
         if let Some(enabled) = legacy_dynamic_accent {
@@ -5700,7 +5628,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("start_minimized={}\n", b(cfg.start_minimized)));
     out.push_str(&format!("mac_dock_enabled={}\n", b(cfg.mac_dock_enabled)));
     out.push_str(&format!("mac_dock_edge={}\n", cfg.mac_dock_edge.as_str()));
-    out.push_str(&format!("mac_dock_hide={}\n", cfg.mac_dock_hide.as_str()));
     out.push_str(&format!("mac_dock_icon_size={}\n", cfg.mac_dock_icon_size));
     out.push_str(&format!("mac_dock_mag_pct={}\n", cfg.mac_dock_mag_pct));
     out.push_str(&format!("mac_dock_bounce={}\n", b(cfg.mac_dock_bounce)));
@@ -6507,61 +6434,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn always_visible_defaults_and_cross_folder_edge_hover_sync() {
-        // 1. Fresh default config uses AlwaysVisible for both native taskbar and virtual docks,
-        // and keeps Reclaim RAM When Covered OFF by default for instant resume & Win11 26H2 continuity
-        let def = AppConfig::default();
-        assert_eq!(def.mode, TaskbarMode::AlwaysVisible);
-        assert_eq!(def.mac_dock_hide, MacDockHideMode::AlwaysVisible);
-
-        // 2. Edge Hover Reveal carries seamlessly between virtual dock and native theme modes
+    fn menu_bar_edition_forces_legacy_taskbar_modes_visible() {
         let mut cfg = AppConfig::default();
-        cfg.apply_taskbar_theme_preset(TaskbarTheme::RealisticWaterDock);
+        cfg.mode = TaskbarMode::StealthHide;
+        cfg.apply_menu_bar_edition();
+        assert_eq!(cfg.mode, TaskbarMode::AlwaysVisible);
         assert!(cfg.mac_dock_enabled);
-        cfg.mac_dock_hide = MacDockHideMode::HoverReveal;
-        cfg.mode = TaskbarMode::StealthHide; // simulate prior desynced config
+        assert!(cfg.menu_bar_only);
+        assert!(cfg.is_clean_top_bar_active());
 
-        for native_theme in [
-            TaskbarTheme::CupertinoDock,
-            TaskbarTheme::KineticCupertinoWave,
-            TaskbarTheme::HoverInferno,
-            TaskbarTheme::AutumnCrystal,
-            TaskbarTheme::BassPulseSplit,
-        ] {
-            let mut c = cfg.clone();
-            c.apply_taskbar_theme_preset(native_theme);
-            assert!(!c.mac_dock_enabled);
-            assert_eq!(
-                c.mode,
-                TaskbarMode::HoverReveal,
-                "Switching from virtual dock HoverReveal to {:?} must enable native Edge Hover Reveal",
-                native_theme
-            );
-            // Switching back to an Interactive Dock preserves HoverReveal too
-            c.apply_taskbar_theme_preset(TaskbarTheme::AuroraRibbonDock);
-            assert!(c.mac_dock_enabled);
-            assert_eq!(c.mac_dock_hide, MacDockHideMode::HoverReveal);
-        }
+        let legacy_ini = "[AutumnStudioV5]\nmode=stealth\nmac_dock_hide=stealth\nmac_dock_enabled=0\n";
+        let parsed = parse_config_body(legacy_ini, true).0;
+        assert_eq!(parsed.mode, TaskbarMode::AlwaysVisible);
+        let mut migrated = parsed;
+        migrated.apply_menu_bar_edition();
+        assert!(migrated.mac_dock_enabled);
+        assert!(migrated.menu_bar_only);
+        assert!(migrated.is_clean_top_bar_active());
 
-        // 4. Full Stealth Hide syncs cleanly between virtual docks and native taskbar + INI round-trip
-        let mut stealth_cfg = AppConfig::default();
-        stealth_cfg.apply_taskbar_theme_preset(TaskbarTheme::RealisticWaterDock);
-        stealth_cfg.mac_dock_hide = MacDockHideMode::StealthHide;
-        stealth_cfg.sync_hide_mode_from_dock();
-        assert_eq!(stealth_cfg.mode, TaskbarMode::StealthHide);
-        let ini = serialize_config_ini(&stealth_cfg);
-        assert!(ini.contains("mac_dock_hide=stealth\n"));
-        let parsed = parse_config_body(&ini, true).0;
-        assert_eq!(parsed.mac_dock_hide, MacDockHideMode::StealthHide);
-        assert_eq!(parsed.mode, TaskbarMode::StealthHide);
+        let saved = serialize_config_ini(&migrated);
+        assert!(saved.contains("mode=always\n"));
+        assert!(!saved.contains("mac_dock_hide="));
+    }
 
-        // 5. Unified 24-hour clock format helper syncs widgets_24h and w_clock.use_24h
-        stealth_cfg.set_clock_24h(true);
-        assert!(stealth_cfg.widgets_24h);
-        assert_eq!(stealth_cfg.w_clock.use_24h, Some(true));
-        stealth_cfg.set_clock_24h(false);
-        assert!(!stealth_cfg.widgets_24h);
-        assert_eq!(stealth_cfg.w_clock.use_24h, Some(false));
+    #[test]
+    fn clock_24_hour_setting_remains_unified() {
+        let mut cfg = AppConfig::default();
+        cfg.set_clock_24h(true);
+        assert!(cfg.widgets_24h);
+        assert_eq!(cfg.w_clock.use_24h, Some(true));
+        cfg.set_clock_24h(false);
+        assert!(!cfg.widgets_24h);
+        assert_eq!(cfg.w_clock.use_24h, Some(false));
     }
 
     #[test]
@@ -6846,17 +6750,12 @@ mod tests {
         assert_eq!(clamped_hi.w_shelf.icon_gap_px, 24);
         assert_eq!(clamped_hi.w_shelf.edge_margin_px, 32);
         assert_eq!(clamped_hi.w_apps.icon_inset_pct, 22);
-        let clamp_lo_ini = "[Taskbar]\nmac_dock_icon_size=12\nw_apps_label_font_size=4\nw_apps_card_opacity=45\nw_shelf_glass_pct=0\nmac_dock_enabled=1\nmac_dock_hide=smart\n";
+        let clamp_lo_ini = "[Taskbar]\nmac_dock_icon_size=12\nw_apps_label_font_size=4\nw_apps_card_opacity=45\nw_shelf_glass_pct=0\nmac_dock_enabled=1\n";
         let (clamped_lo, _, _) = parse_config_body(clamp_lo_ini, true);
         assert_eq!(clamped_lo.mac_dock_icon_size, 24);
         assert_eq!(clamped_lo.w_apps.label_font_size_px, 10);
         assert_eq!(clamped_lo.w_apps.card_opacity_pct, 45);
         assert_eq!(clamped_lo.w_shelf.glass_alpha_pct, 0);
-        assert_eq!(
-            clamped_lo.mac_dock_hide,
-            MacDockHideMode::AlwaysVisible,
-            "Legacy SmartAutoHide must coerce cleanly to AlwaysVisible on Dock themes"
-        );
 
         // 3-State Bar / Top Bar gating: Bar OFF locks Top Bar OFF; Bar ON unlocks Top Bar ON/OFF independently
         let mut u_cfg = AppConfig::default();
@@ -6874,9 +6773,7 @@ mod tests {
         u_cfg.dock_bar_enabled = true;
         assert!(u_cfg.is_dock_bar_on());
         assert!(u_cfg.is_clean_top_bar_active());
-        u_cfg.mac_dock_hide = MacDockHideMode::StealthHide;
-        assert!(!u_cfg.is_clean_top_bar_active(), "StealthHide hides Top Bar too");
-        u_cfg.mac_dock_hide = MacDockHideMode::AlwaysVisible;
+        assert!(u_cfg.is_clean_top_bar_active(), "top-bar visibility is independent of retired dock hide modes");
         u_cfg.mac_dock_edge = MacDockEdge::Bottom;
         u_cfg.set_clean_top_bar_edge(CleanTopBarEdge::Bottom);
         assert_eq!(u_cfg.mac_dock_edge, MacDockEdge::Top);
@@ -7206,6 +7103,7 @@ smart_rules_enabled=1
 smart_day_start_hour=6
 smart_night_start_hour=20
 smart_focus_eco_apps=0
+mac_dock_hide=stealth
 secondary_dock_edge=left
 mac_dock_dots=1
 mac_dock_mag_pct=155
@@ -7222,7 +7120,7 @@ dock_click_anim=off
             "soundscape_track=", "soundscape_volume_pct=", "soundscape_pause_on_media=",
             "soundscape_custom_path=", "secondary_wallpaper_theme=", "smart_rules_enabled=",
             "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
-            "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
+            "mac_dock_hide=", "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
         ] {
             assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
         }
