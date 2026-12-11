@@ -13327,10 +13327,10 @@ impl TrayOverflowBackdrop {
     }
 
     unsafe fn ensure_text_formats(&mut self, u: f32) {
-        if (self.last_tf_u - u).abs() < 0.02 && self.graphics.tf_tip.is_some() && self.tf_badge.is_some() {
+        if (self.last_tf_u - u).abs() < 0.02 && self.tf_tip.is_some() && self.tf_badge.is_some() {
             return;
         }
-        let Some(ref dw) = self.graphics.dw else { return };
+        let Some(ref dw) = self.dw else { return };
         let tip_sz = (11.5 * u).clamp(11.0, 44.0);
         let badge_sz = (11.0 * u).clamp(10.0, 40.0);
         if let Ok(tf) = dw
@@ -13358,7 +13358,7 @@ impl TrayOverflowBackdrop {
             let _ = tf.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             let _ = tf.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             let _ = tf.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-            self.graphics.tf_tip = Some(tf);
+            self.tf_tip = Some(tf);
         }
         if let Ok(tf_b) = dw.CreateTextFormat(
             w!("Segoe UI"),
@@ -13399,7 +13399,7 @@ impl TrayOverflowBackdrop {
         u: f32,
     ) {
         self.sprites.clear();
-        let Some(ref rt) = self.graphics.dc_rt else { return };
+        let Some(ref rt) = self.dc_rt else { return };
         let cap_ok = !self.last_items.is_empty()
             && self.capture_dib.ensure_size(ov_w.max(16), ov_h.max(16))
             && {
@@ -13467,7 +13467,7 @@ impl TrayOverflowBackdrop {
         if !self.dib.ensure_size(win_w, win_h) {
             return false;
         }
-        let Some(ref rt) = self.graphics.dc_rt else {
+        let Some(ref rt) = self.dc_rt else {
             return false;
         };
         let bind_rc = RECT {
@@ -13629,7 +13629,7 @@ impl TrayOverflowBackdrop {
             if let (Some(slot_rc), Some(item), Some(ref tf)) = (
                 layout.slot_rects_local.get(hi),
                 self.last_items.get(hi),
-                &self.graphics.tf_tip,
+                &self.tf_tip,
             ) {
                 let label = item.name.trim();
                 if !label.is_empty() {
