@@ -2130,11 +2130,14 @@ impl MacDockEngine {
         let mut pt = POINT::default();
         let got_cursor = unsafe { GetCursorPos(&mut pt).is_ok() };
         let mut panes = std::mem::take(&mut self.panes);
-        for pane in &mut panes {
+        let mut top_bar_panes = std::mem::take(&mut self.top_bar_panes);
+        debug_assert_eq!(panes.len(), top_bar_panes.len());
+        for (pane, top_bar) in panes.iter_mut().zip(top_bar_panes.iter_mut()) {
             let pcfg = pane_effective_config(cfg, pane.is_primary);
-            self.tick_pane(pane, &pcfg, pt, got_cursor, dt, now);
+            self.tick_pane(pane, top_bar.shown, &pcfg, pt, got_cursor, dt, now);
         }
         self.panes = panes;
+        self.top_bar_panes = top_bar_panes;
     }
 
     pub fn handle_shell_hook(&mut self, hook_code: u32, hwnd: HWND, cfg: &AppConfig) -> bool {
@@ -20112,7 +20115,7 @@ mod tests {
 
         let base_t = Instant::now();
         // Settle resting layout (cursor outside dock)
-        eng.tick_pane(&mut pane, &cfg, POINT { x: 640, y: 100 }, true, 0.016, base_t);
+        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 640, y: 100 }, true, 0.016, base_t);
         let rest_shelf = pane.shelf_rect;
         let rest_h = rest_shelf.bottom - rest_shelf.top;
         let far_right_idx = eng
@@ -20134,6 +20137,7 @@ mod tests {
         for f in 1..=40u64 {
             eng.tick_pane(
                 &mut pane,
+                false,
                 &cfg,
                 pt_hover,
                 true,
@@ -20256,14 +20260,14 @@ mod tests {
         pane.slide_t = 1.0;
 
         let t0 = Instant::now();
-        eng.tick_pane(&mut pane, &cfg, POINT { x: 1280, y: 200 }, true, 0.016, t0);
+        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 1280, y: 200 }, true, 0.016, t0);
         let hov_x = pane.layout[7].center_x.round() as i32 + pane.canvas_rect.left;
         let hov_y = (pane.shelf_rect.top + pane.shelf_rect.bottom) / 2;
 
         let mut baseline = None;
         for f in 0..55 {
             let t = t0 + Duration::from_millis(16 * (f as u64 + 1));
-            eng.tick_pane(&mut pane, &cfg, POINT { x: hov_x, y: hov_y }, true, 0.016, t);
+            eng.tick_pane(&mut pane, false, &cfg, POINT { x: hov_x, y: hov_y }, true, 0.016, t);
             assert!(pane.cursor_in_dock);
             if f == 30 {
                 baseline = Some((pane.last_dock_span, pane.layout.clone()));
@@ -20542,6 +20546,7 @@ mod tests {
 
                 eng.tick_pane(
                     &mut pane,
+                    false,
                     &cfg,
                     POINT { x: 960, y: 1040 },
                     true,
@@ -20619,6 +20624,7 @@ mod tests {
                 let my = if frame % 3 == 0 { 1405 } else { 700 };
                 eng.tick_pane(
                     &mut pane,
+                    false,
                     &churn_cfg,
                     POINT { x: mx, y: my },
                     true,
@@ -21859,7 +21865,7 @@ mod tests {
 
         // Tooltip Only (IconOnly): 0 inline labels
         cfg.w_apps.label_mode = DockRunningLabelMode::IconOnly;
-        eng.tick_pane(&mut pane, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
+        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
         assert_eq!(pane.layout.len(), 3);
         assert_eq!(
             pane.layout.iter().filter(|it| it.inline_alpha > 0.5).count(),
@@ -21869,7 +21875,7 @@ mod tests {
 
         // Active App (ActiveAppOnly): exactly 1 expanded inline label (the active app hw_a)
         cfg.w_apps.label_mode = DockRunningLabelMode::ActiveAppOnly;
-        eng.tick_pane(&mut pane, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
+        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
         let active_inline: Vec<usize> = pane
             .layout
             .iter()
@@ -21880,7 +21886,7 @@ mod tests {
 
         // All Open Apps (AllRunningApps): both running apps (0 & 1) expand, closed pinned app (2) stays compact
         cfg.w_apps.label_mode = DockRunningLabelMode::AllRunningApps;
-        eng.tick_pane(&mut pane, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
+        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
         let all_inline: Vec<usize> = pane
             .layout
             .iter()
@@ -21891,7 +21897,7 @@ mod tests {
 
         // Hover Expand (HoverExpandMorph): at rest 0 inline labels; hovering slot 2 on FishEyeShelf expands slot 2!
         cfg.w_apps.label_mode = DockRunningLabelMode::HoverExpandMorph;
-        eng.tick_pane(&mut pane, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
+        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
         assert_eq!(
             pane.layout.iter().filter(|it| it.inline_alpha > 0.5).count(),
             0,
@@ -21906,6 +21912,7 @@ mod tests {
         for step in 1..=20 {
             eng.tick_pane(
                 &mut pane,
+                false,
                 &cfg,
                 hover_pt,
                 true,

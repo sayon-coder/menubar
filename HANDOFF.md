@@ -39,7 +39,7 @@ Latest verified Windows MSVC workflow:
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-No interactive Windows desktop smoke test has yet been performed.
+The top-bar collection split at `60c25410041f9225eb9bb77912ce70494f51ca44` reached compilation but failed because the new `tick_pane` visibility argument was missing from the clock-only tick and 11 dock-focused test calls (run [48790026929](https://github.com/sayon-coder/menubar/actions/runs/48790026929)). This follow-up supplies the independent visibility value; fresh Windows CI is required.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,7 @@ No interactive Windows desktop smoke test has yet been performed.
 
 ## Progress in this continuation
 
+- Fixed all callers of the new `tick_pane(..., top_bar_shown, ...)` signature after Windows CI identified the clock-only runtime path and 11 dock-focused test calls that had not been migrated. The clock-only path now zips the dock and topbar collections to supply actual visibility; dock-only tests explicitly pass `false`. This follow-up requires fresh Windows MSVC CI.
 - Separated top-bar window ownership from `DockMonitorPane` into `MacDockEngine.top_bar_panes`. Monitor reconciliation reuses top-bar state by monitor bounds (with the existing primary-monitor geometry fallback), updates each pane's monitor identity, and explicitly destroys top-bar windows for removed displays. Tick, work-area, topmost, input-language, mouse, pointer, click and context-menu paths now pair the independent top-bar list with the dock monitor's shared wallpaper cache by monitor order. Rendering temporarily takes the paired records out of their vectors to preserve Rust's mutable-borrow guarantees. This collection split requires fresh Windows MSVC CI.
 - Made the dock monitor's DPI calculation independent of the top bar: `DockMonitorPane::update_dpi` now reads only its own dock HWND and no longer falls back to `TopBarPane.hwnd`. Top-bar-only work-area calculations now use `TopBarPane.dpi_u`, refreshed after its HWND is ensured. This removes the remaining DPI ownership back-reference from the dock pane. Requires a fresh Windows MSVC CI run.
 - Made `TopBarPane::ensure_window` self-contained: it now creates the HWND from the monitor bounds already stored on `TopBarPane`, rather than accepting another rectangle from the dock pane. Both normal tick and initial work-area reservation paths set monitor identity before ensuring the window. This change requires a fresh Windows MSVC CI run.
