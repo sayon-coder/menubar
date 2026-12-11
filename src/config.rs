@@ -3790,7 +3790,7 @@ impl Default for AppConfig {
             qs_show_settings_btn: true,
             mac_dock_align_left: false,
             mac_dock_split_tray_right: false,
-            mac_dock_pinned: default_dock_pinned(),
+            mac_dock_pinned: Vec::new(),
 
             dock_bar_enabled: true,
             clean_top_bar_enabled: true,
@@ -4263,125 +4263,6 @@ pub fn resolve_app_data_dir(
     (base.join("AutumnDeck"), false)
 }
 
-pub fn resolve_portable_app_path_in(raw_path: &str, data_dir: Option<&Path>) -> String {
-    let trimmed = raw_path.trim();
-    if trimmed.is_empty() {
-        return String::new();
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    let prefix_len = if lower.starts_with(".\\data\\") || lower.starts_with("./data/") {
-        Some(7)
-    } else if lower.starts_with("data\\") || lower.starts_with("data/") {
-        Some(5)
-    } else {
-        None
-    };
-    if let Some(plen) = prefix_len {
-        let rel = trimmed[plen..].replace('/', "\\");
-        if let Some(dir) = data_dir {
-            return dir.join(&rel).to_string_lossy().to_string();
-        }
-        return app_data_dir().join(&rel).to_string_lossy().to_string();
-    }
-    trimmed.to_string()
-}
-
-pub fn resolve_portable_app_path(raw_path: &str) -> String {
-    resolve_portable_app_path_in(raw_path, None)
-}
-
-/// In Portable Mode, copies external `.lnk` shortcuts into `<data_dir>\Shortcuts\`
-/// and returns a relative `Data\Shortcuts\<file>.lnk` path with zero user-profile paths.
-pub fn localize_shortcut_for_portable_in(raw_path: &str, data_dir: &Path) -> String {
-    let trimmed = raw_path.trim();
-    if trimmed.is_empty() || trimmed == DOCK_SPACER_PATH {
-        return trimmed.to_string();
-    }
-    let low_raw = trimmed.to_ascii_lowercase();
-    if low_raw.starts_with("shell:") || low_raw.starts_with("ms-") {
-        return trimmed.to_string();
-    }
-    let resolved = resolve_portable_app_path_in(trimmed, Some(data_dir));
-    if !resolved.to_ascii_lowercase().ends_with(".lnk") {
-        return trimmed.to_string();
-    }
-    let src_p = Path::new(&resolved);
-    if !src_p.is_file() {
-        return trimmed.to_string();
-    }
-    let sc_dir = data_dir.join("Shortcuts");
-    let Some(fname_os) = src_p.file_name() else {
-        return trimmed.to_string();
-    };
-    let fname = fname_os.to_string_lossy().to_string();
-    if src_p.parent().is_some_and(|par| {
-        par.to_string_lossy()
-            .eq_ignore_ascii_case(&sc_dir.to_string_lossy())
-    }) {
-        return format!("Data\\Shortcuts\\{}", fname);
-    }
-    let _ = fs::create_dir_all(&sc_dir);
-    let mut dst = sc_dir.join(&fname);
-    let src_bytes = fs::read(src_p).ok();
-    if dst.is_file() {
-        let same = src_bytes
-            .as_ref()
-            .is_some_and(|sb| fs::read(&dst).ok().as_ref() == Some(sb));
-        if !same {
-            let stem = src_p.file_stem().and_then(|s| s.to_str()).unwrap_or("app");
-            for n in 2..=64 {
-                let cand = sc_dir.join(format!("{} ({}).lnk", stem, n));
-                if !cand.is_file()
-                    || src_bytes
-                        .as_ref()
-                        .is_some_and(|sb| fs::read(&cand).ok().as_ref() == Some(sb))
-                {
-                    dst = cand;
-                    break;
-                }
-            }
-        }
-    }
-    if !dst.is_file() {
-        let _ = fs::copy(src_p, &dst);
-    }
-    if dst.is_file() {
-        let out_name = dst
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or(&fname);
-        format!("Data\\Shortcuts\\{}", out_name)
-    } else {
-        trimmed.to_string()
-    }
-}
-
-pub fn localize_pins_for_portable_in(pins: &mut [AppShortcut], data_dir: &Path) -> bool {
-    let mut changed = false;
-    for app in pins.iter_mut() {
-        let next = localize_shortcut_for_portable_in(&app.path, data_dir);
-        if next != app.path {
-            app.path = next;
-            changed = true;
-        }
-    }
-    changed
-}
-
-fn is_portable_data_dir(dir: &Path) -> bool {
-    let is_data_folder = dir
-        .file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| n.eq_ignore_ascii_case("Data"));
-    if is_data_folder {
-        return true;
-    }
-    is_portable_mode()
-        && dir
-            .to_string_lossy()
-            .eq_ignore_ascii_case(&app_data_dir().to_string_lossy())
-}
-
 fn migrate_data_tree(src_dir: &Path, dst_dir: &Path, cfg: &AppConfig) -> Result<(), String> {
     fs::create_dir_all(dst_dir)
         .map_err(|e| format!("Cannot create data folder {}: {}", dst_dir.display(), e))?;
@@ -4404,11 +4285,7 @@ fn migrate_data_tree(src_dir: &Path, dst_dir: &Path, cfg: &AppConfig) -> Result<
             }
         }
     }
-    let mut updated_cfg = cfg.clone();
-    if is_portable_data_dir(dst_dir) {
-        let _ = localize_pins_for_portable_in(&mut updated_cfg.mac_dock_pinned, dst_dir);
-    }
-    let ini = serialize_config_ini(&updated_cfg);
+    let ini = serialize_config_ini(cfg);
     let dst_ini = dst_dir.join("config.ini");
     write_atomic_synced(&dst_ini, &ini)
         .map_err(|e| format!("Failed writing config.ini in {}: {}", dst_dir.display(), e))?;
@@ -4681,10 +4558,6 @@ pub fn save_pill_cache(bar_rect: RECT, pill_mode: PillMode, u: f32, pills: &[REC
     let _ = fs::write(path, updated);
 }
 /// AutumnBar is menu-bar-only; a fresh profile starts without inherited bottom-dock pins.
-pub fn default_dock_pinned() -> Vec<AppShortcut> {
-    Vec::new()
-}
-
 pub fn config_path() -> PathBuf {
     app_data_dir().join("config.ini")
 }
@@ -4787,12 +4660,7 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
     } else if let (Some(b), _) = read_config_text_with_retry(&bak) {
         (b, true)
     } else {
-        let mut cfg = AppConfig::default();
-        if let Some(dir) = path.parent() {
-            if is_portable_data_dir(dir) {
-                let _ = localize_pins_for_portable_in(&mut cfg.mac_dock_pinned, dir);
-            }
-        }
+        let cfg = AppConfig::default();
         // Never overwrite an existing user config.ini if Windows logon AV/indexer merely held a lock.
         if !primary_locked {
             save_config_to_path(&cfg, path);
@@ -4803,13 +4671,6 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
     let is_v5 = text.contains("[AutumnStudioV5]");
     let (mut cfg, saw_tb_match_wallpaper, saw_dock_sync_flag) =
         parse_config_body(&text, is_v5);
-    let mut pins_changed = false;
-    if let Some(dir) = path.parent() {
-        if is_portable_data_dir(dir) {
-            pins_changed |= localize_pins_for_portable_in(&mut cfg.mac_dock_pinned, dir);
-        }
-    }
-
     if cfg.tb_theme.uses_virtual_dock() {
         cfg.mac_dock_enabled = true;
     } else if !cfg.tb_theme.supports_super_dock() {
@@ -4820,7 +4681,6 @@ pub fn load_config_from_path(path: &Path) -> AppConfig {
         || !is_v5
         || !saw_tb_match_wallpaper
         || saw_dock_sync_flag
-        || pins_changed
     {
         save_config_to_path(&cfg, path);
     }
@@ -4981,9 +4841,6 @@ pub fn is_msix_packaged() -> bool {
 
 fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
     let mut cfg = AppConfig::default();
-    let mut dock_pin_count: Option<usize> = None;
-    let mut dock_pin_slots: Vec<(String, String)> =
-        vec![(String::new(), String::new()); MAX_PINNED_APPS];
     let mut saw_tb_match_wallpaper = false;
     let mut saw_dock_sync_flag = false;
     let mut saw_anim_fps = false;
@@ -5098,11 +4955,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                     // config.ini files are rewritten without the removed key.
                     saw_dock_sync_flag = true;
                 }
-                "dock_pin_count" => {
-                    if let Ok(n) = val.parse::<usize>() {
-                        dock_pin_count = Some(n.min(MAX_PINNED_APPS));
-                    }
-                }
                 // Phase 6: Modular Per-Widget Hyper-Customization keys
                 "w_shelf_theme" => cfg.w_shelf.theme_override = TaskbarTheme::from_opt_str(val),
                 "w_shelf_layout" => cfg.w_shelf.layout_override = DockLayoutKind::from_opt_str(val),
@@ -5199,21 +5051,7 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "w_util_show_studio" => cfg.w_util.show_studio = parse_bool(val),
                 "w_util_show_sliver" => cfg.w_util.show_desktop_sliver = parse_bool(val),
 
-                _ => {
-                    if let Some(rest) = key.strip_prefix("dock_pin_") {
-                        if let Some((idx_str, field)) = rest.split_once('_') {
-                            if let Ok(idx) = idx_str.parse::<usize>() {
-                                if idx < dock_pin_slots.len() {
-                                    match field {
-                                        "name" => dock_pin_slots[idx].0 = val.to_string(),
-                                        "path" => dock_pin_slots[idx].1 = val.to_string(),
-                                        _ => {}
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                _ => {}
             }
         }
     }
@@ -5236,19 +5074,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
         cfg.tb_viz_color_mode = VizColorMode::MatchWallpaper;
     }
 
-    if let Some(dcnt) = dock_pin_count {
-        cfg.mac_dock_pinned.clear();
-        for (name, p) in dock_pin_slots.into_iter().take(dcnt) {
-            if !name.is_empty() || !p.is_empty() {
-                cfg.mac_dock_pinned.push(AppShortcut {
-                    name,
-                    path: p,
-                    offset_x: 0,
-                    offset_y: 0,
-                });
-            }
-        }
-    }
     (cfg, saw_tb_match_wallpaper, saw_dock_sync_flag)
 }
 
@@ -5287,19 +5112,8 @@ fn async_save_queue() -> &'static Arc<(Mutex<Option<(PathBuf, String)>>, Condvar
     })
 }
 
-fn serialize_config_for_target_path(cfg: &AppConfig, path: &Path) -> String {
-    if let Some(dir) = path.parent() {
-        if is_portable_data_dir(dir) {
-            let mut localized = cfg.clone();
-            let _ = localize_pins_for_portable_in(&mut localized.mac_dock_pinned, dir);
-            return serialize_config_ini(&localized);
-        }
-    }
-    serialize_config_ini(cfg)
-}
-
 pub fn save_config_to_path(cfg: &AppConfig, path: &Path) {
-    let data = serialize_config_for_target_path(cfg, path);
+    let data = serialize_config_ini(cfg);
     write_config_data_atomic(path, &data);
 }
 
@@ -5315,7 +5129,7 @@ pub fn save_config_async(cfg: &AppConfig) {
 }
 
 pub fn save_config_to_path_async(cfg: &AppConfig, path: &Path) {
-    let data = serialize_config_for_target_path(cfg, path);
+    let data = serialize_config_ini(cfg);
     let (lock, cv) = &**async_save_queue();
     {
         let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -5397,13 +5211,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("top_bar_show_cc={}\n", b(cfg.top_bar_show_cc)));
     out.push_str(&format!("top_bar_show_clock={}\n", b(cfg.top_bar_show_clock)));
     out.push_str(&format!("dock_idle_anim={}\n", cfg.dock_idle_anim.as_str()));
-    let dcnt = cfg.mac_dock_pinned.len().min(MAX_PINNED_APPS);
-    out.push_str(&format!("dock_pin_count={}\n", dcnt));
-    for (i, app) in cfg.mac_dock_pinned.iter().take(dcnt).enumerate() {
-        out.push_str(&format!("dock_pin_{}_name={}\n", i, clean(&app.name)));
-        out.push_str(&format!("dock_pin_{}_path={}\n", i, clean(&app.path)));
-    }
-
     let opt_hex = |opt: Option<u32>| match opt {
         Some(rgb) => format!("0x{:06X}", rgb & 0x00FF_FFFF),
         None => "none".to_string(),
@@ -6329,7 +6136,7 @@ mod tests {
     }
 
     #[test]
-    fn portable_mode_paths_and_32_pin_roundtrip() {
+    fn portable_mode_paths_and_menu_bar_config_roundtrip() {
         let base = std::env::temp_dir().join(format!(
             "autumn_portable_test_{}",
             std::process::id()
@@ -6369,15 +6176,7 @@ mod tests {
         cfg.mac_dock_icon_size = 48;
         cfg.w_apps.label_font_size_px = 18;
         cfg.w_apps.card_opacity_pct = 0;
-        cfg.mac_dock_pinned = (0..MAX_PINNED_APPS)
-            .map(|i| AppShortcut {
-                name: format!("App {:02}", i),
-                path: format!(r"C:\Tools\app_{:02}.exe", i),
-                offset_x: 0,
-                offset_y: 0,
-            })
-            .collect();
-        assert_eq!(MAX_PINNED_APPS, 32);
+        assert!(cfg.mac_dock_pinned.is_empty());
 
         let ini = serialize_config_ini(&cfg);
         write_atomic_synced(&dst_dir.join("config.ini"), &ini).unwrap();
@@ -6387,8 +6186,8 @@ mod tests {
         assert_eq!(parsed.mac_dock_icon_size, 48);
         assert_eq!(parsed.w_apps.label_font_size_px, 18);
         assert_eq!(parsed.w_apps.card_opacity_pct, 0);
-        assert_eq!(parsed.mac_dock_pinned.len(), 32);
-        assert_eq!(parsed.mac_dock_pinned[31].name, "App 31");
+        assert!(parsed.mac_dock_pinned.is_empty());
+        assert!(!raw_ini.lines().any(|line| line.starts_with("dock_pin_")));
 
         // Clamp guard verification for dock icon size (24..=96), shelf/card opacity (0..=100), padding/spacing, and label font size (10..=20)
         let clamp_ini = "[Taskbar]\nmac_dock_icon_size=140\nw_apps_label_font_size=28\nw_apps_card_opacity=220\nw_shelf_glass_pct=150\nw_shelf_frame_pad=50\nw_shelf_icon_gap=50\nw_shelf_edge_margin=99\nw_apps_icon_inset=99\n";
@@ -6500,19 +6299,18 @@ mod tests {
     }
 
     #[test]
-    fn mac_dock_magnification_and_spacer_pin_ini_roundtrip() {
+    fn mac_dock_magnification_roundtrip_without_pin_persistence() {
         let mut cfg = AppConfig::default();
         assert!(!cfg.dock_tray_native_quick_settings);
         cfg.mac_dock_mag_pct = 400;
         cfg.dock_tray_native_quick_settings = true;
-        cfg.mac_dock_pinned.push(make_dock_spacer_pin());
 
         let ini = serialize_config_ini(&cfg);
         assert!(ini.contains("dock_tray_native_quick_settings=1"));
         let parsed = parse_config_ini(&ini).expect("parsed ini");
         assert_eq!(parsed.mac_dock_mag_pct, 400);
         assert!(parsed.dock_tray_native_quick_settings);
-        assert!(parsed.mac_dock_pinned.iter().any(is_dock_spacer_pin));
+        assert!(parsed.mac_dock_pinned.is_empty());
 
         // Alias + clamp check
         let alias_ini = ini.replace("mac_dock_mag_pct=400", "mac_dock_mag_pct=999");
@@ -6661,81 +6459,16 @@ dock_pin_0_path=explorer.exe
 "#;
         let (parsed, _, saw_dock_sync) = parse_config_body(legacy_ini, true);
         assert!(saw_dock_sync);
-        assert_eq!(parsed.mac_dock_pinned.len(), 1);
-        assert_eq!(parsed.mac_dock_pinned[0].name, "Explorer");
-        assert_eq!(parsed.mac_dock_pinned[0].path, "explorer.exe");
+        assert!(parsed.mac_dock_pinned.is_empty(), "legacy dock pins must be ignored");
         let saved = serialize_config_ini(&parsed);
         for retired_key in [
             "app_count=", "app_0_name=", "app_0_path=", "app1_name=", "app1_path=",
             "app_launch_count=", "store_review_dismissed=", "auto_check_updates=",
-            "last_update_check_epoch=",
+            "last_update_check_epoch=", "dock_pin_count=", "dock_pin_",
         ] {
             assert!(!saved.contains(retired_key), "retired key was re-emitted: {retired_key}");
         }
-        assert!(saved.contains("dock_pin_count=1"));
-    }
-
-    #[test]
-    fn portable_mode_localizes_lnk_shortcuts_to_data_shortcuts() {
-        let base = std::env::temp_dir().join(format!(
-            "autumn_portable_lnk_test_{}",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos()
-        ));
-        let user_pins = base.join("UserProfile").join("TaskBar");
-        let exe_dir = base.join("PortableUsbA").join("AutumnDeck");
-        let roaming = base.join("Roaming");
-        fs::create_dir_all(&user_pins).unwrap();
-        fs::create_dir_all(&exe_dir).unwrap();
-        let fake_lnk = user_pins.join("Calculator.lnk");
-        fs::write(&fake_lnk, b"fake-lnk-payload").unwrap();
-
-        let mut cfg = AppConfig::default();
-        cfg.mac_dock_pinned = vec![
-            AppShortcut {
-                name: "Calculator".to_string(),
-                path: fake_lnk.to_string_lossy().to_string(),
-                offset_x: 0,
-                offset_y: 0,
-            },
-            AppShortcut {
-                name: "Settings".to_string(),
-                path: "ms-settings:".to_string(),
-                offset_x: 0,
-                offset_y: 0,
-            },
-            make_dock_spacer_pin(),
-        ];
-
-        let p_data = enable_portable_mode_in(&exe_dir, &roaming, &cfg)
-            .expect("enable_portable_mode_in must localize shortcuts");
-        let copied_lnk = p_data.join("Shortcuts").join("Calculator.lnk");
-        assert!(copied_lnk.is_file(), "Calculator.lnk must be copied into Data\\Shortcuts\\");
-
-        let raw_ini = fs::read_to_string(p_data.join("config.ini")).unwrap();
-        assert!(
-            raw_ini.contains("dock_pin_0_path=Data\\Shortcuts\\Calculator.lnk"),
-            "Portable config.ini must store relative Data\\Shortcuts path, got:\n{}",
-            raw_ini
-        );
-        assert!(
-            !raw_ini.contains("UserProfile"),
-            "Portable config.ini must not retain user-profile shortcut path"
-        );
-        assert!(raw_ini.contains("dock_pin_1_path=ms-settings:"));
-        assert!(raw_ini.contains("dock_pin_2_path=__autumn_spacer__"));
-
-        // Simulate moving the portable folder to another drive/PC and resolving relative path
-        let moved_data = base.join("PortableUsbB").join("AutumnDeck").join("Data");
-        let resolved = resolve_portable_app_path_in("Data\\Shortcuts\\Calculator.lnk", Some(&moved_data));
-        assert_eq!(
-            PathBuf::from(&resolved),
-            moved_data.join("Shortcuts").join("Calculator.lnk")
-        );
-
-        let _ = fs::remove_dir_all(&base);
+        assert!(!saved.lines().any(|line| line.starts_with("dock_pin_")));
     }
 
     #[test]
@@ -6784,9 +6517,7 @@ dock_click_anim=off
         let (cfg, _, saw_dock_sync) = parse_config_body(legacy_ini, true);
         assert!(saw_dock_sync);
         assert!(!cfg.widgets_24h, "the menu-bar 24-hour preference must still load");
-        assert_eq!(cfg.mac_dock_pinned.len(), 1, "the actual menu-bar launcher pins must load");
-        assert_eq!(cfg.mac_dock_pinned[0].name, "Explorer");
-        assert_eq!(cfg.mac_dock_pinned[0].path, "explorer.exe");
+        assert!(cfg.mac_dock_pinned.is_empty(), "legacy bottom-dock pins are not part of AutumnBar");
         let saved = serialize_config_ini(&cfg);
         for removed_key in [
             "dt_style=", "dt_match_wallpaper=", "dt_tr_", "apps_style=",
@@ -6796,7 +6527,7 @@ dock_click_anim=off
             assert!(!saved.lines().any(|line| line.starts_with(removed_key)), "removed key was re-emitted: {removed_key}");
         }
         assert!(saved.contains("widgets_24h=0"));
-        assert!(saved.contains("dock_pin_count=1"));
+        assert!(!saved.lines().any(|line| line.starts_with("dock_pin_")));
     }
 
 }
