@@ -7,6 +7,9 @@ pub(super) struct SharedGraphicsContext {
     pub(super) dc_rt: Option<ID2D1DCRenderTarget>,
     pub(super) solid_brush: Option<ID2D1SolidColorBrush>,
     pub(super) tf_tip: Option<IDWriteTextFormat>,
+    pub(super) tf_top_bold: Option<IDWriteTextFormat>,
+    pub(super) tf_top_reg: Option<IDWriteTextFormat>,
+    pub(super) tf_pop_left: Option<IDWriteTextFormat>,
     pub(super) tf_left: Option<IDWriteTextFormat>,
     pub(super) tf_left_key: (u8, u16),
     pub(super) tf_clock: Option<IDWriteTextFormat>,
@@ -30,6 +33,9 @@ impl SharedGraphicsContext {
             dc_rt: None,
             solid_brush: None,
             tf_tip: None,
+            tf_top_bold: None,
+            tf_top_reg: None,
+            tf_pop_left: None,
             tf_left: None,
             tf_left_key: (0, 0),
             tf_clock: None,
@@ -46,7 +52,7 @@ impl SharedGraphicsContext {
     }
 
 
-    pub(super) fn ensure_graphics(&mut self, top_bar: &mut TopBarState) -> bool {
+    pub(super) fn ensure_graphics(&mut self) -> bool {
         unsafe {
             if self.d2d.is_none() {
                 self.d2d = D2D1CreateFactory::<ID2D1Factory>(
@@ -117,7 +123,7 @@ impl SharedGraphicsContext {
                         let _ = tfb.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                         let _ = tfb.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         let _ = tfb.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        top_bar.tf_top_bold = Some(tfb);
+                        self.tf_top_bold = Some(tfb);
                     }
                     if let Ok(tfr) = dw.CreateTextFormat(
                         w!("Segoe UI Variable Text"),
@@ -131,7 +137,7 @@ impl SharedGraphicsContext {
                         let _ = tfr.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                         let _ = tfr.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         let _ = tfr.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        top_bar.tf_top_reg = Some(tfr);
+                        self.tf_top_reg = Some(tfr);
                     }
                     if let Ok(tfp) = dw.CreateTextFormat(
                         w!("Segoe UI Variable Text"),
@@ -145,7 +151,7 @@ impl SharedGraphicsContext {
                         let _ = tfp.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                         let _ = tfp.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         let _ = tfp.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        top_bar.tf_pop_left = Some(tfp);
+                        self.tf_pop_left = Some(tfp);
                     }
                 }
             }
@@ -169,7 +175,7 @@ impl SharedGraphicsContext {
         }
     }
 
-    pub(super) fn ensure_label_text_format(&mut self, top_bar: &mut TopBarState, cfg: &AppConfig, u: f32) {
+    pub(super) fn ensure_label_text_format(&mut self, cfg: &AppConfig, u: f32) {
         let size_px = cfg.w_apps.label_font_size_px.clamp(10, 20);
         let dpi_q100 = (u.clamp(0.75, 3.0) * 100.0).round() as u16;
         let key = (size_px, dpi_q100);
@@ -247,7 +253,7 @@ impl SharedGraphicsContext {
                     let _ = tfb.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tfb.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfb.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    top_bar.tf_top_bold = Some(tfb);
+                    self.tf_top_bold = Some(tfb);
                 }
                 if let Ok(tfr) = dw.CreateTextFormat(
                     w!("Segoe UI Variable Text"),
@@ -261,7 +267,7 @@ impl SharedGraphicsContext {
                     let _ = tfr.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tfr.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfr.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    top_bar.tf_top_reg = Some(tfr);
+                    self.tf_top_reg = Some(tfr);
                 }
                 if let Ok(tfp) = dw.CreateTextFormat(
                     w!("Segoe UI Variable Text"),
@@ -275,7 +281,7 @@ impl SharedGraphicsContext {
                     let _ = tfp.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                     let _ = tfp.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfp.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    top_bar.tf_pop_left = Some(tfp);
+                    self.tf_pop_left = Some(tfp);
                 }
                 self.tf_left_key = key;
             }
@@ -448,7 +454,6 @@ impl SharedGraphicsContext {
     #[allow(clippy::too_many_arguments)]
     pub(super) unsafe fn paint_top_bar_surface(
             &self,
-            top_bar_state: &TopBarState,
             top_bar: &TopBarPane,
             context: &TopBarPaintContext<'_>,
             cw: i32,
@@ -508,8 +513,8 @@ impl SharedGraphicsContext {
                 .or_else(|| rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok());
             if let (Some(br), Some(tf_b), Some(tf_r)) = (
                 br_opt,
-                top_bar_state.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
-                top_bar_state.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
+                self.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
+                self.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
             ) {
                 draw_clean_top_bar(
                     rt,
