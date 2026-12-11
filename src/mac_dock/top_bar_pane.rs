@@ -491,6 +491,145 @@ impl TopBarPane {
             }
             rt.EndDraw(None, None).is_ok()
         }
+
+
+pub(super) fn render_and_present(
+        &mut self,
+        hinst: HINSTANCE,
+        graphics: &mut SharedGraphicsContext,
+        state: &TopBarState,
+        backdrop: &mut MonitorBackdropCache,
+        cfg: &AppConfig,
+    ) {
+        let monitor_rect = self.monitor_rect;
+        let dpi_u = self.dpi_u;
+        if self.hwnd.0.is_null() || !graphics.ensure_graphics() {
+            return;
+        }
+        graphics.ensure_label_text_format(cfg, dpi_u);
+        let cw = (self.win_rect.right - self.win_rect.left).max(16);
+        let ch = (self.win_rect.bottom - self.win_rect.top).max(16);
+        if !self.surface.ensure_size(cw, ch) {
+            return;
+        }
+        graphics.ensure_pane_backdrop(monitor_rect, backdrop, cfg);
+
+        let u = dpi_u;
+        let floating = cfg.resolved_clean_top_bar_floating();
+        let at_bottom = cfg.clean_top_bar_edge.is_bottom();
+        let bar_r = self.bar_local;
+        let inset = if floating { 1 } else { 0 };
+        let screen_bar = RECT {
+            left: self.win_rect.left + bar_r.left.round() as i32 + inset,
+            top: self.win_rect.top + bar_r.top.round() as i32 + inset,
+            right: (self.win_rect.left + bar_r.right.round() as i32 - inset).max(self.win_rect.left + 8),
+            bottom: (self.win_rect.top + bar_r.bottom.round() as i32 - inset).max(self.win_rect.top + 8),
+        };
+        let abgr = clean_acrylic_tint_abgr_for_cfg(cfg, true, cfg.tint_alpha, 100);
+        let live_hw_blur = self.backdrop.sync_pills(
+            hinst,
+            &mut graphics.liquid_ctx,
+            self.hwnd,
+            &[AcrylicPillRect {
+                screen_rect: screen_bar,
+                rounded: floating,
+            }],
+            abgr,
+            true,
+        );
+
+        let pal = effective_menu_bar_palette(cfg);
+        if graphics.solid_brush.is_none() {
+            if let Some(ref rt) = graphics.dc_rt {
+                graphics.solid_brush =
+                    unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
+            }
+        }
+        let clock_label = format_top_bar_clock(cfg);
+        let fg_app = state.app_name();
+        let net_is_wifi = !state.tray_wifi_name.eq_ignore_ascii_case("ethernet");
+        let info = CleanTopBarRenderInfo {
+            fg_app_name: &fg_app,
+            clock_label: &clock_label,
+            vol_pct: state.tray_vol_pct,
+            vol_muted: state.tray_vol_muted,
+            net_connected: state.tray_wifi_on,
+            net_wifi: net_is_wifi,
+            net_strength: state.tray_wifi_signal,
+            bat_pct: state.tray_bat_pct,
+            bat_charging: state.tray_bat_charging,
+            bat_saver: state.tray_bat_saver,
+            hovered: self.hovered,
+            pressed: self.pressed,
+            floating,
+            at_bottom,
+        };
+
+        let paint_context = TopBarPaintContext {
+            monitor_rect: monitor_rect,
+            backdrop_bitmap: backdrop.bitmap.as_ref(),
+            backdrop_size: backdrop.size,
+        };
+        let ok = unsafe {
+            self.paint_surface(
+                graphics,
+                &paint_context,
+                cw,
+                ch,
+                &info,
+                cfg,
+                &pal,
+                u,
+                live_hw_blur,
+            )
+        };
+        if !ok {
+            return;
+        }
+        unsafe {
+            let dst_pt = POINT {
+                x: self.win_rect.left,
+                y: self.win_rect.top,
+            };
+            let size = SIZE { cx: cw, cy: ch };
+            let src_pt = POINT { x: 0, y: 0 };
+            let blend = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            };
+            let _ = UpdateLayeredWindow(
+                self.hwnd,
+                None,
+                Some(&dst_pt),
+                Some(&size),
+                Some(self.surface.mem_dc),
+                Some(&src_pt),
+                COLORREF(0),
+                Some(&blend),
+                ULW_ALPHA,
+            );
+            // CRITICAL: Only invoke SetWindowPos when newly shown or resized/moved!
+            // Avoiding SetWindowPos on normal text/hover repaints eliminates app-switch DWM stalls.
+            if !self.shown || self.last_win_rect != self.win_rect {
+                let _ = SetWindowPos(
+                    self.hwnd,
+                    Some(HWND_TOPMOST),
+                    self.win_rect.left,
+                    self.win_rect.top,
+                    cw,
+                    ch,
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
+                self.shown = true;
+                self.last_win_rect = self.win_rect;
+                if live_hw_blur {
+                    self.backdrop.ensure_behind(self.hwnd);
+                }
+            }
+        }
+    }
 }
 
 pub(super) struct TopBarState {
@@ -1082,154 +1221,17 @@ impl super::MacDockEngine {
         if top_bar.dirty || !top_bar.shown || top_bar.last_sig != sig {
             top_bar.last_sig = sig;
             top_bar.dirty = false;
-            let dpi_u = top_bar.dpi_u;
-            self.render_top_bar_pane(
-                top_bar,
-                monitor_rect,
-                dpi_u,
+            top_bar.render_and_present(
+                self.hinst,
+                &mut self.graphics,
+                &self.top_bar,
                 backdrop,
                 cfg,
             );
         }
     }
 
-    pub(super) fn render_top_bar_pane(
-        &mut self,
-        top_bar: &mut TopBarPane,
-        monitor_rect: RECT,
-        dpi_u: f32,
-        backdrop: &mut MonitorBackdropCache,
-        cfg: &AppConfig,
-    ) {
-        if top_bar.hwnd.0.is_null() || !self.ensure_graphics() {
-            return;
-        }
-        self.ensure_label_text_format(cfg, dpi_u);
-        let cw = (top_bar.win_rect.right - top_bar.win_rect.left).max(16);
-        let ch = (top_bar.win_rect.bottom - top_bar.win_rect.top).max(16);
-        if !top_bar.surface.ensure_size(cw, ch) {
-            return;
-        }
-        self.graphics.ensure_pane_backdrop(monitor_rect, backdrop, cfg);
-
-        let u = dpi_u;
-        let floating = cfg.resolved_clean_top_bar_floating();
-        let at_bottom = cfg.clean_top_bar_edge.is_bottom();
-        let bar_r = top_bar.bar_local;
-        let inset = if floating { 1 } else { 0 };
-        let screen_bar = RECT {
-            left: top_bar.win_rect.left + bar_r.left.round() as i32 + inset,
-            top: top_bar.win_rect.top + bar_r.top.round() as i32 + inset,
-            right: (top_bar.win_rect.left + bar_r.right.round() as i32 - inset).max(top_bar.win_rect.left + 8),
-            bottom: (top_bar.win_rect.top + bar_r.bottom.round() as i32 - inset).max(top_bar.win_rect.top + 8),
-        };
-        let abgr = clean_acrylic_tint_abgr_for_cfg(cfg, true, cfg.tint_alpha, 100);
-        let live_hw_blur = top_bar.backdrop.sync_pills(
-            self.hinst,
-            &mut self.graphics.liquid_ctx,
-            top_bar.hwnd,
-            &[AcrylicPillRect {
-                screen_rect: screen_bar,
-                rounded: floating,
-            }],
-            abgr,
-            true,
-        );
-
-        let pal = effective_menu_bar_palette(cfg);
-        if self.graphics.solid_brush.is_none() {
-            if let Some(ref rt) = self.graphics.dc_rt {
-                self.graphics.solid_brush =
-                    unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
-            }
-        }
-        let clock_label = format_top_bar_clock(cfg);
-        let fg_app = self.top_bar.app_name();
-        let net_is_wifi = !self.top_bar.tray_wifi_name.eq_ignore_ascii_case("ethernet");
-        let info = CleanTopBarRenderInfo {
-            fg_app_name: &fg_app,
-            clock_label: &clock_label,
-            vol_pct: self.top_bar.tray_vol_pct,
-            vol_muted: self.top_bar.tray_vol_muted,
-            net_connected: self.top_bar.tray_wifi_on,
-            net_wifi: net_is_wifi,
-            net_strength: self.top_bar.tray_wifi_signal,
-            bat_pct: self.top_bar.tray_bat_pct,
-            bat_charging: self.top_bar.tray_bat_charging,
-            bat_saver: self.top_bar.tray_bat_saver,
-            hovered: top_bar.hovered,
-            pressed: top_bar.pressed,
-            floating,
-            at_bottom,
-        };
-
-        let paint_context = TopBarPaintContext {
-            monitor_rect: monitor_rect,
-            backdrop_bitmap: backdrop.bitmap.as_ref(),
-            backdrop_size: backdrop.size,
-        };
-        let ok = unsafe {
-            top_bar.paint_surface(
-                &self.graphics,
-                &paint_context,
-                cw,
-                ch,
-                &info,
-                cfg,
-                &pal,
-                u,
-                live_hw_blur,
-            )
-        };
-        if !ok {
-            return;
-        }
-        unsafe {
-            let dst_pt = POINT {
-                x: top_bar.win_rect.left,
-                y: top_bar.win_rect.top,
-            };
-            let size = SIZE { cx: cw, cy: ch };
-            let src_pt = POINT { x: 0, y: 0 };
-            let blend = BLENDFUNCTION {
-                BlendOp: AC_SRC_OVER as u8,
-                BlendFlags: 0,
-                SourceConstantAlpha: 255,
-                AlphaFormat: AC_SRC_ALPHA as u8,
-            };
-            let _ = UpdateLayeredWindow(
-                top_bar.hwnd,
-                None,
-                Some(&dst_pt),
-                Some(&size),
-                Some(top_bar.surface.mem_dc),
-                Some(&src_pt),
-                COLORREF(0),
-                Some(&blend),
-                ULW_ALPHA,
-            );
-            // CRITICAL: Only invoke SetWindowPos when newly shown or resized/moved!
-            // Avoiding SetWindowPos on normal text/hover repaints eliminates app-switch DWM stalls.
-            if !top_bar.shown || top_bar.last_win_rect != top_bar.win_rect {
-                let _ = SetWindowPos(
-                    top_bar.hwnd,
-                    Some(HWND_TOPMOST),
-                    top_bar.win_rect.left,
-                    top_bar.win_rect.top,
-                    cw,
-                    ch,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
-                top_bar.shown = true;
-                top_bar.last_win_rect = top_bar.win_rect;
-                if live_hw_blur {
-                    top_bar.backdrop.ensure_behind(top_bar.hwnd);
-                }
-            }
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments)]
 
     pub(super) fn open_or_toggle_top_popover(
         &mut self,
@@ -2473,12 +2475,10 @@ impl super::MacDockEngine {
         }
         let mut monitor_backdrop = self.monitor_backdrops.remove(pi);
         let mut top_bar = self.top_bar.panes.remove(pi);
-        let monitor_rect = top_bar.monitor_rect;
-        let dpi_u = top_bar.dpi_u;
-        self.render_top_bar_pane(
-            &mut top_bar,
-            monitor_rect,
-            dpi_u,
+        top_bar.render_and_present(
+            self.hinst,
+            &mut self.graphics,
+            &self.top_bar,
             &mut monitor_backdrop.backdrop,
             cfg,
         );
