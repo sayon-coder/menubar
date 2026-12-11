@@ -33,19 +33,19 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow:
-- Commit: `4f181bbf51c822866ecbd0f4c33c52d851f76295`
-- Workflow run: [48720424579](https://github.com/sayon-coder/menubar/actions/runs/48720424579)
+Latest verified Windows MSVC workflow before the current controller cleanup:
+- Commit: `0dea726eb12dbe88e0090adeeac09abb1edd5f25`
+- Workflow run: [48724335457](https://github.com/sayon-coder/menubar/actions/runs/48724335457)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. No final Windows desktop smoke test has yet been performed.
+The subsequent controller-removal commit `4e321c7729ee55cee2e54c20c597e5a96e1a47d6` failed its compile check because `AppState.hooks` had already been reduced to four entries while its initializer still supplied five. The initializer is corrected in the current commit; its Windows CI run is pending. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
 | File | Purpose / preservation rule |
 |---|---|
-| `src/main.rs` | Win32 message loop, lifecycle, tray, system hooks, top-bar timers and recovery coordination. Still contains legacy taskbar-hide branches to remove. |
+| `src/main.rs` | Win32 message loop, lifecycle, tray, system hooks, top-bar timers, work-area reservation and recovery coordination. Native taskbar mode/auto-hide scheduling has been removed. |
 | `src/mac_dock.rs` | **Shared legacy engine.** Hosts the active top bar and Quick Settings, but still contains the old bottom dock, pinned-app model, drag/drop, hover/slot logic and dock menus. The DWM thumbnail-preview subsystem has been removed. Extract top-bar paths before deleting this file. |
 | `src/dock_themes.rs` | Contains active top-bar acrylic/theme/layout/popover helpers mixed with large bottom-dock art/material/rendering code. Keep the top-bar paths. |
 | `src/menu_bar_ui.rs` | Active native settings UI. Keep. |
@@ -74,9 +74,10 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 - `evaluate_mode_and_apply()` now handles only menu-bar synchronization and monitor work-area reserves; it contains no native-taskbar hide branch. The per-instance hider remains for shutdown recovery compatibility.
 - The status snapshot is fixed to visible/non-peek. Work-area reservation, resume refresh, tray-overflow recovery and emergency taskbar restoration remain.
 - Latest verified CI before this slice: commit `0dea726eb12dbe88e0090adeeac09abb1edd5f25`, run [48724335457](https://github.com/sayon-coder/menubar/actions/runs/48724335457). This controller cleanup requires its own Windows CI run.
+- The first CI attempt for controller removal exposed an array-length mismatch in `AppState.hooks`: the struct contains four hooks after removing the taskbar-only hook, but its initializer still requested five. The initializer is corrected in this commit; rerun Windows CI before proceeding.
 
 - Removed `MacDockHideMode` and the `mac_dock_hide` setting entirely. Bottom-dock auto-hide, hover-reveal and stealth-hide no longer affect the menu-bar engine. The top bar no longer inherits visibility from the bottom dock; active-window avoidance remains. Legacy `mac_dock_hide` keys are ignored and legacy `mode=...` values are coerced to `always`.
-- `AppConfig::apply_menu_bar_edition()` now explicitly forces the native taskbar's legacy mode to `AlwaysVisible` while enabling the menu-bar-only engine. The native-taskbar hide-controller/recovery code is still present and is a separate cleanup task; recovery and work-area APIs remain intact.
+- `AppConfig::apply_menu_bar_edition()` enables the menu-bar-only engine. The native-taskbar mode controller has since been removed from `src/main.rs`; the remaining per-instance hider is retained only for emergency restoration and work-area compatibility.
 - The dormant bottom-dock pane path uses fixed always-visible semantics, with fullscreen-game pause preserved. The actual bottom-dock extraction is not complete.
 - Latest verified CI before this slice: commit `4f181bbf51c822866ecbd0f4c33c52d851f76295`, run [48720424579](https://github.com/sayon-coder/menubar/actions/runs/48720424579). This change requires its own Windows CI run.
 

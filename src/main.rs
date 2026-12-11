@@ -812,7 +812,7 @@ fn main() {
         started_silent_or_logon: minimized_on_start || boot_tick < 120_000,
         config_dirty: false,
         clean_exit_event,
-        hooks: [HWINEVENTHOOK::default(); 5],
+        hooks: [HWINEVENTHOOK::default(); 4],
     });
     diagnostics::record_event(
         "BOOT",
