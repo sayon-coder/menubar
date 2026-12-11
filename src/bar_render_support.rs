@@ -42,8 +42,7 @@ fn to_wide(s: &str) -> Vec<u16> {
 
 
 pub(crate) fn resolve_executable_path(app_path: &str) -> String {
-    let portable = crate::config::resolve_portable_app_path(app_path);
-    let trimmed = portable.trim();
+    let trimmed = app_path.trim();
     if trimmed.is_empty() || trimmed.contains('\\') || trimmed.contains('/') || trimmed.contains(':') {
         return trimmed.to_string();
     }
@@ -61,8 +60,7 @@ pub(crate) fn resolve_executable_path(app_path: &str) -> String {
 
 /// Launches either a regular file/URI shortcut or a `shell:AppsFolder\<AUMID>` modern app cleanly.
 pub(crate) fn launch_app_path(app_path: &str) {
-    let portable = crate::config::resolve_portable_app_path(app_path);
-    let trimmed = portable.trim();
+    let trimmed = app_path.trim();
     if trimmed.is_empty() {
         return;
     }

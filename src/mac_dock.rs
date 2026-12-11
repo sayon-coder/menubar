@@ -2703,7 +2703,7 @@ impl MacDockEngine {
     }
 
     fn resolve_shortcut_target(&mut self, lnk_path: &str) -> String {
-        let expanded = crate::config::resolve_portable_app_path(lnk_path);
+        let expanded = lnk_path.trim().to_string();
         let low = expanded.to_ascii_lowercase();
         if let Some(cached) = self.lnk_target_cache.get(&low) {
             return cached.clone();
@@ -6187,7 +6187,7 @@ impl MacDockEngine {
                     let run_t = if !resolved.is_empty() {
                         resolved
                     } else {
-                        crate::config::resolve_portable_app_path(&target)
+                        target.clone()
                     };
                     unsafe { run_as_admin(&run_t); }
                 } else if shift_held && !target.is_empty() {

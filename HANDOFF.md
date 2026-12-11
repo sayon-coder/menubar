@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow:
+Last verified Windows MSVC workflow before removing the persisted bottom-dock pin schema:
 - Commit: `afc93870fc98fc7d30742d09b163b4451e842f23`
 - Workflow run: [48746865492](https://github.com/sayon-coder/menubar/actions/runs/48746865492)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. The current configuration pin-persistence removal requires a fresh Windows CI run. No final Windows desktop smoke test has yet been performed.
+The next commit `d2aef39f538da8b1d93a974754d63055f71e97e2` failed `cargo check --locked --all-targets` because four dormant bottom-dock callers still referenced the deleted `resolve_portable_app_path` helper. This follow-up removes those references; fresh Windows CI is required. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -70,6 +70,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 ## Progress in this continuation
 
 - Removed the legacy `dock_pin_count`/`dock_pin_N_*` config.ini schema, parser state and serializer output. Those keys are now ignored; subsequent settings saves no longer re-emit them.
+- Follow-up: removed the remaining four callers of the deleted portable shortcut-path resolver. The native shell launch/icon helpers and dormant dock shortcut/admin paths now consume the path directly; portable pin localization is no longer part of the product.
 - Removed portable shortcut-path resolution, `.lnk` copying into `Data\\Shortcuts`, pin path localization during migration/load/save, and the dock-only portable shortcut test. Portable mode itself, its data-directory selection, ordinary settings migration and diagnostics/theme copying remain intact.
 - The dormant engine's `AppConfig.mac_dock_pinned` vector remains in memory only (default empty) because bottom-dock renderer/event methods still compile against it. Removing that final field requires the top-bar-only engine extraction stage.
 - Removed the three dormant bottom-dock “Sync Pins from Windows Taskbar” context-menu entries and their command handlers. Removed Windows Taskband Favorites parsing, fallback shortcut-folder enumeration and default pin inheritance; fresh AutumnBar profiles now start with an empty legacy dock pin list. Existing manually saved dock-pin INI values remain parseable and portable path localization remains available until the dock schema and handlers are removed together.
