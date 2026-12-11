@@ -1035,29 +1035,31 @@ mod dpi_tests {
 
 
 
-impl super::MacDockEngine {
-    pub(super) fn tick_top_bar_pane(
+impl TopBarState {
+pub(super) fn tick_pane(
         &mut self,
-        top_bar: &mut TopBarPane,
+        pane: &mut TopBarPane,
+        hinst: HINSTANCE,
+        graphics: &mut SharedGraphicsContext,
         backdrop: &mut MonitorBackdropCache,
         cfg: &AppConfig,
         pt: POINT,
         got_cursor: bool,
     ) {
-        let monitor_rect = top_bar.monitor_rect;
-        let is_primary = top_bar.is_primary;
+        let monitor_rect = pane.monitor_rect;
+        let is_primary = pane.is_primary;
         if !cfg.is_clean_top_bar_active() {
-            top_bar.hide();
+            pane.hide();
             return;
         }
-        if !top_bar.ensure_window(
-            self.hinst,
+        if !pane.ensure_window(
+            hinst,
             cfg.menu_bar_only && is_primary,
         ) {
             return;
         }
-        top_bar.update_dpi();
-        let u = top_bar.dpi_u;
+        pane.update_dpi();
+        let u = pane.dpi_u;
         let floating = cfg.resolved_clean_top_bar_floating();
         let bar_h_dip = cfg.top_bar_height_px.clamp(24, 42) as f32;
         let bar_reserve_px = if floating {
@@ -1065,8 +1067,8 @@ impl super::MacDockEngine {
         } else {
             (bar_h_dip * u).round() as i32
         };
-        if self.top_bar.should_hide_for_apps(&top_bar, monitor_rect, cfg, bar_reserve_px, pt, got_cursor) {
-            top_bar.hide();
+        if self.should_hide_for_apps(pane, monitor_rect, cfg, bar_reserve_px, pt, got_cursor) {
+            pane.hide();
             return;
         }
         let at_bottom = cfg.clean_top_bar_edge.is_bottom();
@@ -1117,21 +1119,21 @@ impl super::MacDockEngine {
         };
 
         let clock_label = format_top_bar_clock(cfg);
-        let fg_app = self.top_bar.app_name();
-        let net_is_wifi = !self.top_bar.tray_wifi_name.eq_ignore_ascii_case("ethernet");
+        let fg_app = self.app_name();
+        let net_is_wifi = !self.tray_wifi_name.eq_ignore_ascii_case("ethernet");
         let info_for_layout = CleanTopBarRenderInfo {
             fg_app_name: &fg_app,
             clock_label: &clock_label,
-            vol_pct: self.top_bar.tray_vol_pct,
-            vol_muted: self.top_bar.tray_vol_muted,
-            net_connected: self.top_bar.tray_wifi_on,
+            vol_pct: self.tray_vol_pct,
+            vol_muted: self.tray_vol_muted,
+            net_connected: self.tray_wifi_on,
             net_wifi: net_is_wifi,
-            net_strength: self.top_bar.tray_wifi_signal,
-            bat_pct: self.top_bar.tray_bat_pct,
-            bat_charging: self.top_bar.tray_bat_charging,
-            bat_saver: self.top_bar.tray_bat_saver,
-            hovered: top_bar.hovered,
-            pressed: top_bar.pressed,
+            net_strength: self.tray_wifi_signal,
+            bat_pct: self.tray_bat_pct,
+            bat_charging: self.tray_bat_charging,
+            bat_saver: self.tray_bat_saver,
+            hovered: pane.hovered,
+            pressed: pane.pressed,
             floating,
             at_bottom,
         };
@@ -1198,40 +1200,42 @@ impl super::MacDockEngine {
         cfg.w_apps.label_font_size_px.hash(&mut h);
         clock_label.hash(&mut h);
         fg_app.hash(&mut h);
-        self.top_bar.tray_vol_pct.hash(&mut h);
-        self.top_bar.tray_vol_muted.hash(&mut h);
-        self.top_bar.tray_wifi_on.hash(&mut h);
-        self.top_bar.tray_wifi_signal.hash(&mut h);
-        self.top_bar.tray_bat_pct.hash(&mut h);
-        self.top_bar.tray_bat_charging.hash(&mut h);
-        self.top_bar.tray_bat_saver.hash(&mut h);
+        self.tray_vol_pct.hash(&mut h);
+        self.tray_vol_muted.hash(&mut h);
+        self.tray_wifi_on.hash(&mut h);
+        self.tray_wifi_signal.hash(&mut h);
+        self.tray_bat_pct.hash(&mut h);
+        self.tray_bat_charging.hash(&mut h);
+        self.tray_bat_saver.hash(&mut h);
         (next_hov.map(|x| x as u8)).hash(&mut h);
-        (top_bar.pressed.map(|x| x as u8)).hash(&mut h);
+        (pane.pressed.map(|x| x as u8)).hash(&mut h);
         win_rect.left.hash(&mut h);
         win_rect.top.hash(&mut h);
         win_rect.right.hash(&mut h);
         win_rect.bottom.hash(&mut h);
         let sig = h.finish();
 
-        top_bar.win_rect = win_rect;
-        top_bar.bar_local = bar_local;
-        top_bar.slots = slots;
-        top_bar.hovered = next_hov;
+        pane.win_rect = win_rect;
+        pane.bar_local = bar_local;
+        pane.slots = slots;
+        pane.hovered = next_hov;
 
-        if top_bar.dirty || !top_bar.shown || top_bar.last_sig != sig {
-            top_bar.last_sig = sig;
-            top_bar.dirty = false;
-            top_bar.render_and_present(
-                self.hinst,
-                &mut self.graphics,
-                &self.top_bar,
+        if pane.dirty || !pane.shown || pane.last_sig != sig {
+            pane.last_sig = sig;
+            pane.dirty = false;
+            pane.render_and_present(
+                hinst,
+                graphics,
+                self,
                 backdrop,
                 cfg,
             );
         }
     }
+}
 
-        #[allow(clippy::too_many_arguments)]
+impl super::MacDockEngine {
+            #[allow(clippy::too_many_arguments)]
 
     pub(super) fn open_or_toggle_top_popover(
         &mut self,
