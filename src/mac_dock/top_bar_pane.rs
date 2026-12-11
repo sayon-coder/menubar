@@ -965,3 +965,874 @@ impl super::MacDockEngine {
         }
     }
 }
+
+impl super::MacDockEngine {
+    pub fn handle_top_bar_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
+        if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
+            if !self.top_popover.visible {
+                return LRESULT(-1);
+            }
+            let lx = (sx - self.top_popover.win_rect.left) as f32;
+            let ly = (sy - self.top_popover.win_rect.top) as f32;
+            let pr = self.top_popover.layout.panel_r;
+            if lx >= pr.left && lx <= pr.right && ly >= pr.top && ly <= pr.bottom {
+                return LRESULT(1);
+            }
+            return LRESULT(-1);
+        }
+        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+            let pane = &self.panes[pi];
+            if !pane.top_bar.shown {
+                return LRESULT(-1);
+            }
+            let lx = (sx - pane.top_bar.win_rect.left) as f32;
+            let ly = (sy - pane.top_bar.win_rect.top) as f32;
+            let br = pane.top_bar.bar_local;
+            if lx >= br.left && lx <= br.right && ly >= br.top && ly <= br.bottom {
+                return LRESULT(1); // HTCLIENT
+            }
+            return LRESULT(-1); // HTTRANSPARENT on floating shadow margin
+        }
+        LRESULT(-1)
+    }
+
+    pub fn handle_top_bar_set_cursor(&self, hwnd: HWND) -> LRESULT {
+        if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
+            let cur = if self.top_popover.hovered.is_some()
+                || self.top_popover.dragging_vol
+                || self.top_popover.dragging_bright
+            {
+                IDC_HAND
+            } else {
+                IDC_ARROW
+            };
+            unsafe {
+                let _ = SetCursor(LoadCursorW(None, cur).ok());
+            }
+            return LRESULT(1);
+        }
+        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+            let hovered = self.panes[pi].top_bar.hovered.is_some();
+            unsafe {
+                let cur = if hovered { IDC_HAND } else { IDC_ARROW };
+                let _ = SetCursor(LoadCursorW(None, cur).ok());
+            }
+            return LRESULT(1);
+        }
+        LRESULT(1)
+    }
+
+    pub fn handle_top_bar_mouse_move(&mut self, hwnd: HWND, cfg: &AppConfig) -> MacDockAction {
+        if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
+            self.top_popover.track_mouse_leave();
+            let mut pt = POINT::default();
+            if unsafe { GetCursorPos(&mut pt).is_ok() } {
+                let lx = (pt.x - self.top_popover.win_rect.left) as f32;
+                if self.top_popover.dragging_bright {
+                    let tr = self.top_popover.layout.bright_track_r;
+                    let w = (tr.right - tr.left).max(8.0);
+                    let frac = ((lx - tr.left) / w).clamp(0.0, 1.0);
+                    let pct = (frac * 100.0).round() as u8;
+                    if pct != self.tray_bright_pct {
+                        self.tray_bright_pct = pct;
+                        self.render_top_popover(cfg);
+                        return MacDockAction::TraySetBrightness(pct);
+                    }
+                    return MacDockAction::None;
+                }
+                if self.top_popover.dragging_vol {
+                    let tr = self.top_popover.layout.vol_track_r;
+                    let w = (tr.right - tr.left).max(8.0);
+                    let frac = ((lx - tr.left) / w).clamp(0.0, 1.0);
+                    let pct = (frac * 100.0).round() as u8;
+                    if pct != self.tray_vol_pct || self.tray_vol_muted {
+                        self.tray_vol_pct = pct;
+                        if pct > 0 {
+                            self.tray_vol_muted = false;
+                        }
+                        self.render_top_popover(cfg);
+                        self.mark_dirty_paint();
+                        return MacDockAction::TraySetVolume(pct);
+                    }
+                    return MacDockAction::None;
+                }
+                if self.top_popover.update_hover_from_screen_point(pt) {
+                    self.render_top_popover(cfg);
+                }
+            }
+            return MacDockAction::None;
+        }
+        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+            self.panes[pi].top_bar.track_mouse_leave();
+            let mut pt = POINT::default();
+            if unsafe { GetCursorPos(&mut pt).is_ok() }
+                && self.panes[pi].top_bar.update_hover_from_screen_point(pt)
+            {
+                let mut pane = self.panes.remove(pi);
+                self.render_top_bar_pane(&mut pane, cfg);
+                self.panes.insert(pi, pane);
+            }
+            return MacDockAction::None;
+        }
+        MacDockAction::None
+    }
+
+    pub fn handle_top_bar_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
+        if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
+            if self.top_popover.clear_pointer_state() {
+                self.render_top_popover(cfg);
+            }
+            return;
+        }
+        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+            if self.panes[pi].top_bar.clear_pointer_state() {
+                let mut pane = self.panes.remove(pi);
+                self.render_top_bar_pane(&mut pane, cfg);
+                self.panes.insert(pi, pane);
+            }
+            return;
+        }
+
+    }
+
+    pub fn handle_top_bar_lbutton_down(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &AppConfig) {
+        if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
+            let hit = self.top_popover.press_at(lx, ly);
+            if hit == Some(TopBarPopoverHit::BrightnessTrack) {
+                let tr = self.top_popover.layout.bright_track_r;
+                let w = (tr.right - tr.left).max(8.0);
+                let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
+                self.tray_bright_pct = pct;
+                self.render_top_popover(cfg);
+            } else if hit == Some(TopBarPopoverHit::VolumeTrack) {
+                let tr = self.top_popover.layout.vol_track_r;
+                let w = (tr.right - tr.left).max(8.0);
+                let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
+                self.tray_vol_pct = pct;
+                if pct > 0 {
+                    self.tray_vol_muted = false;
+                }
+                self.render_top_popover(cfg);
+            }
+            return;
+        }
+        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+            self.panes[pi].top_bar.press_at(lx, ly);
+            let mut pane = self.panes.remove(pi);
+            self.render_top_bar_pane(&mut pane, cfg);
+            self.panes.insert(pi, pane);
+            return;
+        }
+
+    }
+
+    pub fn handle_top_bar_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
+        if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
+            let was_bright_drag = self.top_popover.take_brightness_drag();
+            if was_bright_drag {
+                let tr = self.top_popover.layout.bright_track_r;
+                let w = (tr.right - tr.left).max(8.0);
+                let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
+                self.tray_bright_pct = pct;
+                self.render_top_popover(cfg);
+                return MacDockAction::TraySetBrightness(pct);
+            }
+            let was_drag = self.top_popover.take_volume_drag();
+            if was_drag {
+                let tr = self.top_popover.layout.vol_track_r;
+                let w = (tr.right - tr.left).max(8.0);
+                let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
+                self.tray_vol_pct = pct;
+                if pct > 0 {
+                    self.tray_vol_muted = false;
+                }
+                self.render_top_popover(cfg);
+                self.mark_dirty_paint();
+                return MacDockAction::TraySetVolume(pct);
+            }
+            let Some(hit) = self.top_popover.hit_at(lx, ly) else {
+                return MacDockAction::None;
+            };
+            match hit {
+                TopBarPopoverHit::SubPageBack => {
+                    self.promote_top_popover_to_cc_page(ControlCenterPage::Main, cfg);
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::ToggleWifi => {
+                    self.tray_wifi_on = !self.tray_wifi_on;
+                    if !self.tray_wifi_on {
+                        self.top_popover.wifi_pass_ssid = None;
+                        self.top_popover.wifi_pass_buf.clear();
+                    }
+                    self.render_top_popover(cfg);
+                    self.mark_dirty_paint();
+                    return MacDockAction::TrayToggleWifi;
+                }
+                TopBarPopoverHit::WifiRow => {
+                    self.promote_top_popover_to_cc_page(ControlCenterPage::Wifi, cfg);
+                    return MacDockAction::TrayRefreshWifi;
+                }
+                TopBarPopoverHit::WifiRefresh => {
+                    self.tray_wifi_status_msg.clear();
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TrayRefreshWifi;
+                }
+                TopBarPopoverHit::WifiRowAction(vis_idx) => {
+                    let idx = self.top_popover.cc_scroll + vis_idx;
+                    if let Some(net) = self.tray_wifi_networks.get(idx).cloned() {
+                        if net.connected {
+                            if let Some(m) = self.tray_wifi_networks.get_mut(idx) {
+                                m.connected = false;
+                            }
+                            self.tray_wifi_name = "Disconnected".to_string();
+                            self.render_top_popover(cfg);
+                            self.mark_dirty_paint();
+                            return MacDockAction::TrayDisconnectWifi;
+                        } else if net.has_profile || !net.secured {
+                            self.top_popover.wifi_pass_ssid = None;
+                            self.top_popover.wifi_pass_buf.clear();
+                            self.tray_wifi_status_msg = format!("Connecting to {}…", net.ssid);
+                            self.render_top_popover(cfg);
+                            return MacDockAction::TrayConnectWifi {
+                                ssid: net.ssid,
+                                profile_name: net.profile_name,
+                                password: None,
+                                auth_kind: net.auth_kind,
+                            };
+                        } else {
+                            self.top_popover.wifi_pass_ssid = Some(net.ssid);
+                            self.top_popover.wifi_pass_auth = net.auth_kind;
+                            self.top_popover.wifi_pass_buf.clear();
+                            self.top_popover.wifi_pass_reveal = false;
+                            self.tray_wifi_status_msg.clear();
+                            self.render_top_popover(cfg);
+                            unsafe {
+                                let _ = SetForegroundWindow(self.top_popover.hwnd);
+                                let _ = windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(
+                                    Some(self.top_popover.hwnd),
+                                );
+                            }
+                            return MacDockAction::None;
+                        }
+                    }
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::WifiPassReveal => {
+                    self.top_popover.wifi_pass_reveal = !self.top_popover.wifi_pass_reveal;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::WifiPassCancel => {
+                    self.top_popover.wifi_pass_ssid = None;
+                    self.top_popover.wifi_pass_buf.clear();
+                    self.top_popover.wifi_pass_reveal = false;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::WifiPassConnect => {
+                    return self.submit_wifi_password_connect(cfg);
+                }
+                TopBarPopoverHit::ToggleBluetooth => {
+                    self.tray_bt_on = !self.tray_bt_on;
+                    self.tray_bt_sub = if self.tray_bt_on {
+                        "On".to_string()
+                    } else {
+                        "Off".to_string()
+                    };
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TrayToggleBt;
+                }
+                TopBarPopoverHit::BluetoothRow => {
+                    self.promote_top_popover_to_cc_page(ControlCenterPage::Bluetooth, cfg);
+                    return MacDockAction::TrayRefreshBt;
+                }
+                TopBarPopoverHit::BtRefresh => {
+                    self.tray_bt_status_msg.clear();
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TrayRefreshBt;
+                }
+                TopBarPopoverHit::BtRowAction(vis_idx) => {
+                    let target = if self.top_popover.cc_page == ControlCenterPage::Cast {
+                        self.tray_bt_devices
+                            .iter()
+                            .filter(|d| d.kind == BtDeviceKind::Audio)
+                            .nth(vis_idx)
+                            .cloned()
+                    } else {
+                        let idx = self.top_popover.cc_scroll + vis_idx;
+                        self.tray_bt_devices.get(idx).cloned()
+                    };
+                    if let Some(dev) = target {
+                        let next_conn = !dev.connected;
+                        if let Some(m) = self
+                            .tray_bt_devices
+                            .iter_mut()
+                            .find(|d| d.address == dev.address && d.name == dev.name)
+                        {
+                            m.connected = next_conn;
+                        }
+                        self.tray_bt_status_msg = if next_conn {
+                            format!("Connecting {}…", dev.name)
+                        } else {
+                            format!("Disconnecting {}…", dev.name)
+                        };
+                        self.render_top_popover(cfg);
+                        return MacDockAction::TrayToggleBtDevice {
+                            name: dev.name,
+                            address: dev.address,
+                            connect: next_conn,
+                        };
+                    }
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::OpenBtSettings => {
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    self.top_popover.hide();
+                    launch_app_path("ms-settings:bluetooth");
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::ToggleHotspot => {
+                    self.tray_hot_on = !self.tray_hot_on;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TrayToggleHotspot;
+                }
+                TopBarPopoverHit::ToggleNightLight => {
+                    self.tray_night_on = !self.tray_night_on;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TrayToggleNightLight;
+                }
+                TopBarPopoverHit::ToggleAirplane => {
+                    self.tray_air_on = !self.tray_air_on;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TrayToggleAirplane;
+                }
+                TopBarPopoverHit::ToggleEnergySaver => {
+                    self.tray_bat_saver = !self.tray_bat_saver;
+                    self.render_top_popover(cfg);
+                    self.mark_dirty_paint();
+                    return MacDockAction::TrayToggleEnergySaver;
+                }
+                TopBarPopoverHit::ToggleNearby => {
+                    self.tray_near_on = !self.tray_near_on;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TrayToggleNearby;
+                }
+                TopBarPopoverHit::ToggleCaptions => {
+                    self.tray_cap_on = !self.tray_cap_on;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TrayToggleCaptions;
+                }
+                TopBarPopoverHit::OpenCast => {
+                    self.promote_top_popover_to_cc_page(ControlCenterPage::Cast, cfg);
+                    return MacDockAction::TrayRefreshBt;
+                }
+                TopBarPopoverHit::CastScanSystem => {
+                    self.top_popover.hide();
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    return MacDockAction::TrayOpenCast;
+                }
+                TopBarPopoverHit::OpenProject => {
+                    self.promote_top_popover_to_cc_page(ControlCenterPage::Project, cfg);
+                    return MacDockAction::TrayOpenProject;
+                }
+                TopBarPopoverHit::ProjectMode(m) => {
+                    let topo = match m {
+                        0 => ProjectTopology::PcOnly,
+                        1 => ProjectTopology::Duplicate,
+                        2 => ProjectTopology::Extend,
+                        _ => ProjectTopology::SecondOnly,
+                    };
+                    self.tray_project_topology = topo;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TraySetProjectTopology(topo);
+                }
+                TopBarPopoverHit::OpenDisplaySettings => {
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    self.top_popover.hide();
+                    launch_app_path("ms-settings:display");
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::OpenAudioPage => {
+                    self.promote_top_popover_to_cc_page(ControlCenterPage::Audio, cfg);
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::AudioOutputRow(vis_idx) => {
+                    let idx = self.top_popover.cc_scroll + vis_idx;
+                    if let Some(dev) = self.tray_audio_outputs.get(idx).cloned() {
+                        for d in &mut self.tray_audio_outputs {
+                            d.is_default = d.id == dev.id;
+                        }
+                        self.render_top_popover(cfg);
+                        return MacDockAction::TraySetAudioOutput(dev.id);
+                    }
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::BrightnessTrack => {
+                    let tr = self.top_popover.layout.bright_track_r;
+                    let w = (tr.right - tr.left).max(8.0);
+                    let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
+                    self.tray_bright_pct = pct;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::TraySetBrightness(pct);
+                }
+                TopBarPopoverHit::ToggleMute => {
+                    self.tray_vol_muted = !self.tray_vol_muted;
+                    self.render_top_popover(cfg);
+                    self.mark_dirty_paint();
+                    return MacDockAction::TrayToggleMute;
+                }
+                TopBarPopoverHit::VolumeTrack => {
+                    let tr = self.top_popover.layout.vol_track_r;
+                    let w = (tr.right - tr.left).max(8.0);
+                    let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
+                    self.tray_vol_pct = pct;
+                    if pct > 0 {
+                        self.tray_vol_muted = false;
+                    }
+                    self.render_top_popover(cfg);
+                    self.mark_dirty_paint();
+                    return MacDockAction::TraySetVolume(pct);
+                }
+                TopBarPopoverHit::VolumePreset(pct) => {
+                    self.tray_vol_pct = pct;
+                    self.tray_vol_muted = pct == 0;
+                    self.render_top_popover(cfg);
+                    self.mark_dirty_paint();
+                    return if pct == 0 {
+                        MacDockAction::TrayToggleMute
+                    } else {
+                        MacDockAction::TraySetVolume(pct)
+                    };
+                }
+                TopBarPopoverHit::MediaPrev => {
+                    return MacDockAction::MediaPrev;
+                }
+                TopBarPopoverHit::MediaPlayPause => {
+                    self.media_playing = !self.media_playing;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::MediaPlayPause;
+                }
+                TopBarPopoverHit::MediaNext => {
+                    return MacDockAction::MediaNext;
+                }
+                TopBarPopoverHit::BatteryRow => {
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    self.top_popover.hide();
+                    launch_app_path("ms-settings:powersleep");
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::OpenWindowsSettings => {
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    self.top_popover.hide();
+                    launch_app_path("ms-settings:");
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::OpenSoundSettings => {
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    self.top_popover.hide();
+                    launch_app_path("ms-settings:sound");
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::OpenWifiSettings => {
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    self.top_popover.hide();
+                    launch_app_path("ms-settings:network-wifi");
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::CalPrevMonth => {
+                    self.top_popover.cal_month_offset =
+                        (self.top_popover.cal_month_offset - 1).clamp(-120, 120);
+                    self.render_top_popover(cfg);
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::CalNextMonth => {
+                    self.top_popover.cal_month_offset =
+                        (self.top_popover.cal_month_offset + 1).clamp(-120, 120);
+                    self.render_top_popover(cfg);
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::CalToday => {
+                    self.top_popover.cal_month_offset = 0;
+                    self.render_top_popover(cfg);
+                    return MacDockAction::None;
+                }
+                TopBarPopoverHit::OpenNotifications => {
+                    self.top_popover.hide();
+                    send_win_chord(0x4E);
+                    return MacDockAction::None;
+                }
+            }
+        }
+        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+            let (clicked, pressed) = self.panes[pi].top_bar.release_at(lx, ly);
+            let mut pane = self.panes.remove(pi);
+            self.render_top_bar_pane(&mut pane, cfg);
+            let mon_rc = pane.mon_rect;
+            let top_rc = pane.top_bar.win_rect;
+            let bar_loc = pane.top_bar.bar_local;
+            let slot_rect_opt = clicked.and_then(|it| {
+                pane.top_bar.slots.iter().find(|s| s.item == it).map(|s| s.rect)
+            });
+            self.panes.insert(pi, pane);
+
+            let Some(item) = clicked else {
+                return MacDockAction::None;
+            };
+            if pressed.is_some() && pressed != Some(item) {
+                return MacDockAction::None;
+            }
+            match item {
+                CleanTopBarItem::StartLogo => {
+                    send_win_chord(0);
+                    return MacDockAction::None;
+                }
+                CleanTopBarItem::ActiveApp => {
+                    // Focus / switch overview or open menu
+                    send_win_chord(0x09); // Win+Tab
+                    return MacDockAction::None;
+                }
+                CleanTopBarItem::MenuFiles => {
+                    launch_app_path("explorer.exe");
+                    return MacDockAction::None;
+                }
+                CleanTopBarItem::MenuWindows => {
+                    send_win_chord(0x09); // Win+Tab Task View
+                    return MacDockAction::None;
+                }
+                CleanTopBarItem::MenuStudio => {
+                    return MacDockAction::OpenSettingsDock;
+                }
+                CleanTopBarItem::MenuDock => {
+                    self.active_menu_target = (hwnd, mon_rc);
+                    let at_bot = cfg.clean_top_bar_edge.is_bottom();
+                    let anchor_x = slot_rect_opt
+                        .map(|r| top_rc.left + ((r.left + r.right) * 0.5).round() as i32)
+                        .unwrap_or(top_rc.left + lx.round() as i32);
+                    let anchor_y = if at_bot {
+                        top_rc.top + bar_loc.top.round() as i32 - 4
+                    } else {
+                        top_rc.top + bar_loc.bottom.round() as i32 + 4
+                    };
+                    return self.show_empty_dock_menu(POINT { x: anchor_x, y: anchor_y }, cfg);
+                }
+                CleanTopBarItem::HiddenTray => {
+                    self.top_popover.hide();
+                    let anchor_rc = slot_rect_opt
+                        .map(|r| RECT {
+                            left: top_rc.left + r.left.round() as i32,
+                            top: top_rc.top + r.top.round() as i32,
+                            right: top_rc.left + r.right.round() as i32,
+                            bottom: top_rc.top + r.bottom.round() as i32,
+                        })
+                        .unwrap_or(RECT {
+                            left: top_rc.left + lx.round() as i32 - 12,
+                            top: top_rc.top + bar_loc.top.round() as i32,
+                            right: top_rc.left + lx.round() as i32 + 12,
+                            bottom: top_rc.top + bar_loc.bottom.round() as i32,
+                        });
+                    let edge_for_popup = if cfg.clean_top_bar_edge.is_bottom() {
+                        MacDockEdge::Bottom
+                    } else {
+                        MacDockEdge::Top
+                    };
+                    let top_shelf_rc = RECT {
+                        left: top_rc.left + bar_loc.left.round() as i32,
+                        top: top_rc.top + bar_loc.top.round() as i32,
+                        right: top_rc.left + bar_loc.right.round() as i32,
+                        bottom: top_rc.top + bar_loc.bottom.round() as i32,
+                    };
+                    let u = self.panes[pi].dpi_u;
+                    let bar_spec = TrayBarSpec {
+                        anchor_rect: anchor_rc,
+                        shelf_rect: if top_shelf_rc.right > top_shelf_rc.left {
+                            top_shelf_rc
+                        } else {
+                            anchor_rc
+                        },
+                        edge: edge_for_popup,
+                        base_icon_px: (cfg.top_bar_height_px.clamp(32, 48) as f32) * u,
+                        corner_radius_px: (cfg.corner_radius.clamp(10, 18) as f32) * u,
+                        dpi_u: u,
+                    };
+                    toggle_hidden_tray_overflow(
+                        self.hinst,
+                        hwnd,
+                        self.icon_notify_hwnd,
+                        bar_spec,
+                        self.glass_menu_theme(cfg),
+                    );
+                    return MacDockAction::None;
+                }
+                CleanTopBarItem::Volume
+                | CleanTopBarItem::Wifi
+                | CleanTopBarItem::Battery
+                | CleanTopBarItem::ControlCenter => {
+                    if cfg.dock_tray_native_quick_settings {
+                        self.top_popover.hide();
+                        unsafe {
+                            let _ = AllowSetForegroundWindow(ASFW_ANY);
+                        }
+                        send_win_chord(0x41);
+                        return MacDockAction::None;
+                    }
+                    let pop_kind = match item {
+                        CleanTopBarItem::Volume => TopBarPopoverKind::Volume,
+                        CleanTopBarItem::Wifi => TopBarPopoverKind::Wifi,
+                        CleanTopBarItem::Battery => TopBarPopoverKind::Battery,
+                        _ => TopBarPopoverKind::ControlCenter,
+                    };
+                    let anchor_x = slot_rect_opt
+                        .map(|r| top_rc.left + ((r.left + r.right) * 0.5).round() as i32)
+                        .unwrap_or(top_rc.left + lx.round() as i32);
+                    let bar_screen = RECT {
+                        left: top_rc.left + bar_loc.left.round() as i32,
+                        top: top_rc.top + bar_loc.top.round() as i32,
+                        right: top_rc.left + bar_loc.right.round() as i32,
+                        bottom: top_rc.top + bar_loc.bottom.round() as i32,
+                    };
+                    self.open_or_toggle_top_popover(
+                        pop_kind,
+                        anchor_x,
+                        bar_screen,
+                        mon_rc,
+                        self.panes[pi].dpi_u,
+                        cfg,
+                    );
+                    if item == CleanTopBarItem::Wifi && self.top_popover.visible {
+                        return MacDockAction::TrayRefreshWifi;
+                    }
+                    return MacDockAction::None;
+                }
+                CleanTopBarItem::Search => {
+                    self.top_popover.hide();
+                    send_win_chord(0x53); // Win+S Spotlight / Windows Search
+                    return MacDockAction::None;
+                }
+                CleanTopBarItem::Clock => {
+                    let anchor_x = slot_rect_opt
+                        .map(|r| top_rc.left + ((r.left + r.right) * 0.5).round() as i32)
+                        .unwrap_or(top_rc.left + lx.round() as i32);
+                    let bar_screen = RECT {
+                        left: top_rc.left + bar_loc.left.round() as i32,
+                        top: top_rc.top + bar_loc.top.round() as i32,
+                        right: top_rc.left + bar_loc.right.round() as i32,
+                        bottom: top_rc.top + bar_loc.bottom.round() as i32,
+                    };
+                    self.open_or_toggle_top_popover(
+                        TopBarPopoverKind::ClockCalendar,
+                        anchor_x,
+                        bar_screen,
+                        mon_rc,
+                        self.panes[pi].dpi_u,
+                        cfg,
+                    );
+                    return MacDockAction::None;
+                }
+            }
+        }
+        MacDockAction::None
+    }
+
+    pub fn handle_popover_keydown(
+        &mut self,
+        hwnd: HWND,
+        vk: u16,
+        cfg: &AppConfig,
+    ) -> MacDockAction {
+        if hwnd.0.is_null() || hwnd != self.top_popover.hwnd || !self.top_popover.visible {
+            if vk == 0x1B {
+                self.hide_top_popover();
+            }
+            return MacDockAction::None;
+        }
+        match vk {
+            0x1B => {
+                // Esc: cancel password box first -> return to Main page -> close popover
+                if self.top_popover.wifi_pass_ssid.is_some() {
+                    self.top_popover.wifi_pass_ssid = None;
+                    self.top_popover.wifi_pass_buf.clear();
+                    self.top_popover.wifi_pass_reveal = false;
+                    self.render_top_popover(cfg);
+                } else if self.top_popover.kind == TopBarPopoverKind::ControlCenter
+                    && self.top_popover.cc_page != ControlCenterPage::Main
+                {
+                    self.top_popover.cc_page = ControlCenterPage::Main;
+                    self.top_popover.cc_scroll = 0;
+                    self.top_popover.hovered = None;
+                    self.render_top_popover(cfg);
+                } else {
+                    self.hide_top_popover();
+                }
+                MacDockAction::None
+            }
+            0x0D => {
+                if self.top_popover.wifi_pass_ssid.is_some() {
+                    self.submit_wifi_password_connect(cfg)
+                } else {
+                    MacDockAction::None
+                }
+            }
+            0x08 => {
+                if self.top_popover.wifi_pass_ssid.is_some()
+                    && self.top_popover.wifi_pass_buf.pop().is_some()
+                {
+                    self.render_top_popover(cfg);
+                }
+                MacDockAction::None
+            }
+            _ => MacDockAction::None,
+        }
+    }
+
+    pub fn handle_popover_char(&mut self, hwnd: HWND, ch_code: u32, cfg: &AppConfig) {
+        if hwnd.0.is_null()
+            || hwnd != self.top_popover.hwnd
+            || !self.top_popover.visible
+            || self.top_popover.wifi_pass_ssid.is_none()
+        {
+            return;
+        }
+        if let Some(ch) = char::from_u32(ch_code) {
+            if !ch.is_control() && self.top_popover.wifi_pass_buf.chars().count() < 63 {
+                self.top_popover.wifi_pass_buf.push(ch);
+                self.render_top_popover(cfg);
+            }
+        }
+    }
+
+    fn submit_wifi_password_connect(&mut self, cfg: &AppConfig) -> MacDockAction {
+        let Some(ssid) = self.top_popover.wifi_pass_ssid.take() else {
+            return MacDockAction::None;
+        };
+        let pw = std::mem::take(&mut self.top_popover.wifi_pass_buf);
+        let auth_kind = self.top_popover.wifi_pass_auth;
+        self.top_popover.wifi_pass_reveal = false;
+        if pw.trim().is_empty() {
+            self.tray_wifi_status_msg = "Enter a password to connect".to_string();
+            self.top_popover.wifi_pass_ssid = Some(ssid);
+            self.render_top_popover(cfg);
+            return MacDockAction::None;
+        }
+        self.tray_wifi_status_msg = format!("Connecting to {}…", ssid);
+        self.render_top_popover(cfg);
+        MacDockAction::TrayConnectWifi {
+            ssid,
+            profile_name: String::new(),
+            password: Some(pw),
+            auth_kind,
+        }
+    }
+
+    pub fn handle_top_bar_mouse_wheel(
+        &mut self,
+        hwnd: HWND,
+        delta: i16,
+        _sx: i32,
+        _sy: i32,
+        cfg: &mut AppConfig,
+    ) -> MacDockAction {
+        if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd && self.top_popover.visible {
+            if self.top_popover.kind == TopBarPopoverKind::ControlCenter {
+                let (total, page_cap) = match self.top_popover.cc_page {
+                    ControlCenterPage::Wifi => (
+                        self.tray_wifi_networks.len(),
+                        if self.top_popover.wifi_pass_ssid.is_some() { 4 } else { 6 },
+                    ),
+                    ControlCenterPage::Bluetooth => (self.tray_bt_devices.len(), 6),
+                    ControlCenterPage::Audio => (self.tray_audio_outputs.len(), 5),
+                    _ => (0, 6),
+                };
+                if total > page_cap {
+                    let max_scroll = total.saturating_sub(page_cap);
+                    let next = if delta < 0 {
+                        (self.top_popover.cc_scroll + 1).min(max_scroll)
+                    } else {
+                        self.top_popover.cc_scroll.saturating_sub(1)
+                    };
+                    if next != self.top_popover.cc_scroll {
+                        self.top_popover.cc_scroll = next;
+                        self.render_top_popover(cfg);
+                    }
+                }
+            }
+            return MacDockAction::None;
+        }
+        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+            if !self.panes[pi].top_bar.shown {
+                return MacDockAction::None;
+            }
+            let now = Instant::now();
+            let stale = self
+                .wheel_last_at
+                .map(|t| now.duration_since(t) > Duration::from_millis(450))
+                .unwrap_or(true);
+            let d = delta as i32;
+            if stale || (self.wheel_accum != 0 && self.wheel_accum.signum() != d.signum()) {
+                self.wheel_accum = 0;
+            }
+            self.wheel_last_at = Some(now);
+            self.wheel_accum = (self.wheel_accum + d).clamp(-360, 360);
+            if self.wheel_accum.abs() < 120 {
+                return MacDockAction::None;
+            }
+            let notches = (self.wheel_accum / 120).clamp(-2, 2);
+            self.wheel_accum %= 120;
+            let unit = cfg.w_tray.wheel_step_pct.clamp(1, 10) as i32;
+            let prev_v = self.tray_vol_pct;
+            let prev_m = self.tray_vol_muted;
+            let next_v = (self.tray_vol_pct as i32 + notches * unit).clamp(0, 100) as u8;
+            self.tray_vol_pct = next_v;
+            if next_v > 0 {
+                self.tray_vol_muted = false;
+            }
+            self.tray_anim.on_volume_change(
+                prev_v,
+                next_v,
+                prev_m,
+                self.tray_vol_muted,
+                cfg.w_tray.show_osd_on_scroll,
+            );
+            self.mark_dirty_paint();
+            return MacDockAction::TraySetVolume(next_v);
+        }
+        MacDockAction::None
+    }
+
+    pub fn handle_top_bar_rbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
+        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+            let mon_rc = self.panes[pi].mon_rect;
+            let top_rc = self.panes[pi].top_bar.win_rect;
+            let bar_loc = self.panes[pi].top_bar.bar_local;
+            let hit_item = self.panes[pi].top_bar.hit_item(lx, ly);
+            self.active_menu_target = (hwnd, mon_rc);
+            let at_bot = cfg.clean_top_bar_edge.is_bottom();
+            let popup_pt = POINT {
+                x: top_rc.left + lx.round() as i32,
+                y: if at_bot {
+                    top_rc.top + bar_loc.top.round() as i32 - 4
+                } else {
+                    top_rc.top + bar_loc.bottom.round() as i32 + 4
+                },
+            };
+            if hit_item == Some(CleanTopBarItem::StartLogo) {
+                return self.show_start_winx_menu(popup_pt, cfg);
+            }
+            return self.show_empty_dock_menu(popup_pt, cfg);
+        }
+        MacDockAction::None
+    }
+}
