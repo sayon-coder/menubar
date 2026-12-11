@@ -413,9 +413,6 @@ impl TopBarPane {
 pub(super) struct TopBarState {
     pub(super) panes: Vec<TopBarPane>,
     pub(super) popover: TopBarPopoverState,
-    pub(super) tf_top_bold: Option<IDWriteTextFormat>,
-    pub(super) tf_top_reg: Option<IDWriteTextFormat>,
-    pub(super) tf_pop_left: Option<IDWriteTextFormat>,
 
     // Live Windows system status consumed by the top bar and Control Center.
     pub(super) tray_vol_pct: u8,
@@ -460,9 +457,6 @@ impl TopBarState {
         Self {
             panes: Vec::new(),
             popover: TopBarPopoverState::new(),
-            tf_top_bold: None,
-            tf_top_reg: None,
-            tf_pop_left: None,
             tray_vol_pct: 50,
             tray_vol_muted: false,
             tray_wifi_on: true,
@@ -1480,9 +1474,9 @@ impl super::MacDockEngine {
             let _guard = bind_active_dock_backdrop_full(fallback_ctx, live_hw, cfg.tint_alpha, 100);
             if let (Some(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
                 self.graphics.solid_brush.clone(),
-                self.top_bar.tf_top_bold.as_ref().or(self.graphics.tf_tip.as_ref()),
-                self.top_bar.tf_top_reg.as_ref().or(self.graphics.tf_tip.as_ref()),
-                self.top_bar.tf_pop_left
+                self.graphics.tf_top_bold.as_ref().or(self.graphics.tf_tip.as_ref()),
+                self.graphics.tf_top_reg.as_ref().or(self.graphics.tf_tip.as_ref()),
+                self.graphics.tf_pop_left
                     .as_ref()
                     .or(self.graphics.tf_left.as_ref())
                     .or(self.graphics.tf_tip.as_ref()),
