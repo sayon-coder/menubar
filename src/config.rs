@@ -6404,7 +6404,7 @@ mod tests {
         assert!(migrated.is_clean_top_bar_active());
         let saved = serialize_config_ini(&migrated);
         assert!(saved.contains("mac_dock_enabled=1\n"));
-        assert!(!saved.contains("mode="));
+        assert!(!saved.lines().any(|line| line.starts_with("mode=")));
         assert!(!saved.contains("mac_dock_hide="));
     }
 
@@ -7074,7 +7074,7 @@ dock_click_anim=off
             "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
             "mode=", "mac_dock_hide=", "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
         ] {
-            assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
+            assert!(!saved.lines().any(|line| line.starts_with(removed_key)), "removed key was re-emitted: {removed_key}");
         }
     }
 
@@ -7093,7 +7093,7 @@ dock_click_anim=off
             "music_style=", "studio_theme=", "widgets_locked=", "vitals_show_cpu=",
             "music_elem_", "cc_horology=", "app_count=", "app_0_name=",
         ] {
-            assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
+            assert!(!saved.lines().any(|line| line.starts_with(removed_key)), "removed key was re-emitted: {removed_key}");
         }
         assert!(saved.contains("widgets_24h=0"));
         assert!(saved.contains("dock_pin_count=1"));

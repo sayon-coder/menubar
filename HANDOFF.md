@@ -39,7 +39,7 @@ Latest verified Windows MSVC workflow before the current controller cleanup:
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The subsequent controller-removal commit `4e321c7729ee55cee2e54c20c597e5a96e1a47d6` failed its compile check because `AppState.hooks` had already been reduced to four entries while its initializer still supplied five. The initializer is corrected in the current commit; its Windows CI run is pending. No final Windows desktop smoke test has yet been performed.
+The controller-removal commit `4e321c7729ee55cee2e54c20c597e5a96e1a47d6` first exposed a four-versus-five WinEvent hook array mismatch. Commit `ec15328f8dc62afea620df8610fae528995d728a` fixed compilation, after which 94 of 96 tests passed; two assertions incorrectly matched the substring `mode=` inside valid keys such as `pill_mode=`. The current commit changes those checks to match exact line prefixes. Its Windows CI run is pending. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -75,6 +75,7 @@ The subsequent controller-removal commit `4e321c7729ee55cee2e54c20c597e5a96e1a47
 - The status snapshot is fixed to visible/non-peek. Work-area reservation, resume refresh, tray-overflow recovery and emergency taskbar restoration remain.
 - Latest verified CI before this slice: commit `0dea726eb12dbe88e0090adeeac09abb1edd5f25`, run [48724335457](https://github.com/sayon-coder/menubar/actions/runs/48724335457). This controller cleanup requires its own Windows CI run.
 - The first CI attempt for controller removal exposed an array-length mismatch in `AppState.hooks`: the struct contains four hooks after removing the taskbar-only hook, but its initializer still requested five. The initializer is corrected in this commit; rerun Windows CI before proceeding.
+- The corrected initializer passed `cargo check --locked --all-targets`. Its first full test run had 94 passes and two false-negative assertions because they searched for `mode=` anywhere in serialized keys, also matching `pill_mode=`. Both assertions now verify actual key-line prefixes rather than arbitrary substrings; rerun the complete test suite.
 
 - Removed `MacDockHideMode` and the `mac_dock_hide` setting entirely. Bottom-dock auto-hide, hover-reveal and stealth-hide no longer affect the menu-bar engine. The top bar no longer inherits visibility from the bottom dock; active-window avoidance remains. Legacy `mac_dock_hide` keys are ignored and legacy `mode=...` values are coerced to `always`.
 - `AppConfig::apply_menu_bar_edition()` enables the menu-bar-only engine. The native-taskbar mode controller has since been removed from `src/main.rs`; the remaining per-instance hider is retained only for emergency restoration and work-area compatibility.
