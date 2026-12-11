@@ -5175,7 +5175,7 @@ impl MacDockEngine {
         }
     }
 
-    pub fn handle_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
+    pub fn handle_top_bar_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
             if !self.top_popover.visible {
                 return LRESULT(-1);
@@ -5201,7 +5201,10 @@ impl MacDockEngine {
             }
             return LRESULT(-1); // HTTRANSPARENT on floating shadow margin
         }
-        let Some(pidx) = self.pane_idx_for_hwnd(hwnd) else {
+        LRESULT(-1)
+    }
+
+    pub fn handle_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {        let Some(pidx) = self.pane_idx_for_hwnd(hwnd) else {
             return LRESULT(-1);
         };
         let pane = &self.panes[pidx];
@@ -5234,7 +5237,7 @@ impl MacDockEngine {
         LRESULT(-1) // HTTRANSPARENT
     }
 
-    pub fn handle_set_cursor(&self, hwnd: HWND) -> LRESULT {
+    pub fn handle_top_bar_set_cursor(&self, hwnd: HWND) -> LRESULT {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
             let cur = if self.top_popover.hovered.is_some()
                 || self.top_popover.dragging_vol
@@ -5257,7 +5260,10 @@ impl MacDockEngine {
             }
             return LRESULT(1);
         }
-        let hovered = self
+        LRESULT(1)
+    }
+
+    pub fn handle_set_cursor(&self, hwnd: HWND) -> LRESULT {        let hovered = self
             .pane_idx_for_hwnd(hwnd)
             .and_then(|pi| self.panes[pi].hovered_idx)
             .is_some();
@@ -5268,7 +5274,7 @@ impl MacDockEngine {
         LRESULT(1)
     }
 
-    pub fn handle_mouse_move(&mut self, hwnd: HWND, cfg: &AppConfig) -> MacDockAction {
+    pub fn handle_top_bar_mouse_move(&mut self, hwnd: HWND, cfg: &AppConfig) -> MacDockAction {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
             self.top_popover.track_mouse_leave();
             let mut pt = POINT::default();
@@ -5320,7 +5326,10 @@ impl MacDockEngine {
             }
             return MacDockAction::None;
         }
-        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
+        MacDockAction::None
+    }
+
+    pub fn handle_mouse_move(&mut self, hwnd: HWND, cfg: &AppConfig) -> MacDockAction {        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
             return MacDockAction::None;
         };
         if !self.panes[pi].tracking_leave && !hwnd.0.is_null() {
@@ -5429,7 +5438,7 @@ impl MacDockEngine {
         MacDockAction::None
     }
 
-    pub fn handle_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
+    pub fn handle_top_bar_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
             if self.top_popover.clear_pointer_state() {
                 self.render_top_popover(cfg);
@@ -5444,7 +5453,10 @@ impl MacDockEngine {
             }
             return;
         }
-        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
+
+    }
+
+    pub fn handle_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
             return;
         };
         self.panes[pi].tracking_leave = false;
@@ -5468,7 +5480,7 @@ impl MacDockEngine {
         }
     }
 
-    pub fn handle_lbutton_down(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &AppConfig) {
+    pub fn handle_top_bar_lbutton_down(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &AppConfig) {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
             let hit = self.top_popover.press_at(lx, ly);
             if hit == Some(TopBarPopoverHit::BrightnessTrack) {
@@ -5496,7 +5508,10 @@ impl MacDockEngine {
             self.panes.insert(pi, pane);
             return;
         }
-        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
+
+    }
+
+    pub fn handle_lbutton_down(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &AppConfig) {        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
             return;
         };
         let hit = self.panes[pi].hit_slot_at_client(lx, ly);
@@ -5541,7 +5556,7 @@ impl MacDockEngine {
         }
     }
 
-    pub fn handle_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
+    pub fn handle_top_bar_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
             let was_bright_drag = self.top_popover.take_brightness_drag();
             if was_bright_drag {
@@ -6059,7 +6074,10 @@ impl MacDockEngine {
                 }
             }
         }
-        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
+        MacDockAction::None
+    }
+
+    pub fn handle_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
             self.cancel_left_press();
             return MacDockAction::None;
         };
@@ -6510,7 +6528,7 @@ impl MacDockEngine {
         }
     }
 
-    pub fn handle_mouse_wheel(
+    pub fn handle_top_bar_mouse_wheel(
         &mut self,
         hwnd: HWND,
         delta: i16,
@@ -6582,7 +6600,17 @@ impl MacDockEngine {
             self.mark_dirty_paint();
             return MacDockAction::TraySetVolume(next_v);
         }
-        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
+        MacDockAction::None
+    }
+
+    pub fn handle_mouse_wheel(
+        &mut self,
+        hwnd: HWND,
+        delta: i16,
+        sx: i32,
+        sy: i32,
+        cfg: &mut AppConfig,
+    ) -> MacDockAction {        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
             return MacDockAction::None;
         };
         if !self.panes[pi].window_shown {
@@ -6679,7 +6707,7 @@ impl MacDockEngine {
         MacDockAction::None
     }
 
-    pub fn handle_rbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
+    pub fn handle_top_bar_rbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
             let mon_rc = self.panes[pi].mon_rect;
             let top_rc = self.panes[pi].top_bar.win_rect;
@@ -6700,7 +6728,10 @@ impl MacDockEngine {
             }
             return self.show_empty_dock_menu(popup_pt, cfg);
         }
-        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
+        MacDockAction::None
+    }
+
+    pub fn handle_rbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
             return MacDockAction::None;
         };
         let mut pt = POINT {
