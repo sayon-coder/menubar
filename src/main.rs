@@ -64,22 +64,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use config::{
     flush_pending_config_save, get_native_autohide, load_config, save_config_async,
-    start_explorer_pref_watcher, to_wide, AppConfig, TaskbarMode,
+    start_explorer_pref_watcher, to_wide, AppConfig,
 };
 use mac_dock::{MacDockAction, MacDockEngine};
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
 use system_media::{CcAction, SystemMediaEngine};
 use taskbar_hide::{
-    has_maximized_or_fullscreen_window,
-    is_fullscreen_game_or_app_active, is_shell_flyout_active, TaskbarEdge, TaskbarHider,
+    is_fullscreen_game_or_app_active, TaskbarEdge, TaskbarHider,
 };
 
 const WM_APP_TRAY: u32 = WM_APP + 1;
 const WM_APP_FORCE_SHOW: u32 = WM_APP + 12;
 const WM_APP_OPEN_SETTINGS: u32 = WM_APP + 13;
 const WM_APP_QUIT: u32 = WM_APP + 14;
-const WM_APP_SCHED_EVAL: u32 = WM_APP + 15;
-const WM_APP_TASKBAR_SHOW_EVT: u32 = WM_APP + 16;
 const WM_APP_PING: u32 = WM_APP + 18;
 const WM_APP_MEDIA_REDRAW: u32 = WM_APP + 22;
 const WM_APP_DEFERRED_INIT: u32 = WM_APP + 24;
@@ -91,9 +88,7 @@ const WM_APP_DUPLICATE_LAUNCH: u32 = WM_APP + 35;
 const WM_APP_TRAY_OVERFLOW_FALLBACK: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_FALLBACK;
 const WM_APP_TRAY_OVERFLOW_DONE: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_DONE;
 
-const TIMER_SETTLE_HIDE: usize = 101;
-const TIMER_EVAL_DEBOUNCE: usize = 102;
-const TIMER_EDGE_PEEK: usize = 103;
+const TIMER_DOCK_IDLE_POLL: usize = 103;
 const TIMER_ENSURE_TASKBAR: usize = 104;
 const TIMER_MAINTENANCE: usize = 108;
 const TIMER_VIZ_TICK: usize = 109;
@@ -104,7 +99,6 @@ const TIMER_CONFIG_SAVE_DEBOUNCE: usize = 115;
 const TIMER_DISPLAY_SETTLE: usize = 116;
 
 static DOCK_SYNC_QUEUED: AtomicBool = AtomicBool::new(false);
-static EVAL_SCHED_QUEUED: AtomicBool = AtomicBool::new(false);
 static LAST_FG_LOC_EVAL_MS: AtomicU64 = AtomicU64::new(0);
 
 const TRAY_ICON_ID: u32 = 1001;
@@ -117,7 +111,6 @@ const EVENT_OBJECT_HIDE: u32 = 0x8003;
 const EVENT_OBJECT_REORDER: u32 = 0x8004;
 const EVENT_OBJECT_LOCATIONCHANGE: u32 = 0x800B;
 const EVENT_SYSTEM_FOREGROUND: u32 = 0x0003;
-const EVENT_SYSTEM_MOVESIZEEND: u32 = 0x000B;
 const EVENT_SYSTEM_MINIMIZESTART: u32 = 0x0016;
 const EVENT_SYSTEM_MINIMIZEEND: u32 = 0x0017;
 const WINEVENT_OUTOFCONTEXT: u32 = 0x0000;
@@ -204,7 +197,7 @@ struct AppState {
     started_silent_or_logon: bool,
     config_dirty: bool,
     clean_exit_event: HANDLE,
-    hooks: [HWINEVENTHOOK; 5],
+    hooks: [HWINEVENTHOOK; 4],
 }
 
 fn is_minimized_cli_flag(args: &[String]) -> bool {
@@ -1013,15 +1006,9 @@ unsafe extern "system" fn win_event_proc(
         return;
     }
     let state = &*GLOBAL_STATE_PTR;
-    if state.shutting_down {
+    if state.shutting_down || hwnd == state.hidden_hwnd || state.mac_dock.owns_hwnd(hwnd) {
         return;
     }
-    if hwnd == state.hidden_hwnd || state.mac_dock.owns_hwnd(hwnd) {
-        return;
-    }
-
-    let eval_needed = state.config.mode == TaskbarMode::SmartMaximize;
-
     let post_dock_sync = || {
         if !DOCK_SYNC_QUEUED.swap(true, Ordering::AcqRel) {
             let _ = PostMessageW(
@@ -1032,124 +1019,28 @@ unsafe extern "system" fn win_event_proc(
             );
         }
     };
-    let post_sched_eval = || {
-        if !EVAL_SCHED_QUEUED.swap(true, Ordering::AcqRel) {
-            let _ = PostMessageW(
-                Some(state.hidden_hwnd),
-                WM_APP_SCHED_EVAL,
-                WPARAM(0),
-                LPARAM(0),
-            );
+    match event {
+        EVENT_SYSTEM_FOREGROUND | EVENT_SYSTEM_MINIMIZESTART | EVENT_SYSTEM_MINIMIZEEND => {
+            if state.config.mac_dock_enabled { post_dock_sync(); }
         }
-    };
-
-    if event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MINIMIZESTART || event == EVENT_SYSTEM_MINIMIZEEND {
-        if event == EVENT_SYSTEM_FOREGROUND
-            && state.hider.is_hidden
-            && !state.hider.peek_visible
-            && !mac_dock::is_tray_overflow_active()
-            && state.hider.handle_show_event(hwnd)
-        {
-            let _ = PostMessageW(
-                Some(state.hidden_hwnd),
-                WM_APP_TASKBAR_SHOW_EVT,
-                WPARAM(hwnd.0 as usize),
-                LPARAM(0),
-            );
+        EVENT_OBJECT_SHOW | EVENT_OBJECT_HIDE => {
+            let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            let is_top_app_win = (style & WS_CHILD.0) == 0 && (ex & WS_EX_TOOLWINDOW.0) == 0;
+            if is_top_app_win && state.config.mac_dock_enabled { post_dock_sync(); }
         }
-        if state.config.mac_dock_enabled {
-            post_dock_sync();
-        }
-        if eval_needed {
-            post_sched_eval();
-        }
-    }
-
-    if event == EVENT_OBJECT_SHOW {
-        if state.hider.is_hidden
-            && !state.hider.peek_visible
-            && !mac_dock::is_tray_overflow_active()
-            && state.hider.handle_show_event(hwnd)
-        {
-            let _ = PostMessageW(
-                Some(state.hidden_hwnd),
-                WM_APP_TASKBAR_SHOW_EVT,
-                WPARAM(hwnd.0 as usize),
-                LPARAM(0),
-            );
-            return;
-        }
-        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        let is_top_app_win = (style & WS_CHILD.0) == 0 && (ex & WS_EX_TOOLWINDOW.0) == 0;
-        if is_top_app_win {
-            if state.config.mac_dock_enabled {
-                post_dock_sync();
-            }
-            if eval_needed {
-                post_sched_eval();
+        EVENT_OBJECT_LOCATIONCHANGE => {
+            if state.config.mac_dock_enabled && hwnd == GetForegroundWindow() {
+                let now_ms = GetTickCount64();
+                let prev = LAST_FG_LOC_EVAL_MS.load(Ordering::Relaxed);
+                if now_ms.saturating_sub(prev) >= 240
+                    && LAST_FG_LOC_EVAL_MS.compare_exchange(prev, now_ms, Ordering::AcqRel, Ordering::Relaxed).is_ok()
+                {
+                    post_dock_sync();
+                }
             }
         }
-        return;
-    }
-
-    if event == EVENT_OBJECT_HIDE {
-        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        let is_top_app_win = (style & WS_CHILD.0) == 0 && (ex & WS_EX_TOOLWINDOW.0) == 0;
-        if is_top_app_win {
-            if state.config.mac_dock_enabled {
-                post_dock_sync();
-            }
-            if eval_needed {
-                post_sched_eval();
-            }
-        }
-        return;
-    }
-
-    if event == EVENT_OBJECT_REORDER {
-        if state.hider.is_hidden
-            && !state.hider.peek_visible
-            && !mac_dock::is_tray_overflow_active()
-            && state.hider.handle_show_event(hwnd)
-        {
-            let _ = PostMessageW(
-                Some(state.hidden_hwnd),
-                WM_APP_TASKBAR_SHOW_EVT,
-                WPARAM(hwnd.0 as usize),
-                LPARAM(0),
-            );
-            return;
-        }
-        return;
-    }
-
-    if event == EVENT_OBJECT_LOCATIONCHANGE {
-        if eval_needed && hwnd == GetForegroundWindow() {
-            let now_ms = GetTickCount64();
-            let prev = LAST_FG_LOC_EVAL_MS.load(Ordering::Relaxed);
-            if now_ms.saturating_sub(prev) >= 240
-                && LAST_FG_LOC_EVAL_MS
-                    .compare_exchange(prev, now_ms, Ordering::AcqRel, Ordering::Relaxed)
-                    .is_ok()
-            {
-                post_sched_eval();
-            }
-        }
-        return;
-    }
-
-    if state.config.mac_dock_enabled {
-        if eval_needed {
-            post_sched_eval();
-        }
-    } else if state.config.mode == TaskbarMode::SmartMaximize {
-        post_sched_eval();
-    } else if (!state.hider.is_hidden || state.hider.peek_visible)
-        && event != EVENT_SYSTEM_MOVESIZEEND
-    {
-        post_sched_eval();
+        _ => {}
     }
 }
 
@@ -1326,9 +1217,9 @@ unsafe extern "system" fn global_wnd_proc(
 
     match msg {
         WM_APP_FORCE_SHOW => {
-            state.config.mode = TaskbarMode::AlwaysVisible;
-            schedule_config_save(state);
+            TaskbarHider::emergency_restore_windows_taskbar();
             evaluate_mode_and_apply(state, true);
+            write_status_snapshot("RESTORE", state);
             LRESULT(0)
         }
         WM_APP_PING => LRESULT(if state.shutting_down { 0 } else { 1 }),
@@ -1368,25 +1259,7 @@ unsafe extern "system" fn global_wnd_proc(
             shutdown_app(state);
             LRESULT(0)
         }
-        WM_APP_TASKBAR_SHOW_EVT => {
-            let target = HWND(wparam.0 as *mut _);
-            if state.hider.is_hidden
-                && !state.hider.peek_visible
-                && !mac_dock::is_tray_overflow_active()
-            {
-                let _ = state.hider.handle_show_event(target);
-                if state.hider.any_target_taskbar_visible() {
-                    let _ = state.hider.settle_hidden(false);
-                }
-                if state.config.mac_dock_enabled && !state.game_mode_active {
-                    state.mac_dock.ensure_panes_topmost();
-                    // Multi-wave settle catches Win11 XAML re-shows 50-240ms after Start/Search/Win+N
-                    state.settle_hide_retries = state.settle_hide_retries.max(2);
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 85, None);
-                }
-            }
-            LRESULT(0)
-        }
+
         WM_APP_DEFERRED_INIT => {
             if !state.shutting_down {
                 // Execute all cross-process Shell / Taskbar / WinEvent / UI initialization ONLY
@@ -1426,15 +1299,6 @@ unsafe extern "system" fn global_wnd_proc(
                     0,
                     WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
                 );
-                let hook_move = SetWinEventHook(
-                    EVENT_SYSTEM_MOVESIZEEND,
-                    EVENT_SYSTEM_MOVESIZEEND,
-                    None,
-                    Some(win_event_proc),
-                    0,
-                    0,
-                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-                );
                 let hook_min = SetWinEventHook(
                     EVENT_SYSTEM_MINIMIZESTART,
                     EVENT_SYSTEM_MINIMIZEEND,
@@ -1444,7 +1308,7 @@ unsafe extern "system" fn global_wnd_proc(
                     0,
                     WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
                 );
-                state.hooks = [hook_show, hook_loc, hook_fg, hook_move, hook_min];
+                state.hooks = [hook_show, hook_loc, hook_fg, hook_min];
                 let win_events_ok = !hook_show.0.is_null() && !hook_fg.0.is_null();
                 state.mac_dock.set_win_event_hooks_active(win_events_ok);
                 state.wts_registered = register_wts_session_notification(state.hidden_hwnd);
@@ -1473,7 +1337,7 @@ unsafe extern "system" fn global_wnd_proc(
                     state.menu_bar_ui.open(&state.config);
                 }
 
-                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_EDGE_PEEK, 60, None);
+                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DOCK_IDLE_POLL, 60, None);
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_MAINTENANCE, 400, None);
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_BOOT_SETTLE, 450, None);
                 update_viz_timer(state);
@@ -1482,11 +1346,7 @@ unsafe extern "system" fn global_wnd_proc(
             }
             LRESULT(0)
         }
-        WM_APP_SCHED_EVAL => {
-            EVAL_SCHED_QUEUED.store(false, Ordering::Release);
-            let _ = SetTimer(Some(state.hidden_hwnd), TIMER_EVAL_DEBOUNCE, 40, None);
-            LRESULT(0)
-        }
+
         WM_APP_MEDIA_REDRAW => {
             if state.config.mac_dock_enabled {
                 sync_dock_snapshots(state);
@@ -1510,11 +1370,6 @@ unsafe extern "system" fn global_wnd_proc(
                         schedule_config_save(state);
                     }
                 }
-            }
-            if !state.hider.is_hidden {
-                state.hider.clear_monitor_cache();
-            } else {
-                state.hider.refresh_geometry_cache();
             }
             evaluate_mode_and_apply(state, true);
             write_status_snapshot("PREF_CHANGED", state);
@@ -1549,9 +1404,6 @@ unsafe extern "system" fn global_wnd_proc(
                 // Only touch Shell_TrayWnd or rcWork if Explorer actually drifted (never trigger
                 // spurious workarea changes or maximized-window refits after closing `^` overflow!).
                 let mut wa_changed = false;
-                if !state.config.menu_bar_only && state.hider.any_target_taskbar_visible() {
-                    wa_changed |= state.hider.settle_hidden(dock_reserves.is_empty());
-                }
                 if !dock_reserves.is_empty() {
                     wa_changed |= TaskbarHider::apply_dock_work_area(&dock_reserves);
                     state.last_dock_reserves = dock_reserves;
@@ -1563,8 +1415,6 @@ unsafe extern "system" fn global_wnd_proc(
                 if !state.game_mode_active {
                     state.mac_dock.ensure_panes_topmost();
                 }
-                state.settle_hide_retries = state.settle_hide_retries.max(1);
-                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 120, None);
                 state.mac_dock.mark_dirty_paint();
             }
             LRESULT(0)
@@ -1574,85 +1424,12 @@ unsafe extern "system" fn global_wnd_proc(
                 return LRESULT(0);
             }
             match wparam.0 {
-                TIMER_SETTLE_HIDE => {
-                    let _ = KillTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE);
-                    if mac_dock::is_tray_overflow_active() {
-                        let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 240, None);
-                    } else if state.hider.is_hidden && !state.hider.peek_visible {
-                        let dock_reserves = if state.config.mac_dock_enabled {
-                            state.mac_dock.desired_work_area_reserves(&state.config)
-                        } else {
-                            Vec::new()
-                        };
-                        let mut wa_changed = state.hider.settle_hidden(dock_reserves.is_empty());
-                        if !dock_reserves.is_empty() {
-                            wa_changed |= TaskbarHider::apply_dock_work_area(&dock_reserves);
-                        }
-                        if wa_changed {
-                            state.self_workarea_broadcast_until =
-                                Some(Instant::now() + Duration::from_millis(1200));
-                        }
-                        if state.config.mac_dock_enabled && !state.game_mode_active {
-                            state.mac_dock.ensure_panes_topmost();
-                        }
-                        if state.settle_hide_retries > 0 {
-                            state.settle_hide_retries -= 1;
-                            let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 160, None);
-                        }
-                        write_status_snapshot("SETTLE", state);
-                    } else {
-                        state.settle_hide_retries = 0;
-                    }
-                }
-                TIMER_EVAL_DEBOUNCE => {
-                    let _ = KillTimer(Some(state.hidden_hwnd), TIMER_EVAL_DEBOUNCE);
-                    if state.config.mac_dock_enabled {
-                        if state.config.game_mode_pause {
-                            let game_fs = state.config.game_mode_pause
-                                && is_fullscreen_game_or_app_active();
-                            state.game_mode_active = game_fs;
-                            state.mac_dock.tick(&state.config);
-                            update_dock_timer(state);
-                            update_viz_timer(state);
-                        }
-                    } else if state.config.mode != TaskbarMode::AlwaysVisible {
-                        if state.hider.is_hidden {
-                            state.hider.refresh_geometry_cache();
-                        }
-                        evaluate_mode_and_apply(
-                            state,
-                            state.hider.is_hidden && !state.hider.peek_visible,
-                        );
-                    } else {
-                        if state.config.game_mode_pause {
-                            let game_fs = state.config.game_mode_pause
-                                && is_fullscreen_game_or_app_active();
-                            state.game_mode_active = game_fs;
-                            update_viz_timer(state);
-                        }
-                    }
-                }
-                TIMER_EDGE_PEEK => {
-                    if state.config.mac_dock_enabled {
-                        if state.hider.is_hidden
-                            && !state.hider.peek_visible
-                            && !mac_dock::is_tray_overflow_active()
-                            && state.mac_dock.is_active()
-                            && TaskbarHider::is_main_taskbar_visible()
-                        {
-                            let _ = state.hider.settle_hidden(false);
-                            if !state.game_mode_active {
-                                state.mac_dock.ensure_panes_topmost();
-                            }
-                            state.settle_hide_retries = state.settle_hide_retries.max(1);
-                            let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 110, None);
-                        }
-                        if state.dock_timer_ms == 0 {
-                            state.mac_dock.tick_idle_poll(&state.config);
-                            update_dock_timer(state);
-                        }
-                    } else {
-                        step_edge_peek(state);
+
+
+                TIMER_DOCK_IDLE_POLL => {
+                    if state.config.mac_dock_enabled && state.dock_timer_ms == 0 {
+                        state.mac_dock.tick_idle_poll(&state.config);
+                        update_dock_timer(state);
                     }
                 }
                 TIMER_DOCK_SYNC_DEBOUNCE => {
@@ -1714,10 +1491,6 @@ unsafe extern "system" fn global_wnd_proc(
                                 "GAME_MODE",
                                 if game_fs { "enter_fullscreen_pause" } else { "exit_fullscreen_pause" },
                             );
-                            if game_fs && state.hider.peek_visible {
-                                let overlay_only = state.config.mode == TaskbarMode::HoverReveal;
-                                state.hider.peek_hide(overlay_only);
-                            }
                             if state.config.mac_dock_enabled {
                                 state.mac_dock.tick(&state.config);
                                 update_dock_timer(state);
@@ -1726,54 +1499,24 @@ unsafe extern "system" fn global_wnd_proc(
                                             }
                     if state.config.mac_dock_enabled {
                         sync_dock_snapshots(state);
-                        let dock_active = state.mac_dock.is_active();
-                        let tray_ov_active = mac_dock::is_tray_overflow_active();
-                        if should_rehide_stray_native_taskbar(
-                            state.config.mac_dock_enabled && !state.config.menu_bar_only,
-                            dock_active,
-                            state.hider.peek_visible,
-                            tray_ov_active,
-                            state.hider.any_target_taskbar_visible(),
+                        let reserves = state.mac_dock.desired_work_area_reserves(&state.config);
+                        let now_wa = Instant::now();
+                        let reserves_changed = reserves != state.last_dock_reserves;
+                        if should_run_workarea_watchdog(
+                            reserves_changed,
+                            state.last_workarea_watchdog,
+                            now_wa,
                         ) {
-                            let reserves = state.mac_dock.peek_work_area_reserves(&state.config);
-                            let expand_wa = !state.game_mode_active && reserves.is_empty();
-                            let mut wa_mutated = if state.hider.is_hidden {
-                                state.hider.settle_hidden(expand_wa)
-                            } else {
-                                state.hider.hide(expand_wa)
-                            };
-                            if !state.game_mode_active && !reserves.is_empty() {
-                                wa_mutated |= TaskbarHider::apply_dock_work_area(&reserves);
-                            }
-                            if wa_mutated {
+                            let wa_changed = TaskbarHider::apply_dock_work_area(&reserves);
+                            if wa_changed {
                                 state.self_workarea_broadcast_until =
                                     Some(Instant::now() + Duration::from_millis(1200));
                             }
                             state.last_dock_reserves = reserves;
-                            state.last_workarea_watchdog = Instant::now();
+                            state.last_workarea_watchdog = now_wa;
+                        }
+                        if !state.game_mode_active {
                             state.mac_dock.ensure_panes_topmost();
-                            diagnostics::record_event(
-                                "DOCK",
-                                "re-hid stray native Windows taskbar while Dock active",
-                            );
-                        } else if dock_active
-                            && state.hider.is_hidden
-                            && !state.hider.peek_visible
-                            && !state.game_mode_active
-                            && !tray_ov_active
-                        {
-                            let reserves = state.mac_dock.peek_work_area_reserves(&state.config);
-                            let now_wa = Instant::now();
-                            let reserves_changed = reserves != state.last_dock_reserves;
-                            if should_run_workarea_watchdog(
-                                reserves_changed,
-                                state.last_workarea_watchdog,
-                                now_wa,
-                            ) {
-                                let _ = TaskbarHider::apply_dock_work_area(&reserves);
-                                state.last_dock_reserves = reserves;
-                                state.last_workarea_watchdog = now_wa;
-                            }
                         }
                     }
                     update_viz_timer(state);
@@ -1838,11 +1581,6 @@ unsafe extern "system" fn global_wnd_proc(
             if state.shutting_down {
                 return LRESULT(0);
             }
-            if !state.hider.is_hidden {
-                state.hider.clear_monitor_cache();
-            } else {
-                state.hider.refresh_geometry_cache();
-            }
             state.last_dock_reserves.clear();
             state.last_workarea_watchdog = Instant::now() - Duration::from_secs(60);
             
@@ -1894,11 +1632,6 @@ unsafe extern "system" fn global_wnd_proc(
             if !is_relevant {
                 return LRESULT(0);
             }
-            if !state.hider.is_hidden {
-                state.hider.clear_monitor_cache();
-            } else {
-                state.hider.refresh_geometry_cache();
-            }
             if wparam.0 == SPI_SETWORKAREA_WP || setting_name.is_empty() {
                 state.last_dock_reserves.clear();
                 state.last_workarea_watchdog = Instant::now() - Duration::from_secs(60);
@@ -1909,28 +1642,13 @@ unsafe extern "system" fn global_wnd_proc(
                     state.mac_dock.mark_dirty_paint();
                 }
             }
-            if state.hider.is_hidden
-                && state.hider.peek_visible
-                && !state.config.mac_dock_enabled
-                && state.config.mode == TaskbarMode::HoverReveal
-            {
-                state.hider.keep_peek_topmost(true);
-            }
             evaluate_mode_and_apply(state, false);
             LRESULT(0)
         }
         m if m == WM_POWERBROADCAST_MSG => {
             if !state.shutting_down && is_power_resume_event(wparam.0) {
-                if state.hider.is_hidden
-                    && !state.hider.peek_visible
-                    && !mac_dock::is_tray_overflow_active()
-                {
-                    let _ = state.hider.settle_hidden(false);
-                }
                 if state.config.mac_dock_enabled && !state.game_mode_active {
                     state.mac_dock.ensure_panes_topmost();
-                    state.settle_hide_retries = state.settle_hide_retries.max(3);
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 120, None);
                 }
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DISPLAY_SETTLE, 850, None);
                 diagnostics::record_event("POWER", "resume_reconcile_taskbar_and_dock");
@@ -1939,16 +1657,8 @@ unsafe extern "system" fn global_wnd_proc(
         }
         m if m == WM_WTSSESSION_CHANGE_MSG => {
             if !state.shutting_down && is_session_unlock_or_connect_event(wparam.0) {
-                if state.hider.is_hidden
-                    && !state.hider.peek_visible
-                    && !mac_dock::is_tray_overflow_active()
-                {
-                    let _ = state.hider.settle_hidden(false);
-                }
                 if state.config.mac_dock_enabled && !state.game_mode_active {
                     state.mac_dock.ensure_panes_topmost();
-                    state.settle_hide_retries = state.settle_hide_retries.max(3);
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 120, None);
                 }
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DISPLAY_SETTLE, 700, None);
                 diagnostics::record_event("SESSION", "unlock_reconcile_taskbar_and_dock");
@@ -2044,130 +1754,6 @@ fn sync_media_cc_activity(state: &AppState) {
     state.media_engine.set_cc_active(active);
     state.media_engine.set_audio_outputs_active(active);
 }
-fn step_edge_peek(state: &mut AppState) {
-    if state.preview_hold_ticks > 0 {
-        state.preview_hold_ticks -= 1;
-        if state.preview_hold_ticks == 0 && state.hider.peek_visible {
-            let geoms = state.hider.all_edge_geometries();
-            let mut pt = POINT::default();
-            let hovering_bar = unsafe { GetCursorPos(&mut pt).is_ok() }
-                && geoms
-                    .iter()
-                    .any(|&g| is_cursor_in_taskbar_zone(pt, g, 14));
-            if !hovering_bar && !is_shell_flyout_active() {
-                state.hider.peek_hide(true);
-                update_viz_timer(state);
-            }
-        }
-        return;
-    }
-
-    let can_peek = matches!(
-        state.config.mode,
-        TaskbarMode::SmartMaximize | TaskbarMode::HoverReveal
-    );
-    if !can_peek || !state.hider.is_hidden {
-        state.peek_leave_ticks = 0;
-        return;
-    }
-
-    // Fullscreen Game / Anti-Cheat Safe Mode: never pop up edge-peek taskbar over a game.
-    if state.config.game_mode_pause
-        && (state.game_mode_active || is_fullscreen_game_or_app_active())
-    {
-        if state.hider.peek_visible {
-            let overlay_only = state.config.mode == TaskbarMode::HoverReveal;
-            state.hider.peek_hide(overlay_only);
-            update_viz_timer(state);
-        }
-        state.peek_leave_ticks = 0;
-        return;
-    }
-
-    let mut pt = POINT::default();
-    if unsafe { GetCursorPos(&mut pt).is_err() } {
-        return;
-    }
-    let geoms = state.hider.all_edge_geometries();
-    let overlay_only = state.config.mode == TaskbarMode::HoverReveal;
-
-    if !state.hider.peek_visible {
-        if geoms.iter().any(|&g| is_cursor_on_peek_edge(pt, g)) {
-            state.hider.peek_show(overlay_only);
-            state.peek_leave_ticks = 0;
-            update_viz_timer(state);
-        }
-    } else if geoms
-        .iter()
-        .any(|&g| is_cursor_in_taskbar_zone(pt, g, 18))
-        || is_shell_flyout_active()
-    {
-        state.hider.keep_peek_topmost(overlay_only);
-        state.peek_leave_ticks = 0;
-    } else {
-        state.peek_leave_ticks = state.peek_leave_ticks.saturating_add(1);
-        if state.peek_leave_ticks >= 6 {
-            state.hider.peek_hide(overlay_only);
-            state.peek_leave_ticks = 0;
-            if !state.hidden_hwnd.0.is_null() {
-                unsafe {
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 140, None);
-                }
-            }
-            update_viz_timer(state);
-        }
-    }
-}
-
-fn is_cursor_on_peek_edge(pt: POINT, geom: taskbar_hide::TaskbarEdgeGeometry) -> bool {
-    let m = geom.mon_rect;
-    match geom.edge {
-        TaskbarEdge::Left => {
-            pt.x >= m.left - 4
-                && pt.x <= m.left + 8
-                && pt.y >= m.top
-                && pt.y <= m.bottom
-        }
-        TaskbarEdge::Right => {
-            pt.x >= m.right - 8
-                && pt.x <= m.right + 4
-                && pt.y >= m.top
-                && pt.y <= m.bottom
-        }
-        TaskbarEdge::Top => {
-            pt.y >= m.top - 4
-                && pt.y <= m.top + 8
-                && pt.x >= m.left
-                && pt.x <= m.right
-        }
-        TaskbarEdge::Bottom => {
-            pt.y >= m.bottom - 8
-                && pt.y <= m.bottom + 4
-                && pt.x >= m.left
-                && pt.x <= m.right
-        }
-    }
-}
-
-fn is_cursor_in_taskbar_zone(
-    pt: POINT,
-    geom: taskbar_hide::TaskbarEdgeGeometry,
-    slack: i32,
-) -> bool {
-    let b = geom.bar_rect;
-    let m = geom.mon_rect;
-    let bw = (b.right - b.left).max(48);
-    let bh = (b.bottom - b.top).max(48);
-    let in_mon_x = pt.x >= m.left - slack && pt.x <= m.right + slack;
-    let in_mon_y = pt.y >= m.top - slack && pt.y <= m.bottom + slack;
-    match geom.edge {
-        TaskbarEdge::Left => in_mon_y && pt.x >= m.left - 8 && pt.x <= m.left + bw + slack,
-        TaskbarEdge::Right => in_mon_y && pt.x >= m.right - bw - slack && pt.x <= m.right + 8,
-        TaskbarEdge::Top => in_mon_x && pt.y >= m.top - 8 && pt.y <= m.top + bh + slack,
-        TaskbarEdge::Bottom => in_mon_x && pt.y >= m.bottom - bh - slack && pt.y <= m.bottom + 8,
-    }
-}
-
 fn sync_clock_24h_if_changed(state: &mut AppState) {
     let cur = state.config.w_clock.use_24h.unwrap_or(state.config.widgets_24h);
     if cur != state.last_applied_24h {
@@ -2316,20 +1902,6 @@ fn should_run_workarea_watchdog(
     reserves_changed || now.duration_since(last_check) >= Duration::from_secs(15)
 }
 
-fn should_rehide_stray_native_taskbar(
-    mac_dock_enabled: bool,
-    dock_active: bool,
-    peek_visible: bool,
-    tray_overflow_active: bool,
-    any_native_visible: bool,
-) -> bool {
-    mac_dock_enabled
-        && dock_active
-        && !peek_visible
-        && !tray_overflow_active
-        && any_native_visible
-}
-
 fn set_dock_hi_res_timer(state: &mut AppState, enable: bool) {
     if state.dock_hi_res_timer == enable {
         return;
@@ -2401,118 +1973,31 @@ fn update_viz_timer(state: &mut AppState) {
     }
 }
 
-fn evaluate_mode_and_apply(state: &mut AppState, force_style: bool) {
-    let _ = state
-        .hider
-        .set_include_secondary(state.config.secondary_display_enabled);
-    let has_max = has_maximized_or_fullscreen_window();
+fn evaluate_mode_and_apply(state: &mut AppState, _force_style: bool) {
     state.game_mode_active = state.config.game_mode_pause && is_fullscreen_game_or_app_active();
-    if state.config.mac_dock_enabled {
+    let dock_reserves = state.mac_dock.desired_work_area_reserves(&state.config);
+    sync_dock_snapshots(state);
+    state.mac_dock.sync(&state.config);
+    if !state.game_mode_active {
+        state.mac_dock.ensure_panes_topmost();
+    }
+    let wa_changed = TaskbarHider::apply_dock_work_area(&dock_reserves);
+    state.last_dock_reserves = dock_reserves;
+    state.last_workarea_watchdog = Instant::now();
+    if wa_changed {
+        state.self_workarea_broadcast_until = Some(Instant::now() + Duration::from_millis(1200));
+    }
+    if state.menu_bar_ui.is_visible() && !state.menu_bar_ui.hwnd().0.is_null() {
         unsafe {
-            let _ = KillTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE);
-        }
-        let dock_reserves = state.mac_dock.desired_work_area_reserves(&state.config);
-        let mut wa_mutated = false;
-        // Menu Bar Edition: never hide Shell_TrayWnd. The dock is disabled (`menu_bar_only`),
-        // so only the Top Bar's own work-area strip is reserved; the native Windows taskbar
-        // stays fully visible and functional.
-        sync_dock_snapshots(state);
-        state.mac_dock.sync(&state.config);
-        if !state.game_mode_active {
-            state.mac_dock.ensure_panes_topmost();
-        }
-        wa_mutated |= TaskbarHider::apply_dock_work_area(&dock_reserves);
-        state.last_dock_reserves = dock_reserves;
-        state.last_workarea_watchdog = Instant::now();
-        if wa_mutated {
-            state.self_workarea_broadcast_until =
-                Some(Instant::now() + Duration::from_millis(1200));
-        }
-        if state.menu_bar_ui.is_visible() && !state.menu_bar_ui.hwnd().0.is_null() {
-            unsafe {
-                let _ = SetWindowPos(
-                    state.menu_bar_ui.hwnd(),
-                    Some(HWND_TOP),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                );
-            }
-        }
-        write_status_snapshot("MAC_DOCK", state);
-        state.menu_bar_ui.sync_from_config(&state.config);
-        update_viz_timer(state);
-        update_dock_timer(state);
-        update_tray_tooltip(state.hidden_hwnd, state.hider.is_hidden, &state.config);
-        return;
-    }
-
-    let should_hide = match state.config.mode {
-        TaskbarMode::StealthHide | TaskbarMode::HoverReveal => true,
-        TaskbarMode::AlwaysVisible => false,
-        TaskbarMode::SmartMaximize => has_max,
-    };
-
-    let restore_wa_on_show = !get_native_autohide();
-    let switched_from_dock = state.mac_dock.is_active();
-    if switched_from_dock {
-        state.self_workarea_broadcast_until =
-            Some(Instant::now() + Duration::from_millis(1200));
-        state.mac_dock.disable();
-        state.last_dock_reserves.clear();
-        state.last_workarea_watchdog = Instant::now() - Duration::from_secs(60);
-        // Avoid double WorkArea bounce + double refit_maximized_windows() when hider.show()
-        // is immediately going to restore native taskbar WorkArea below.
-        if should_hide || !restore_wa_on_show {
-            let _ = TaskbarHider::apply_dock_work_area(&[]);
+            let _ = SetWindowPos(state.menu_bar_ui.hwnd(), Some(HWND_TOP), 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
-
-    if should_hide {
-        if !state.hider.is_hidden {
-            unsafe {
-                let _ = KillTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE);
-            }
-            if state.hider.hide(true) {
-                state.self_workarea_broadcast_until =
-                    Some(Instant::now() + Duration::from_millis(1200));
-            }
-            unsafe {
-                let _ = SetTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE, 140, None);
-            }
-            write_status_snapshot("HIDE", state);
-        } else if state.config.mode == TaskbarMode::StealthHide && state.hider.peek_visible {
-            state.hider.peek_hide(false);
-            write_status_snapshot("STEALTH", state);
-        } else if state.hider.peek_visible {
-            // Native taskbar peek needs no overlay renderer in AutumnBar.
-        } else {
-            if force_style && state.hider.settle_hidden(true) {
-                state.self_workarea_broadcast_until =
-                    Some(Instant::now() + Duration::from_millis(1200));
-            }
-        }
-    } else {
-        let was_hidden = state.hider.is_hidden || !TaskbarHider::is_main_taskbar_visible();
-        if was_hidden {
-            unsafe {
-                let _ = KillTimer(Some(state.hidden_hwnd), TIMER_SETTLE_HIDE);
-            }
-            if restore_wa_on_show {
-                state.self_workarea_broadcast_until =
-                    Some(Instant::now() + Duration::from_millis(1200));
-            }
-            let _ = state.hider.show(restore_wa_on_show);
-        }
-        write_status_snapshot("SHOW", state);
-    }
-
+    write_status_snapshot("MENU_BAR", state);
     state.menu_bar_ui.sync_from_config(&state.config);
     update_viz_timer(state);
     update_dock_timer(state);
-    update_tray_tooltip(state.hidden_hwnd, state.hider.is_hidden, &state.config);
+    update_tray_tooltip(state.hidden_hwnd, false, &state.config);
 }
 
 fn show_tray_menu(state: &mut AppState) {
@@ -2637,13 +2122,7 @@ fn restore_on_exit(state: &mut AppState) {
     mac_dock::restore_tray_cloak_and_alpha();
     state.mac_dock.disable();
     TaskbarHider::uncloak_taskbar_windows();
-    if state.config.mac_dock_enabled
-        || state.hider.is_hidden
-        || (state.hider.main_taskbar_exists()
-            && (!TaskbarHider::is_main_taskbar_visible() || TaskbarHider::is_main_taskbar_cloaked()))
-    {
-        state.hider.show(!get_native_autohide());
-    }
+    TaskbarHider::emergency_restore_windows_taskbar();
     if state.hider.main_taskbar_exists()
         && (!TaskbarHider::is_main_taskbar_visible() || TaskbarHider::is_main_taskbar_cloaked())
     {
@@ -2827,11 +2306,8 @@ fn write_status_snapshot(tag: &str, state: &AppState) {
         .unwrap_or_else(|| "(0,0,0,0)".to_string());
 
     let content = format!(
-        "tag={} hidden={} peek={} mode={} pill={} surface={} alpha={} amber={} work={} tray_vis={} pid={}\r\n",
+        "tag={} hidden=0 peek=0 mode=always pill={} surface={} alpha={} amber={} work={} tray_vis={} pid={}\r\n",
         tag,
-        state.hider.is_hidden,
-        state.hider.peek_visible,
-        state.config.mode.as_str(),
         state.config.pill_mode.as_str(),
         state.config.surface_mode.as_str(),
         state.config.tint_alpha,
@@ -2946,20 +2422,6 @@ mod tests {
         assert_eq!(args_hp, vec!["--portable", "--watch", "9876"]);
 
         let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn issue2_stray_native_taskbar_watchdog_guard_behaves_correctly() {
-        // When Dock is active and Explorer spontaneously shows Shell_TrayWnd, watchdog must re-hide it
-        assert!(should_rehide_stray_native_taskbar(true, true, false, false, true));
-        // Must NOT re-hide when native taskbar is already hidden
-        assert!(!should_rehide_stray_native_taskbar(true, true, false, false, false));
-        // Must NOT interfere while hidden-tray overflow (`^`) is actively summoning/open
-        assert!(!should_rehide_stray_native_taskbar(true, true, false, true, true));
-        // Must NOT re-hide during intentional peek or native taskbar mode or inactive dock
-        assert!(!should_rehide_stray_native_taskbar(true, true, true, false, true));
-        assert!(!should_rehide_stray_native_taskbar(false, true, false, false, true));
-        assert!(!should_rehide_stray_native_taskbar(true, false, false, false, true));
     }
 
     #[test]

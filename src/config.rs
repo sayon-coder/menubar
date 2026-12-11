@@ -41,52 +41,6 @@ const ABM_GETSTATE_CMD: u32 = 4;
 const ABS_AUTOHIDE_FLAG: isize = 1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TaskbarMode {
-    SmartMaximize,
-    HoverReveal,
-    StealthHide,
-    AlwaysVisible,
-}
-
-impl TaskbarMode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            TaskbarMode::SmartMaximize => "smart",
-            TaskbarMode::HoverReveal => "hover",
-            TaskbarMode::StealthHide => "stealth",
-            TaskbarMode::AlwaysVisible => "always",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            TaskbarMode::SmartMaximize => "Smart Auto-Hide (Desktop Visible • Fullscreen on Maximize)",
-            TaskbarMode::HoverReveal => "Edge Hover Peek (100% Screen • Left-Edge Reveal)",
-            TaskbarMode::StealthHide => "Full Stealth Hide (Toggle via Ctrl+Alt+T)",
-            TaskbarMode::AlwaysVisible => "Always Visible (Docked Crystal Taskbar)",
-        }
-    }
-
-    pub fn short_label(self) -> &'static str {
-        match self {
-            TaskbarMode::SmartMaximize => "Smart Auto-Hide",
-            TaskbarMode::HoverReveal => "Edge Hover Peek",
-            TaskbarMode::StealthHide => "Full Stealth",
-            TaskbarMode::AlwaysVisible => "Always Visible",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "hover" | "edge" => TaskbarMode::HoverReveal,
-            "stealth" | "hidden" | "hide" => TaskbarMode::StealthHide,
-            "always" | "dock" | "visible" => TaskbarMode::AlwaysVisible,
-            _ => TaskbarMode::SmartMaximize,
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MacDockEdge {
     Bottom,
     Top,
@@ -2219,7 +2173,6 @@ impl PerformanceMode {
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct AppConfig {
-    pub mode: TaskbarMode,
     pub tb_theme: TaskbarTheme,
     pub pill_mode: PillMode,
     pub surface_mode: SurfaceMode,
@@ -3798,7 +3751,6 @@ impl DockUtilityWidgetConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            mode: TaskbarMode::AlwaysVisible,
             tb_theme: TaskbarTheme::LiquidGlassClear,
             pill_mode: PillMode::SplitPills,
             surface_mode: SurfaceMode::ClearTint,
@@ -3918,7 +3870,6 @@ impl AppConfig {
         self.mac_dock_enabled = true;
         self.dock_bar_enabled = true;
         self.clean_top_bar_enabled = true;
-        self.mode = TaskbarMode::AlwaysVisible;
         self.tb_match_wallpaper = false;
     }
 
@@ -5262,7 +5213,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
             let key = k.trim();
             let val = v.trim();
             match key {
-                "mode" => cfg.mode = TaskbarMode::AlwaysVisible,
                 "pill_mode" => cfg.pill_mode = PillMode::from_str(val),
                 "surface_mode" => cfg.surface_mode = SurfaceMode::from_str(val),
                 "tint_alpha" => {
@@ -5600,7 +5550,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     let clean = |s: &str| s.replace(['\r', '\n'], " ");
     let mut out = String::new();
     out.push_str("[AutumnStudioV5]\n");
-    out.push_str(&format!("mode={}\n", cfg.mode.as_str()));
     out.push_str(&format!("tb_theme={}\n", cfg.tb_theme.as_str()));
     out.push_str(&format!("pill_mode={}\n", cfg.pill_mode.as_str()));
     out.push_str(&format!("surface_mode={}\n", cfg.surface_mode.as_str()));
@@ -6434,26 +6383,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_bar_edition_forces_legacy_taskbar_modes_visible() {
+    fn menu_bar_edition_overrides_legacy_taskbar_hide_preferences() {
         let mut cfg = AppConfig::default();
-        cfg.mode = TaskbarMode::StealthHide;
+        cfg.mac_dock_enabled = false;
+        cfg.menu_bar_only = false;
+        cfg.dock_bar_enabled = false;
+        cfg.clean_top_bar_enabled = false;
         cfg.apply_menu_bar_edition();
-        assert_eq!(cfg.mode, TaskbarMode::AlwaysVisible);
         assert!(cfg.mac_dock_enabled);
         assert!(cfg.menu_bar_only);
+        assert!(cfg.dock_bar_enabled);
+        assert!(cfg.clean_top_bar_enabled);
         assert!(cfg.is_clean_top_bar_active());
 
         let legacy_ini = "[AutumnStudioV5]\nmode=stealth\nmac_dock_hide=stealth\nmac_dock_enabled=0\n";
         let parsed = parse_config_body(legacy_ini, true).0;
-        assert_eq!(parsed.mode, TaskbarMode::AlwaysVisible);
+        assert!(!parsed.mac_dock_enabled);
         let mut migrated = parsed;
         migrated.apply_menu_bar_edition();
-        assert!(migrated.mac_dock_enabled);
-        assert!(migrated.menu_bar_only);
         assert!(migrated.is_clean_top_bar_active());
-
         let saved = serialize_config_ini(&migrated);
-        assert!(saved.contains("mode=always\n"));
+        assert!(saved.contains("mac_dock_enabled=1\n"));
+        assert!(!saved.contains("mode="));
         assert!(!saved.contains("mac_dock_hide="));
     }
 
@@ -7103,6 +7054,7 @@ smart_rules_enabled=1
 smart_day_start_hour=6
 smart_night_start_hour=20
 smart_focus_eco_apps=0
+mode=stealth
 mac_dock_hide=stealth
 secondary_dock_edge=left
 mac_dock_dots=1
@@ -7120,7 +7072,7 @@ dock_click_anim=off
             "soundscape_track=", "soundscape_volume_pct=", "soundscape_pause_on_media=",
             "soundscape_custom_path=", "secondary_wallpaper_theme=", "smart_rules_enabled=",
             "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
-            "mac_dock_hide=", "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
+            "mode=", "mac_dock_hide=", "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
         ] {
             assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
         }
