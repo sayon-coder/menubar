@@ -1,5 +1,185 @@
 use super::*;
 
+pub(super) struct TopBarPopoverState {
+    pub(super) hwnd: HWND,
+    pub(super) surface: DibSurface,
+    pub(super) backdrop: LiquidBackdropWindow,
+    pub(super) visible: bool,
+    pub(super) kind: TopBarPopoverKind,
+    pub(super) cc_page: ControlCenterPage,
+    pub(super) cc_scroll: usize,
+    pub(super) wifi_pass_ssid: Option<String>,
+    pub(super) wifi_pass_auth: u8,
+    pub(super) wifi_pass_buf: String,
+    pub(super) wifi_pass_reveal: bool,
+    pub(super) win_rect: RECT,
+    pub(super) mon_rect: RECT,
+    pub(super) dpi_u: f32,
+    pub(super) layout: TopBarPopoverLayout,
+    pub(super) hovered: Option<TopBarPopoverHit>,
+    pub(super) dragging_vol: bool,
+    pub(super) dragging_bright: bool,
+    pub(super) tracking_leave: bool,
+    pub(super) cal_month_offset: i32,
+    pub(super) opened_at: Instant,
+}
+
+impl TopBarPopoverState {
+    pub(super) fn new() -> Self {
+        Self {
+            hwnd: HWND::default(),
+            surface: DibSurface::new(),
+            backdrop: LiquidBackdropWindow::new(),
+            visible: false,
+            kind: TopBarPopoverKind::ControlCenter,
+            cc_page: ControlCenterPage::Main,
+            cc_scroll: 0,
+            wifi_pass_ssid: None,
+            wifi_pass_auth: 1,
+            wifi_pass_buf: String::new(),
+            wifi_pass_reveal: false,
+            win_rect: RECT::default(),
+            mon_rect: RECT::default(),
+            dpi_u: 1.0,
+            layout: layout_top_bar_popover(TopBarPopoverKind::ControlCenter, 1.0),
+            hovered: None,
+            dragging_vol: false,
+            dragging_bright: false,
+            tracking_leave: false,
+            cal_month_offset: 0,
+            opened_at: Instant::now(),
+        }
+    }
+
+    pub(super) fn ensure_window(&mut self, hinst: HINSTANCE) -> bool {
+        if !self.hwnd.0.is_null() && unsafe { IsWindow(Some(self.hwnd)).as_bool() } {
+            return true;
+        }
+        unsafe {
+            let Ok(hw) = CreateWindowExW(
+                WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                MAC_DOCK_WND_CLASS,
+                w!("AutumnTopBarPopover"),
+                WS_POPUP,
+                0,
+                0,
+                64,
+                64,
+                None,
+                None,
+                Some(hinst),
+                None,
+            ) else {
+                return false;
+            };
+            if hw.0.is_null() {
+                return false;
+            }
+            self.hwnd = hw;
+            self.visible = false;
+            true
+        }
+    }
+
+    pub(super) fn hit_at(&self, lx: f32, ly: f32) -> Option<TopBarPopoverHit> {
+        for &(id, r) in &self.layout.hits {
+            if lx >= r.left && lx <= r.right && ly >= r.top && ly <= r.bottom {
+                return Some(id);
+            }
+        }
+        None
+    }
+
+    pub(super) fn track_mouse_leave(&mut self) {
+        if self.tracking_leave || self.hwnd.0.is_null() {
+            return;
+        }
+        let mut tme = TRACKMOUSEEVENT {
+            cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+            dwFlags: TME_LEAVE,
+            hwndTrack: self.hwnd,
+            dwHoverTime: 0,
+        };
+        unsafe {
+            if TrackMouseEvent(&mut tme).is_ok() {
+                self.tracking_leave = true;
+            }
+        }
+    }
+
+    pub(super) fn update_hover_from_screen_point(&mut self, pt: POINT) -> bool {
+        let lx = (pt.x - self.win_rect.left) as f32;
+        let ly = (pt.y - self.win_rect.top) as f32;
+        let next = self.hit_at(lx, ly);
+        if next == self.hovered {
+            return false;
+        }
+        self.hovered = next;
+        true
+    }
+
+    pub(super) fn clear_pointer_state(&mut self) -> bool {
+        self.tracking_leave = false;
+        self.dragging_vol = false;
+        self.dragging_bright = false;
+        self.hovered.take().is_some()
+    }
+
+    pub(super) fn press_at(&mut self, lx: f32, ly: f32) -> Option<TopBarPopoverHit> {
+        let hit = self.hit_at(lx, ly);
+        self.hovered = hit;
+        if hit == Some(TopBarPopoverHit::BrightnessTrack) {
+            self.dragging_bright = true;
+        } else if hit == Some(TopBarPopoverHit::VolumeTrack) {
+            self.dragging_vol = true;
+        }
+        hit
+    }
+
+    pub(super) fn take_brightness_drag(&mut self) -> bool {
+        let was_dragging = self.dragging_bright;
+        self.dragging_bright = false;
+        was_dragging
+    }
+
+    pub(super) fn take_volume_drag(&mut self) -> bool {
+        let was_dragging = self.dragging_vol;
+        self.dragging_vol = false;
+        was_dragging
+    }
+
+    pub(super) fn hide(&mut self) {
+        self.backdrop.hide();
+        if self.visible && !self.hwnd.0.is_null() {
+            unsafe {
+                let _ = ShowWindow(self.hwnd, SW_HIDE);
+            }
+        }
+        self.visible = false;
+        self.cc_page = ControlCenterPage::Main;
+        self.cc_scroll = 0;
+        self.wifi_pass_ssid = None;
+        self.wifi_pass_buf.clear();
+        self.wifi_pass_reveal = false;
+        self.hovered = None;
+        self.dragging_vol = false;
+        self.dragging_bright = false;
+        self.tracking_leave = false;
+    }
+
+    pub(super) fn destroy(&mut self) {
+        self.hide();
+        self.backdrop.destroy();
+        self.surface.release();
+        if !self.hwnd.0.is_null() {
+            unsafe {
+                let _ = DestroyWindow(self.hwnd);
+            }
+            self.hwnd = HWND::default();
+        }
+    }
+}
+
 pub(super) struct TopBarPane {
     pub(super) hwnd: HWND,
     pub(super) shell_hook_registered: bool,
