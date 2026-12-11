@@ -69,6 +69,9 @@ This verifies the current code at that commit, not interactive desktop behaviour
 
 ## Progress in this continuation
 
+- Removed the obsolete bottom-dock running-app indicator-dot toggle, its config default/reset/INI persistence and its single rendering path. Legacy `mac_dock_dots` values are ignored. The top menu bar's status glyphs and Quick Settings are unaffected.
+- The preceding per-monitor dock-edge cleanup is in commit `48b8671410e7c83a1f7522daee60fbaa205aa596`; its Windows compile check passed and unit tests were still running when this continuation began.
+
 - Removed the per-monitor secondary dock-edge override from `AppConfig`, its INI parser/serializer and its UI-independent engine path. Legacy `secondary_dock_edge` keys are ignored; every monitor now uses the shared configured edge. Secondary monitor panes borrow the shared config rather than cloning the full `AppConfig`. The corresponding regression test now verifies shared-edge behaviour and borrowing.
 - Current CI before this slice: commit `12b3a0d2fa1469d6dab1c9c9d040d5ad2a846c11`, run [48652061482](https://github.com/sayon-coder/menubar/actions/runs/48652061482), with both all-target compile check and full test suite passing. This new slice requires its own CI run.
 
@@ -81,7 +84,7 @@ This verifies the current code at that commit, not interactive desktop behaviour
 
 ## Remaining work — recommended order
 
-1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override and unused bottom-dock custom-icon override state are now removed. Continue auditing legacy bottom-dock pin/layout/animation and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
+1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override and bottom-dock running-indicator toggle are now removed. Continue auditing legacy bottom-dock pin/layout/animation and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Remove unreachable hide/peek/stealth taskbar control, edge-hover state and stale taskbar mode branches. Keep top-bar visibility policy, work-area reserve, native taskbar recovery, watchdog and clean shutdown.

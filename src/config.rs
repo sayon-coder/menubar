@@ -2295,7 +2295,6 @@ pub struct AppConfig {
     pub mac_dock_icon_size: u8,
     pub mac_dock_mag_pct: u16,
     pub mac_dock_bounce: bool,
-    pub mac_dock_dots: bool,
     /// When `true`, clicking the Dock's System Tray status cluster or Top Bar Quick Settings opens
     /// Windows native Quick Settings (`Win+A`) directly instead of AutumnDeck's custom glass menu.
     pub dock_tray_native_quick_settings: bool,
@@ -3970,7 +3969,6 @@ impl Default for AppConfig {
             mac_dock_icon_size: 36,
             mac_dock_mag_pct: 155,
             mac_dock_bounce: true,
-            mac_dock_dots: true,
             dock_tray_native_quick_settings: false,
             qs_show_connectivity: true,
             qs_show_toggles: true,
@@ -4179,7 +4177,6 @@ impl AppConfig {
         self.mac_dock_icon_size = 36;
         self.mac_dock_mag_pct = 155;
         self.mac_dock_bounce = true;
-        self.mac_dock_dots = true;
         self.dock_tray_native_quick_settings = false;
         self.reset_quick_settings_sections();
         self.mac_dock_align_left = false;
@@ -5493,7 +5490,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "mac_dock_icon_size" => if let Ok(v) = val.parse::<u8>() { cfg.mac_dock_icon_size = v.clamp(24, 96); },
                 "mac_dock_mag_pct" => if let Ok(v) = val.parse::<u16>() { cfg.mac_dock_mag_pct = v.clamp(100, 400); },
                 "mac_dock_bounce" => cfg.mac_dock_bounce = parse_bool(val),
-                "mac_dock_dots" => cfg.mac_dock_dots = parse_bool(val),
                 "dock_tray_native_quick_settings" => cfg.dock_tray_native_quick_settings = parse_bool(val),
                 "qs_show_connectivity" => cfg.qs_show_connectivity = parse_bool(val),
                 "qs_show_toggles" => cfg.qs_show_toggles = parse_bool(val),
@@ -5809,7 +5805,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("mac_dock_icon_size={}\n", cfg.mac_dock_icon_size));
     out.push_str(&format!("mac_dock_mag_pct={}\n", cfg.mac_dock_mag_pct));
     out.push_str(&format!("mac_dock_bounce={}\n", b(cfg.mac_dock_bounce)));
-    out.push_str(&format!("mac_dock_dots={}\n", b(cfg.mac_dock_dots)));
     out.push_str(&format!("dock_tray_native_quick_settings={}\n", b(cfg.dock_tray_native_quick_settings)));
     out.push_str(&format!("qs_show_connectivity={}\n", b(cfg.qs_show_connectivity)));
     out.push_str(&format!("qs_show_toggles={}\n", b(cfg.qs_show_toggles)));
@@ -7315,6 +7310,7 @@ smart_day_start_hour=6
 smart_night_start_hour=20
 smart_focus_eco_apps=0
 secondary_dock_edge=left
+mac_dock_dots=1
 "#;
         let parsed = parse_config_ini(legacy_ini).expect("legacy INI must remain loadable");
         let saved = serialize_config_ini(&parsed);
@@ -7323,7 +7319,7 @@ secondary_dock_edge=left
             "soundscape_track=", "soundscape_volume_pct=", "soundscape_pause_on_media=",
             "soundscape_custom_path=", "secondary_wallpaper_theme=", "smart_rules_enabled=",
             "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
-            "secondary_dock_edge=",
+            "secondary_dock_edge=", "mac_dock_dots=",
         ] {
             assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
         }

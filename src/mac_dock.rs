@@ -121,7 +121,7 @@ use crate::bar_render_support::{
 use crate::dock_themes::{
     bind_active_dock_backdrop_full, bind_active_dock_backdrop_wp, chamfer_geo,
     clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar, draw_custom_pill_backdrop,
-    draw_d2d_text, draw_dock_clock_module, draw_dock_divider_styled, draw_dock_indicator_styled,
+    draw_d2d_text, draw_dock_clock_module, draw_dock_divider_styled,
     draw_dock_shelf_and_art_with_ripple, draw_dock_slot_fx_styled, draw_dock_tooltip,
     draw_top_bar_popover, draw_unified_floating_tray_capsule, effective_dock_surface_luma,
     ensure_readable_ink, is_ambient_animated_cfg, is_dock_surface_transparent,
@@ -11066,27 +11066,6 @@ impl MacDockEngine {
                     rt.SetTransform(&windows_numerics::Matrix3x2::identity());
                 }
 
-                if cfg.mac_dock_dots
-                    && cfg.w_apps.show_indicators
-                    && item.dot_count > 0
-                    && !matches!(slot, DockSlotKind::ActiveAppChip { .. })
-                {
-                    draw_dock_indicator_styled(
-                        rt,
-                        &br,
-                        cfg,
-                        brand_rgb,
-                        item.slot_idx,
-                        item.center_x,
-                        item.center_y,
-                        item.slot_rect,
-                        shelf_r,
-                        cfg.mac_dock_edge,
-                        item.dot_count,
-                        item.is_active,
-                        u,
-                    );
-                }
             }
 
             // Drag-to-reorder insertion marker bar while dragging a pinned app along the rail
