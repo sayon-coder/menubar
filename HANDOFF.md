@@ -39,7 +39,7 @@ Latest verified Windows MSVC workflow:
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource owner now lives in `src/mac_dock/shared_graphics.rs`; the current move of the top-bar paint routine onto that owner requires fresh Windows MSVC CI.
+The shared graphics-resource owner is extracted into `src/mac_dock/shared_graphics.rs` and verified. The subsequent paint-routine move exposed one stale test call; the compatibility follow-up is unverified until fresh Windows MSVC CI passes.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,8 @@ The shared graphics-resource owner now lives in `src/mac_dock/shared_graphics.rs
 
 ## Progress in this continuation
 
-- Moved `paint_top_bar_surface` from `impl MacDockEngine` onto `SharedGraphicsContext`. The method now receives `TopBarState`, `TopBarPane` and `TopBarPaintContext` explicitly; it no longer reaches through the legacy engine for graphics resources or top-bar text formats. This is a receiver/ownership refactor only; Direct2D drawing, backdrop binding, brush fallback and text-format selection are unchanged. Fresh Windows MSVC CI is required.
+- Moved `paint_top_bar_surface` from `impl MacDockEngine` onto `SharedGraphicsContext`. The method now receives `TopBarState`, `TopBarPane` and `TopBarPaintContext` explicitly; it no longer reaches through the legacy engine for graphics resources or top-bar text formats. This is a receiver/ownership refactor only; Direct2D drawing, backdrop binding, brush fallback and text-format selection are unchanged.
+- CI follow-up for commit `966f866e702fb560792d3d0f491f93a54107edb3`: Windows MSVC compile found one stale all-theme regression-test call to the removed `eng.paint_top_bar_surface` method. The production renderer already calls `eng.graphics.paint_top_bar_surface`; this follow-up migrates the test call to the new API. The failed run did not reach unit tests; fresh CI is required.
 - The preceding `SharedGraphicsContext` module extraction is verified by Windows MSVC run [48823534006](https://github.com/sayon-coder/menubar/actions/runs/48823534006): all-target check and full unit-test suite passed.
 - Licensing request reviewed: retain the GPLv3 `LICENSE` and inherited notices because the remaining project is derived from upstream AutumnDeck GPLv3 code. A license change requires written relicensing rights or a clean-room replacement/provenance audit; deleting the file alone would not change the code's license.
 

@@ -18357,7 +18357,8 @@ mod tests {
                 backdrop_size: monitor_backdrop.size,
             };
             let top_ok = unsafe {
-                eng.paint_top_bar_surface(
+                eng.graphics.paint_top_bar_surface(
+                    &eng.top_bar,
                     &top_bar,
                     &top_paint_context,
                     cw,
