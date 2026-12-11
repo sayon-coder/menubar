@@ -614,6 +614,62 @@ impl TopBarPane {
         None
     }
 
+    fn track_mouse_leave(&mut self) {
+        if self.tracking_leave || self.hwnd.0.is_null() {
+            return;
+        }
+        let mut tme = TRACKMOUSEEVENT {
+            cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+            dwFlags: TME_LEAVE,
+            hwndTrack: self.hwnd,
+            dwHoverTime: 0,
+        };
+        unsafe {
+            if TrackMouseEvent(&mut tme).is_ok() {
+                self.tracking_leave = true;
+            }
+        }
+    }
+
+    fn update_hover_from_screen_point(&mut self, pt: POINT) -> bool {
+        let lx = (pt.x - self.win_rect.left) as f32;
+        let ly = (pt.y - self.win_rect.top) as f32;
+        let next = self.hit_item(lx, ly);
+        if next == self.hovered {
+            return false;
+        }
+        self.hovered = next;
+        self.dirty = true;
+        true
+    }
+
+    fn clear_pointer_state(&mut self) -> bool {
+        self.tracking_leave = false;
+        let had_pointer_state = self.hovered.take().is_some() || self.pressed.take().is_some();
+        if had_pointer_state {
+            self.dirty = true;
+        }
+        had_pointer_state
+    }
+
+    fn press_at(&mut self, lx: f32, ly: f32) {
+        let hit = self.hit_item(lx, ly);
+        self.pressed = hit;
+        self.hovered = hit;
+        self.dirty = true;
+    }
+
+    fn release_at(
+        &mut self,
+        lx: f32,
+        ly: f32,
+    ) -> (Option<CleanTopBarItem>, Option<CleanTopBarItem>) {
+        let clicked = self.hit_item(lx, ly);
+        let pressed = self.pressed.take();
+        self.dirty = true;
+        (clicked, pressed)
+    }
+
     fn destroy(&mut self) {
         self.backdrop.destroy();
         if !self.hwnd.0.is_null() {
@@ -5202,31 +5258,14 @@ impl MacDockEngine {
             return MacDockAction::None;
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            if !self.panes[pi].top_bar.tracking_leave && !hwnd.0.is_null() {
-                let mut tme = TRACKMOUSEEVENT {
-                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
-                    dwFlags: TME_LEAVE,
-                    hwndTrack: hwnd,
-                    dwHoverTime: 0,
-                };
-                unsafe {
-                    if TrackMouseEvent(&mut tme).is_ok() {
-                        self.panes[pi].top_bar.tracking_leave = true;
-                    }
-                }
-            }
+            self.panes[pi].top_bar.track_mouse_leave();
             let mut pt = POINT::default();
-            if unsafe { GetCursorPos(&mut pt).is_ok() } {
-                let lx = (pt.x - self.panes[pi].top_bar.win_rect.left) as f32;
-                let ly = (pt.y - self.panes[pi].top_bar.win_rect.top) as f32;
-                let next_hov = self.panes[pi].top_bar.hit_item(lx, ly);
-                if next_hov != self.panes[pi].top_bar.hovered {
-                    self.panes[pi].top_bar.hovered = next_hov;
-                    self.panes[pi].top_bar.dirty = true;
-                    let mut pane = self.panes.remove(pi);
-                    self.render_top_bar_pane(&mut pane, cfg);
-                    self.panes.insert(pi, pane);
-                }
+            if unsafe { GetCursorPos(&mut pt).is_ok() }
+                && self.panes[pi].top_bar.update_hover_from_screen_point(pt)
+            {
+                let mut pane = self.panes.remove(pi);
+                self.render_top_bar_pane(&mut pane, cfg);
+                self.panes.insert(pi, pane);
             }
             return MacDockAction::None;
         }
@@ -5350,11 +5389,7 @@ impl MacDockEngine {
             return;
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            self.panes[pi].top_bar.tracking_leave = false;
-            if self.panes[pi].top_bar.hovered.take().is_some()
-                || self.panes[pi].top_bar.pressed.take().is_some()
-            {
-                self.panes[pi].top_bar.dirty = true;
+            if self.panes[pi].top_bar.clear_pointer_state() {
                 let mut pane = self.panes.remove(pi);
                 self.render_top_bar_pane(&mut pane, cfg);
                 self.panes.insert(pi, pane);
@@ -5410,10 +5445,7 @@ impl MacDockEngine {
             return;
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            let hit = self.panes[pi].top_bar.hit_item(lx, ly);
-            self.panes[pi].top_bar.pressed = hit;
-            self.panes[pi].top_bar.hovered = hit;
-            self.panes[pi].top_bar.dirty = true;
+            self.panes[pi].top_bar.press_at(lx, ly);
             let mut pane = self.panes.remove(pi);
             self.render_top_bar_pane(&mut pane, cfg);
             self.panes.insert(pi, pane);
@@ -5818,9 +5850,7 @@ impl MacDockEngine {
             }
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            let clicked = self.panes[pi].top_bar.hit_item(lx, ly);
-            let pressed = self.panes[pi].top_bar.pressed.take();
-            self.panes[pi].top_bar.dirty = true;
+            let (clicked, pressed) = self.panes[pi].top_bar.release_at(lx, ly);
             let mut pane = self.panes.remove(pi);
             self.render_top_bar_pane(&mut pane, cfg);
             let mon_rc = pane.mon_rect;
