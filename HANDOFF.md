@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `3eec642ca9b452cd748b7cf29522cb502341276c`
-- Workflow run: [48743989032](https://github.com/sayon-coder/menubar/actions/runs/48743989032)
+- Commit: `4cb7437ddb40d96a2d1f397af7ddce044590c184`
+- Workflow run: [48744979547](https://github.com/sayon-coder/menubar/actions/runs/48744979547)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. The first helper-pruning CI attempt stopped at a leftover standalone `#[test]` attribute after removing the obsolete show-event test. That orphan attribute is removed in the current commit; the actual remaining recovery and work-area tests are unchanged. Windows CI is rerun from this commit. No final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. A follow-up removes four import-only Win32 symbols left over from the deleted hide/peek implementation; fresh CI is required for that import cleanup. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -72,7 +72,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 - Removed the obsolete per-instance native taskbar mode controller from `src/main.rs`, including hide/peek scheduling and taskbar re-hide hooks. The native taskbar mode config was already removed; taskbar stays visible.
 - Corrected the WinEvent hook initializer to four hooks after removing the old taskbar-only hook. Corrected two legacy-config tests to match actual key-line prefixes so `mode=` no longer falsely matches `pill_mode=`.
 - Trimmed `src/taskbar_hide.rs`: removed legacy secondary-taskbar management, visibility geometry caches, hide/settle, edge-peek, topmost-peek, show/hide event re-hide and unused cache APIs. Preserved monitor enumeration, taskbar visibility checks, work-area snapshot/restore/reservation/refit, uncloak and emergency restoration. The small `TaskbarHider` instance remains only as a Drop recovery guard; it does not hide the taskbar.
-- Latest verified CI before this helper trim: commit `3eec642ca9b452cd748b7cf29522cb502341276c`, run [48743989032](https://github.com/sayon-coder/menubar/actions/runs/48743989032). This helper trim requires a fresh Windows CI run.
+- The helper trim passes Windows CI: commit `4cb7437ddb40d96a2d1f397af7ddce044590c184`, run [48744979547](https://github.com/sayon-coder/menubar/actions/runs/48744979547). Removed four remaining import-only Win32 symbols used exclusively by the retired hide/peek controller.
 
 - Removed `TaskbarMode` and the persisted native taskbar mode field. Legacy `mode=...` and `mac_dock_hide=...` keys are ignored; neither setting is serialized.
 - Removed native taskbar mode scheduling, edge-peek handling, hide-settle timers and the stray-taskbar re-hide watchdog from `src/main.rs`. WinEvents now only schedule dock refreshes.
@@ -108,7 +108,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle, selectable hover/click animation modes, dock auto-hide modes and native taskbar mode are now removed. Continue auditing legacy bottom-dock pin/layout preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
-4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Native taskbar mode scheduling, auto-hide and hide/peek APIs are removed. Keep the small Drop recovery guard, top-bar work-area reservations, emergency restoration, watchdog and clean shutdown. Remove any residual unused imports after the next Windows compile check.
+4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Native taskbar mode scheduling, auto-hide and hide/peek APIs are removed. Keep the small Drop recovery guard, top-bar work-area reservations, emergency restoration, watchdog and clean shutdown. This helper is now trimmed to its recovery/work-area responsibilities.
 5. **Reduce `AppConfig` to the AutumnBar schema.** Remove dead dock pin/layout/thumbnail/animation and old native taskbar settings. Keep backward-compatible reading/migration so existing users do not lose working settings. Keep the existing data directory.
 6. **Rebrand and build.** Current Cargo/bin, build script, resource files, mutex/window class and main icon still use AutumnDeck / AutumnWatchdog names. Rebrand executable/product metadata to AutumnBar when the architecture is stable; keep the data path compatibility rule above. The three dock-only branded PNG overrides have been removed; retain the `.ico` and `.rc` resources until replacement branding resources are ready.
 7. **Final verification.** Every Rust change must pass Windows MSVC CI (`cargo check --locked --all-targets` and the full `cargo test --locked`). Then perform interactive Windows smoke tests for top bar rendering, no native taskbar hiding, all popovers/Quick Settings, settings live-apply, multiple monitors/DPI, sleep/resume, Start-with-Windows and clean recovery.
