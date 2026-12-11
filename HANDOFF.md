@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow:
+Latest verified Windows MSVC workflow before the final menu cleanup:
 - Commit: `a6f736c044917686c40a1ff288ba8f1a98cd917a`
 - Workflow run: [48745993756](https://github.com/sayon-coder/menubar/actions/runs/48745993756)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. The final manual Taskband menu/reader cleanup in the current commit requires a fresh Windows CI run. No final Windows desktop smoke test has yet been performed.
+The first Taskband cleanup attempt removed the reader but left one menu item and two switch arms because its replacement updated only the first occurrence. That produced three missing-symbol compile errors. The current commit removes those final occurrences; rerun Windows CI before proceeding. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -70,6 +70,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 ## Progress in this continuation
 
 - Removed the three dormant bottom-dock “Sync Pins from Windows Taskbar” context-menu entries and their command handlers. Removed Windows Taskband Favorites parsing, fallback shortcut-folder enumeration and default pin inheritance; fresh AutumnBar profiles now start with an empty legacy dock pin list. Existing manually saved dock-pin INI values remain parseable and portable path localization remains available until the dock schema and handlers are removed together.
+- The first Taskband cleanup commit left one menu label and two switch arms behind after deleting the reader; this follow-up removes every remaining occurrence. The previous compile failure was three E0425 missing-symbol errors, not a failure in top-bar code.
 - Removed the Taskband-specific COM/PIDL/Shell imports used only by that discovery code. This does not affect top-bar Quick Settings or Explorer preference monitoring already removed.
 - Removed the Explorer registry preference watcher and `WM_APP_EXPLORER_PREF_CHANGED` route. Removed `dock_sync_win_pins` from `AppConfig`, defaulting and serialization; its legacy INI key is accepted only as a migration marker and forces the next config save to drop it. Removed automatic Windows Taskband pin import/overwrite at config load and from the main runtime watcher. The dormant bottom-dock manual pin list and portable shortcut localization remain untouched in this slice.
 - Removed the 14 remaining assignments to the retired sync toggle from the dormant dock menus. Legacy saved dock pin entries are still loaded/saved because the bottom-dock renderer is not yet extracted.

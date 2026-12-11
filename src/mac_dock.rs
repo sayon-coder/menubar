@@ -7297,7 +7297,6 @@ impl MacDockEngine {
                 append_clean_top_bar_quick_toggle(hmenu, cfg);
                 append_dock_icon_size_submenu(hmenu, cfg);
                 append_widget_customize_submenu(hmenu, TaskbarWidgetId::Clock, cfg);
-                add_menu_item(hmenu, IDM_DOCK_SYNC_WIN_PINS, "Sync Pins from Windows Taskbar");
                 add_menu_item(hmenu, IDM_DOCK_SETTINGS, "Menu Bar Settings...");
                 add_menu_item(hmenu, IDM_DOCK_EXIT_DOCK, "Switch to Standard Taskbar Theme");
                 let cmd = self.track_glass_hmenu(menu_hw, hmenu, pt, cfg, menu_mon);
@@ -7324,15 +7323,6 @@ impl MacDockEngine {
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
-                    }
-                    IDM_DOCK_SYNC_WIN_PINS => {
-                        let win_pins = read_windows_taskbar_pins();
-                        if !win_pins.is_empty() {
-                            cfg.mac_dock_pinned = win_pins;
-                        }
-                        self.clear_icon_cache();
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
                     }
                     IDM_DOCK_SETTINGS => {
                         keep_focus = true;
@@ -7401,15 +7391,6 @@ impl MacDockEngine {
                             save_config(cfg);
                             action = MacDockAction::ConfigUpdated;
                         }
-                    }
-                    IDM_DOCK_SYNC_WIN_PINS => {
-                        let win_pins = read_windows_taskbar_pins();
-                        if !win_pins.is_empty() {
-                            cfg.mac_dock_pinned = win_pins;
-                        }
-                        self.clear_icon_cache();
-                        save_config(cfg);
-                        action = MacDockAction::ConfigUpdated;
                     }
                     IDM_DOCK_SETTINGS => { keep_focus = true; action = MacDockAction::OpenSettingsDock; }
                     IDM_DOCK_EXIT_DOCK => {
