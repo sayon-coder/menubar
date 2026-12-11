@@ -1878,9 +1878,6 @@ impl MacDockEngine {
         }
     }
 
-    pub fn is_control_center_popover_open(&self) -> bool {
-        self.top_popover.visible && self.top_popover.kind == TopBarPopoverKind::ControlCenter
-    }
 
     pub fn sync_tray_snapshot(&mut self, cc: &CcSnapshot, cfg: &AppConfig) {
         let osd_active = self

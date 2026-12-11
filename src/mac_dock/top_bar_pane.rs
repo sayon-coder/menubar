@@ -2156,3 +2156,9 @@ impl super::MacDockEngine {
         }
     }
 }
+
+impl super::MacDockEngine {
+    pub fn is_control_center_popover_open(&self) -> bool {
+        self.top_popover.visible && self.top_popover.kind == TopBarPopoverKind::ControlCenter
+    }
+}
