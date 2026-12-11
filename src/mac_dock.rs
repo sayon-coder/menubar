@@ -521,7 +521,7 @@ fn pane_effective_config<'a>(
     std::borrow::Cow::Borrowed(cfg)
 }
 
-mod top_bar_pane;
+pub(crate) mod top_bar_pane;
 use self::top_bar_pane::{TopBarPane, TopBarPopoverState};
 
 struct DockMonitorPane {

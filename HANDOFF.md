@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow:
-- Commit: `145a198b6dc56d0775dd93bb46f42e6103951b60`
-- Workflow run: [48775314717](https://github.com/sayon-coder/menubar/actions/runs/48775314717)
+Latest completed Windows MSVC workflow:
+- Last successful verified commit: `145a198b6dc56d0775dd93bb46f42e6103951b60`
+- Successful workflow run: [48775314717](https://github.com/sayon-coder/menubar/actions/runs/48775314717)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests only. The top-bar clock formatter move in this commit requires its own Windows CI run. No interactive Windows desktop smoke test has yet been performed.
+The subsequent top-bar clock formatter move at `bb1a21f0751c9702fb661f18629209df76be9985` failed its all-target compile because `top_bar_pane` was declared private while its moved `MacDockEngine` methods are called from the parent engine and crate root. This commit exposes the module to crate callers; it requires a fresh Windows CI run. No interactive Windows desktop smoke test has yet been performed.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,8 @@ This verifies compilation and automated tests only. The top-bar clock formatter 
 
 ## Progress in this continuation
 
+- Fixed the failed clock-formatter extraction build by making `top_bar_pane` crate-visible. The moved public `MacDockEngine` methods are now reachable from `main.rs`; `pub(super)` rendering/tick helpers remain limited to the parent `mac_dock` module. This is a visibility-only change, with a fresh Windows CI run required.
+
 - Extracted the complete `TopBarPane` state and lifecycle implementation from `src/mac_dock.rs` into `src/mac_dock/top_bar_pane.rs`. The module now owns the top-bar HWND, ShellHook registration, Direct2D surface, acrylic backdrop, geometry, slots, hover/press state, hit testing, mouse-leave tracking and destruction. The shared `MacDockEngine` still owns per-monitor coordination and top-bar rendering/input action dispatch; this is a module boundary, not yet a standalone engine. No rendering or interaction behaviour was intentionally changed. Requires fresh Windows CI.
 - Moved the top-bar Direct2D paint routine into the `top_bar_pane.rs` module as an inherent `MacDockEngine` extension. It continues to use the shared Direct2D target, text formats and brush owned by the engine, while keeping the bar's draw routine beside its dedicated pane state. This is source separation only; drawing order, backdrop binding and slot rendering are unchanged. Requires fresh Windows CI.
 - Moved the top-bar per-monitor tick/layout and top-bar popover lifecycle/render methods into `top_bar_pane.rs` as a second `MacDockEngine` extension. The dock-only `open_or_toggle_dock_popover` method stays in `mac_dock.rs`. The top-bar tick still consumes the engine's shared media/network/battery snapshots and delegates the same D2D draw path; WndProc/action call sites are unchanged. First CI exposed four calls to the moved renderer from the parent module; its visibility is corrected to `pub(super)` here. Fresh CI required.
@@ -83,7 +85,7 @@ This verifies compilation and automated tests only. The top-bar clock formatter 
 - Moved `pane_idx_for_top_hwnd` and `should_hide_top_bar_for_apps` into the dedicated module. The HWND lookup is used only by top-bar handlers; the occlusion policy is unchanged (fullscreen pause, shell exclusions, monitor overlap, desktop-only visibility and title-bar avoidance). Neither helper has a bottom-dock caller. Requires fresh Windows CI.
 - Moved top-bar popover close/refresh/deactivation callbacks and top-bar HWND ownership lookup into `top_bar_pane.rs`. `owns_hwnd` in the shared engine still combines top-bar and dock ownership, while dock HWND detection remains in `mac_dock.rs`. Main-window call sites retain the same public method names. Requires fresh Windows CI.
 - Moved `is_control_center_popover_open()` into `top_bar_pane.rs`. The main loop still reads the same state through the same method name when enabling media/audio integrations for an open Control Center; no media polling or device state was moved.
-- Moved the pure `format_top_bar_clock()` formatter into `top_bar_pane.rs`. Both runtime callers are top-bar render paths; the legacy dock's separate clock formatter remains in `mac_dock.rs.
+- Moved the pure `format_top_bar_clock()` formatter into `top_bar_pane.rs`. Both runtime callers are top-bar render paths; the legacy dock's separate clock formatter remains in `mac_dock.rs`.
 - Verified base before this extraction: commit `613c06d4e75d19adcbf6edc24bf10996209e7fca`, Windows run [48766246322](https://github.com/sayon-coder/menubar/actions/runs/48766246322), with all-target compile and the full test suite passing.
 
 - Menu Bar Edition now resolves only the foreground window when refreshing the active-app label. It no longer polls the Recycle Bin, enumerates every visible top-level window, constructs a full `WinEntry` inventory, or retains dock flashing state. A new foreground-only resolver preserves the existing shell/AUMID and ApplicationFrameHost child-resolution rules; the shared title formatter keeps identical menu-bar label formatting. Battery status polling remains because the top bar displays it. Added a regression test for the title formatter. This performance change requires fresh Windows CI.
