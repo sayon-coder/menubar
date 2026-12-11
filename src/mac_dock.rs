@@ -7901,7 +7901,7 @@ impl MacDockEngine {
             wp_tint,
         );
 
-        let br_opt = self
+        let br_opt = self.graphics
             .solid_brush
             .clone()
             .or_else(|| rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok());
@@ -18344,7 +18344,7 @@ mod tests {
         let mut surf = DibSurface::new();
         assert!(surf.ensure_size(120, 120));
         let rc = RECT { left: 0, top: 0, right: 120, bottom: 120 };
-        let rt = eng.dc_rt.as_ref().unwrap();
+        let rt = eng.graphics.dc_rt.as_ref().unwrap();
         let br = unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).unwrap() };
         unsafe {
             assert!(rt.BindDC(surf.mem_dc, &rc).is_ok());
@@ -18365,9 +18365,9 @@ mod tests {
                             };
                             draw_tray_cluster(
                                 rt,
-                                eng.d2d.as_ref(),
+                                eng.graphics.d2d.as_ref(),
                                 &br,
-                                eng.tf_mono.as_ref(),
+                                eng.graphics.tf_mono.as_ref(),
                                 slot_rc,
                                 42,
                                 false,
@@ -18516,7 +18516,7 @@ mod tests {
         }
         let mut eng = MacDockEngine::new(HINSTANCE::default());
         assert!(eng.ensure_graphics());
-        let rt = eng.dc_rt.as_ref().unwrap().clone();
+        let rt = eng.graphics.dc_rt.as_ref().unwrap().clone();
         eng.top_bar.tray_vol_pct = 74;
         eng.top_bar.tray_wifi_on = true;
         eng.top_bar.tray_wifi_signal = 86;
@@ -19164,7 +19164,7 @@ mod tests {
                 }),
             };
             let ok = unsafe {
-                let Some(ref rt) = eng.dc_rt else {
+                let Some(ref rt) = eng.graphics.dc_rt else {
                     panic!("dc_rt missing");
                 };
                 let rc = RECT { left: 0, top: 0, right: pw, bottom: ph };
@@ -19175,16 +19175,16 @@ mod tests {
                 let _guard = bind_active_dock_backdrop_ex(None, false);
                 if let (Ok(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
                     rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None),
-                    eng.top_bar.tf_top_bold.as_ref().or(eng.tf_tip.as_ref()),
-                    eng.top_bar.tf_top_reg.as_ref().or(eng.tf_tip.as_ref()),
+                    eng.top_bar.tf_top_bold.as_ref().or(eng.graphics.tf_tip.as_ref()),
+                    eng.top_bar.tf_top_reg.as_ref().or(eng.graphics.tf_tip.as_ref()),
                     eng.top_bar.tf_pop_left
                         .as_ref()
-                        .or(eng.tf_left.as_ref())
-                        .or(eng.tf_tip.as_ref()),
+                        .or(eng.graphics.tf_left.as_ref())
+                        .or(eng.graphics.tf_tip.as_ref()),
                 ) {
                     draw_top_bar_popover(
                         rt,
-                        eng.d2d.as_ref(),
+                        eng.graphics.d2d.as_ref(),
                         &br,
                         tf_b,
                         tf_r,
@@ -19737,9 +19737,9 @@ mod tests {
         let mut eng = MacDockEngine::new(HINSTANCE::default());
         assert!(eng.ensure_graphics());
         eng.ensure_label_text_format(&cfg, 1.5);
-        assert_eq!(eng.tf_left_key, (18, 150));
-        let tip_fs = unsafe { eng.tf_tip.as_ref().unwrap().GetFontSize() };
-        let left_fs = unsafe { eng.tf_left.as_ref().unwrap().GetFontSize() };
+        assert_eq!(eng.graphics.tf_left_key, (18, 150));
+        let tip_fs = unsafe { eng.graphics.tf_tip.as_ref().unwrap().GetFontSize() };
+        let left_fs = unsafe { eng.graphics.tf_left.as_ref().unwrap().GetFontSize() };
         assert!((tip_fs - 27.0).abs() < 0.1 && (left_fs - 27.0).abs() < 0.1);
 
         assert!(cfg.clean_top_bar_enabled);
@@ -20093,14 +20093,14 @@ mod tests {
         let mut eng = MacDockEngine::new(HINSTANCE::default());
         assert!(eng.ensure_graphics());
         eng.ensure_label_text_format(&cfg, 1.0);
-        let clk_fs_36 = unsafe { eng.tf_clock.as_ref().expect("tf_clock").GetFontSize() };
+        let clk_fs_36 = unsafe { eng.graphics.tf_clock.as_ref().expect("tf_clock").GetFontSize() };
         let clk_w_36 = dock_clock_slot_span(&cfg, 1.0);
 
         // Changing App Name Font Size changes app/tooltip text, NOT Date & Time clock font size
         cfg.w_apps.label_font_size_px = 20;
         eng.ensure_label_text_format(&cfg, 1.0);
-        let clk_fs_after_app_font = unsafe { eng.tf_clock.as_ref().expect("tf_clock").GetFontSize() };
-        let tip_fs_after_app_font = unsafe { eng.tf_tip.as_ref().expect("tf_tip").GetFontSize() };
+        let clk_fs_after_app_font = unsafe { eng.graphics.tf_clock.as_ref().expect("tf_clock").GetFontSize() };
+        let tip_fs_after_app_font = unsafe { eng.graphics.tf_tip.as_ref().expect("tf_tip").GetFontSize() };
         assert!((tip_fs_after_app_font - 20.0).abs() < 0.05);
         assert!(
             (clk_fs_after_app_font - clk_fs_36).abs() < 0.01,
@@ -20114,12 +20114,12 @@ mod tests {
             c
         };
         eng.ensure_label_text_format(&small_cfg, 1.0);
-        let clk_fs_24 = unsafe { eng.tf_clock.as_ref().expect("tf_clock").GetFontSize() };
+        let clk_fs_24 = unsafe { eng.graphics.tf_clock.as_ref().expect("tf_clock").GetFontSize() };
         assert!(clk_fs_24 < clk_fs_36, "24px dock must scale clock down ({} vs {})", clk_fs_24, clk_fs_36);
 
         cfg.mac_dock_icon_size = 72;
         eng.ensure_label_text_format(&cfg, 1.0);
-        let clk_fs_72 = unsafe { eng.tf_clock.as_ref().expect("tf_clock").GetFontSize() };
+        let clk_fs_72 = unsafe { eng.graphics.tf_clock.as_ref().expect("tf_clock").GetFontSize() };
         let clk_w_72 = dock_clock_slot_span(&cfg, 1.0);
         assert!(clk_fs_72 > clk_fs_36 * 1.8, "72px dock must scale clock up ({} vs {})", clk_fs_72, clk_fs_36);
         assert!(clk_w_72 > clk_w_36 * 1.8, "72px dock must widen clock slot ({} vs {})", clk_w_72, clk_w_36);
@@ -21663,9 +21663,9 @@ mod tests {
             let mut base_cfg = AppConfig::default();
             base_cfg.apply_taskbar_theme_preset(TaskbarTheme::TourbillonNoirDock);
             eng.ensure_label_text_format(&base_cfg, 1.0);
-            if eng.solid_brush.is_none() {
-                if let Some(ref rt) = eng.dc_rt {
-                    eng.solid_brush =
+            if eng.graphics.solid_brush.is_none() {
+                if let Some(ref rt) = eng.graphics.dc_rt {
+                    eng.graphics.solid_brush =
                         unsafe { rt.CreateSolidColorBrush(&dt_rgba(255, 255, 255, 1.0), None).ok() };
                 }
             }
@@ -21745,7 +21745,7 @@ mod tests {
                     hovered: Some(TopBarPopoverHit::OpenWindowsSettings),
                 };
                 let ok = unsafe {
-                    let rt = eng.dc_rt.as_ref().unwrap();
+                    let rt = eng.graphics.dc_rt.as_ref().unwrap();
                     let rc = RECT { left: 0, top: 0, right: pw, bottom: ph };
                     assert!(rt.BindDC(surf.mem_dc, &rc).is_ok());
                     rt.BeginDraw();
@@ -21753,11 +21753,11 @@ mod tests {
                     rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
                     let _guard = bind_active_dock_backdrop_ex(None, false);
                     if let (Some(ref br), Some(ref tfb), Some(ref tfr), Some(ref tfl)) =
-                        (&eng.solid_brush, &eng.top_bar.tf_top_bold, &eng.top_bar.tf_top_reg, &eng.top_bar.tf_pop_left)
+                        (&eng.graphics.solid_brush, &eng.top_bar.tf_top_bold, &eng.top_bar.tf_top_reg, &eng.top_bar.tf_pop_left)
                     {
                         draw_top_bar_popover(
                             rt,
-                            eng.d2d.as_ref(),
+                            eng.graphics.d2d.as_ref(),
                             br,
                             tfb,
                             tfr,

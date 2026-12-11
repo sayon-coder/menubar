@@ -874,7 +874,7 @@ impl super::MacDockEngine {
         };
         let _guard = bind_active_dock_backdrop_full(backdrop_ctx, live_hw_blur, cfg.tint_alpha, 100);
 
-        let br_opt = self
+        let br_opt = self.graphics
             .solid_brush
             .clone()
             .or_else(|| rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok());
