@@ -619,6 +619,124 @@ impl TopBarState {
         self.media_playing = is_playing;
         true
     }
+
+    pub(super) fn pane_idx_for_hwnd(&self, hwnd: HWND) -> Option<usize> {
+        if hwnd.0.is_null() {
+            return None;
+        }
+        self.panes.iter().position(|pane| pane.hwnd == hwnd)
+    }
+
+    pub(super) fn owns_hwnd(&self, hwnd: HWND) -> bool {
+        !hwnd.0.is_null()
+            && (hwnd == self.popover.hwnd || self.panes.iter().any(|pane| pane.hwnd == hwnd))
+    }
+
+    pub(super) fn popover_hwnd(&self) -> HWND {
+        self.popover.hwnd
+    }
+
+    pub(super) fn hide_popover(&mut self) {
+        self.popover.hide();
+    }
+
+    pub(super) fn handle_window_deactivate(&mut self, hwnd: HWND) {
+        if !hwnd.0.is_null() && hwnd == self.popover.hwnd && self.popover.visible {
+            // Brief grace window right after open prevents immediate flicker.
+            if self.popover.opened_at.elapsed() >= Duration::from_millis(120) {
+                self.popover.hide();
+            }
+        }
+    }
+
+    pub(super) fn is_control_center_popover_open(&self) -> bool {
+        self.popover.visible && self.popover.kind == TopBarPopoverKind::ControlCenter
+    }
+
+    pub(super) fn should_hide_for_apps(
+        &self,
+        top_bar: &TopBarPane,
+        monitor_rect: RECT,
+        cfg: &AppConfig,
+        bar_h_px: i32,
+        pt: POINT,
+        got_cursor: bool,
+    ) -> bool {
+        if cfg.game_mode_pause && is_fullscreen_game_on_monitor(monitor_rect) {
+            return true;
+        }
+        if self.menu_open || self.popover.visible || is_tray_overflow_active() {
+            return false;
+        }
+        let fg = unsafe { GetForegroundWindow() };
+        if fg.0.is_null() || unsafe { !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() } {
+            return false;
+        }
+        let mut fg_pid = 0u32;
+        unsafe {
+            let _ = GetWindowThreadProcessId(fg, Some(&mut fg_pid));
+        }
+        if fg_pid == unsafe { GetCurrentProcessId() } {
+            // Keep bar visible while interacting with AutumnBar and its own menus.
+            return false;
+        }
+        let mut cls_buf = [0u16; 64];
+        let clen = unsafe { GetClassNameW(fg, &mut cls_buf) }.max(0) as usize;
+        let cls = String::from_utf16_lossy(&cls_buf[..clen]);
+        if matches!(
+            cls.as_str(),
+            "Progman"
+                | "WorkerW"
+                | "Shell_TrayWnd"
+                | "Shell_SecondaryTrayWnd"
+                | "NotifyIconOverflowWindow"
+                | "TopLevelWindowForOverflowXamlIsland"
+        ) {
+            return false;
+        }
+        let mut vis_rc = RECT::default();
+        let got_vis = unsafe {
+            DwmGetWindowAttribute(
+                fg,
+                DWMWA_EXTENDED_FRAME_BOUNDS,
+                (&mut vis_rc as *mut RECT) as *mut _,
+                size_of::<RECT>() as u32,
+            )
+            .is_ok()
+        };
+        if !got_vis && unsafe { GetWindowRect(fg, &mut vis_rc).is_err() } {
+            return false;
+        }
+        let mon = monitor_rect;
+        let overlap_w = vis_rc.right.min(mon.right) - vis_rc.left.max(mon.left);
+        let overlap_h = vis_rc.bottom.min(mon.bottom) - vis_rc.top.max(mon.top);
+        if overlap_w < 80 || overlap_h < 60 {
+            return false;
+        }
+        if cfg.clean_top_bar_desktop_only {
+            return true;
+        }
+        // Smart title-bar dodge keeps close/maximize/search controls from sitting behind the bar.
+        let at_bot = cfg.clean_top_bar_edge.is_bottom();
+        let traps_titlebar = if at_bot {
+            vis_rc.bottom > mon.bottom - bar_h_px + 4 && vis_rc.bottom <= mon.bottom + 16
+        } else {
+            vis_rc.top >= mon.top - 16 && vis_rc.top < mon.top + bar_h_px - 4
+        };
+        if traps_titlebar {
+            let cursor_in_bar = got_cursor
+                && top_bar.shown
+                && pt.x >= top_bar.win_rect.left
+                && pt.x <= top_bar.win_rect.right
+                && pt.y >= top_bar.win_rect.top
+                && pt.y <= top_bar.win_rect.bottom
+                && top_bar.hovered.is_some();
+            if !cursor_in_bar {
+                return true;
+            }
+        }
+        false
+    }
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -796,7 +914,7 @@ impl super::MacDockEngine {
         } else {
             (bar_h_dip * u).round() as i32
         };
-        if self.should_hide_top_bar_for_apps(&top_bar, monitor_rect, cfg, bar_reserve_px, pt, got_cursor) {
+        if self.top_bar.should_hide_for_apps(&top_bar, monitor_rect, cfg, bar_reserve_px, pt, got_cursor) {
             top_bar.hide();
             return;
         }
@@ -1487,7 +1605,7 @@ impl super::MacDockEngine {
             }
             return LRESULT(-1);
         }
-        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
             let top_bar = &self.top_bar.panes[pi];
             if !top_bar.shown {
                 return LRESULT(-1);
@@ -1518,7 +1636,7 @@ impl super::MacDockEngine {
             }
             return LRESULT(1);
         }
-        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
             let hovered = self.top_bar.panes[pi].hovered.is_some();
             unsafe {
                 let cur = if hovered { IDC_HAND } else { IDC_ARROW };
@@ -1569,7 +1687,7 @@ impl super::MacDockEngine {
             }
             return MacDockAction::None;
         }
-        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
             self.top_bar.panes[pi].track_mouse_leave();
             let mut pt = POINT::default();
             if unsafe { GetCursorPos(&mut pt).is_ok() }
@@ -1589,7 +1707,7 @@ impl super::MacDockEngine {
             }
             return;
         }
-        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
             if self.top_bar.panes[pi].clear_pointer_state() {
                 self.render_top_bar_at_index(pi, cfg);
             }
@@ -1619,7 +1737,7 @@ impl super::MacDockEngine {
             }
             return;
         }
-        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
             self.top_bar.panes[pi].press_at(lx, ly);
             self.render_top_bar_at_index(pi, cfg);
             return;
@@ -1978,7 +2096,7 @@ impl super::MacDockEngine {
                 }
             }
         }
-        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
             let (clicked, pressed) = self.top_bar.panes[pi].release_at(lx, ly);
             self.render_top_bar_at_index(pi, cfg);
             let mon_rc = self.top_bar.panes[pi].monitor_rect;
@@ -2270,7 +2388,7 @@ impl super::MacDockEngine {
             }
             return MacDockAction::None;
         }
-        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
             if !self.top_bar.panes[pi].shown {
                 return MacDockAction::None;
             }
@@ -2312,7 +2430,7 @@ impl super::MacDockEngine {
     }
 
     pub fn handle_top_bar_rbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
-        if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
+        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
             let mon_rc = self.top_bar.panes[pi].monitor_rect;
             let top_rc = self.top_bar.panes[pi].win_rect;
             let bar_loc = self.top_bar.panes[pi].bar_local;
@@ -2356,116 +2474,19 @@ impl super::MacDockEngine {
         self.top_bar.panes.insert(pi, top_bar);
     }
 
-    fn pane_idx_for_top_hwnd(&self, hwnd: HWND) -> Option<usize> {
-        if hwnd.0.is_null() {
-            return None;
-        }
-        self.top_bar.panes.iter().position(|p| p.hwnd == hwnd)
-    }
-
-    fn should_hide_top_bar_for_apps(
-        &self,
-        top_bar: &TopBarPane,
-        monitor_rect: RECT,
-        cfg: &AppConfig,
-        bar_h_px: i32,
-        pt: POINT,
-        got_cursor: bool,
-    ) -> bool {
-        if cfg.game_mode_pause && is_fullscreen_game_on_monitor(monitor_rect) {
-            return true;
-        }
-        if self.top_bar.menu_open || self.top_bar.popover.visible || is_tray_overflow_active() {
-            return false;
-        }
-        let fg = unsafe { GetForegroundWindow() };
-        if fg.0.is_null() || unsafe { !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() } {
-            return false;
-        }
-        let mut fg_pid = 0u32;
-        unsafe {
-            let _ = GetWindowThreadProcessId(fg, Some(&mut fg_pid));
-        }
-        if fg_pid == unsafe { GetCurrentProcessId() } {
-            // Keep bar visible while interacting with AutumnDeck Studio / Dock / Top Bar itself
-            return false;
-        }
-        let mut cls_buf = [0u16; 64];
-        let clen = unsafe { GetClassNameW(fg, &mut cls_buf) }.max(0) as usize;
-        let cls = String::from_utf16_lossy(&cls_buf[..clen]);
-        if matches!(
-            cls.as_str(),
-            "Progman"
-                | "WorkerW"
-                | "Shell_TrayWnd"
-                | "Shell_SecondaryTrayWnd"
-                | "NotifyIconOverflowWindow"
-                | "TopLevelWindowForOverflowXamlIsland"
-        ) {
-            return false;
-        }
-        let mut vis_rc = RECT::default();
-        let got_vis = unsafe {
-            DwmGetWindowAttribute(
-                fg,
-                DWMWA_EXTENDED_FRAME_BOUNDS,
-                (&mut vis_rc as *mut RECT) as *mut _,
-                size_of::<RECT>() as u32,
-            )
-            .is_ok()
-        };
-        if !got_vis && unsafe { GetWindowRect(fg, &mut vis_rc).is_err() } {
-            return false;
-        }
-        let mon = monitor_rect;
-        let overlap_w = vis_rc.right.min(mon.right) - vis_rc.left.max(mon.left);
-        let overlap_h = vis_rc.bottom.min(mon.bottom) - vis_rc.top.max(mon.top);
-        if overlap_w < 80 || overlap_h < 60 {
-            return false;
-        }
-        if cfg.clean_top_bar_desktop_only {
-            return true;
-        }
-        // Smart Titlebar Dodge: if ANY active window's actual visible frame (floating OR a
-        // maximized UWP/borderless app such as Windows Settings that snaps to y=0) intrudes
-        // behind the Top Bar strip, step the bar aside automatically so its title bar, search
-        // bar, and close/maximize buttons are NEVER trapped! Apps that respect the reserved
-        // work area (vis_rc.top >= mon.top + bar_h_px - 4) keep the Top Bar visible above them.
-        let at_bot = cfg.clean_top_bar_edge.is_bottom();
-        let traps_titlebar = if at_bot {
-            vis_rc.bottom > mon.bottom - bar_h_px + 4 && vis_rc.bottom <= mon.bottom + 16
-        } else {
-            vis_rc.top >= mon.top - 16 && vis_rc.top < mon.top + bar_h_px - 4
-        };
-        if traps_titlebar {
-            let cursor_in_bar = got_cursor
-                && top_bar.shown
-                && pt.x >= top_bar.win_rect.left
-                && pt.x <= top_bar.win_rect.right
-                && pt.y >= top_bar.win_rect.top
-                && pt.y <= top_bar.win_rect.bottom
-                && top_bar.hovered.is_some();
-            if !cursor_in_bar {
-                return true;
-            }
-        }
-        false
-    }
 }
 
 impl super::MacDockEngine {
     pub fn owns_top_bar_hwnd(&self, hwnd: HWND) -> bool {
-        !hwnd.0.is_null()
-            && (hwnd == self.top_bar.popover.hwnd
-                || self.top_bar.panes.iter().any(|pane| pane.hwnd == hwnd))
+        self.top_bar.owns_hwnd(hwnd)
     }
 
     pub fn popover_hwnd(&self) -> HWND {
-        self.top_bar.popover.hwnd
+        self.top_bar.popover_hwnd()
     }
 
     pub fn hide_top_popover(&mut self) {
-        self.top_bar.popover.hide();
+        self.top_bar.hide_popover();
     }
 
     pub fn refresh_open_popover_for_config(&mut self, cfg: &AppConfig) {
@@ -2487,17 +2508,12 @@ impl super::MacDockEngine {
     }
 
     pub fn handle_window_deactivate(&mut self, hwnd: HWND) {
-        if !hwnd.0.is_null() && hwnd == self.top_bar.popover.hwnd && self.top_bar.popover.visible {
-            // Brief grace window right after open prevents immediate flicker
-            if self.top_bar.popover.opened_at.elapsed() >= Duration::from_millis(120) {
-                self.top_bar.popover.hide();
-            }
-        }
+        self.top_bar.handle_window_deactivate(hwnd);
     }
 }
 
 impl super::MacDockEngine {
     pub fn is_control_center_popover_open(&self) -> bool {
-        self.top_bar.popover.visible && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
+        self.top_bar.is_control_center_popover_open()
     }
 }
