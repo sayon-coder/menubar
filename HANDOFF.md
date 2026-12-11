@@ -27,19 +27,19 @@ Required behaviour:
 - Unused old native-taskbar appearance INI fields have been removed: `tb_viz_opacity`, `tb_viz_mirror`, `tb_show_backdrop`, `tb_show_rim`, `tb_custom_bg_rgb` and `tb_custom_tray_bg_rgb`. Old INI keys are ignored.
 - Removed startup generation of the obsolete `Themes/Taskbar_Live_Themes` and `Themes/Taskbar_Music_Themes` folders. Removed the visualizer-mirror value from all 62 theme preset tuples.
 - Removed the dead onboarding command, first-run onboarding popup routing and persisted `onboarding_done` setting. Explicit `--settings`, normal launch and minimized launch remain.
-- Removed the unused portable `.autumn` setup import/export helpers, native setup dialogs and their test. Normal `config.ini` persistence, atomic save, backup/recovery and custom dock-icon picker remain.
+- Removed the unused portable `.autumn` setup import/export helpers, native setup dialogs and their test. Normal `config.ini` persistence, atomic save, backup and recovery remain.
 - Removed the DWM live-thumbnail popup window/class, DWM thumbnail registration/painting, thumbnail input handlers, hover-dwell state and popup-only timer cadence. Grouped running-app clicks now activate/toggle their windows directly. Removed `dock_hover_preview` and `dock_thumb_delay_ms` from `AppConfig`; old INI keys are ignored.
 - Removed unused per-app dock custom-icon override config and the retired Studio font discovery/catalog code; native system icons and the custom Menu Bar UI remain.
 
 ### CI
 
-Last successful Windows MSVC workflow at the checkpoint:
-- Commit: `673a91e70a35640279155f2a80f34f194f679848`
-- Workflow run: [48649007341](https://github.com/sayon-coder/menubar/actions/runs/48649007341)
+Latest verified Windows MSVC workflow:
+- Commit: `12b3a0d2fa1469d6dab1c9c9d040d5ad2a846c11`
+- Workflow run: [48652061482](https://github.com/sayon-coder/menubar/actions/runs/48652061482)
 - `cargo check --locked --all-targets`: passed
-- `cargo test --locked`: **98 passed, 0 failed**
+- `cargo test --locked`: passed
 
-The DWM thumbnail-preview removal in the current commit needs its own fresh CI run before it can be marked verified. No interactive Windows desktop smoke test has yet been performed for this final stripped product.
+This verifies the current code at that commit, not interactive desktop behaviour. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -69,6 +69,9 @@ The DWM thumbnail-preview removal in the current commit needs its own fresh CI r
 
 ## Progress in this continuation
 
+- Removed the per-monitor secondary dock-edge override from `AppConfig`, its INI parser/serializer and its UI-independent engine path. Legacy `secondary_dock_edge` keys are ignored; every monitor now uses the shared configured edge. Secondary monitor panes borrow the shared config rather than cloning the full `AppConfig`. The corresponding regression test now verifies shared-edge behaviour and borrowing.
+- Current CI before this slice: commit `12b3a0d2fa1469d6dab1c9c9d040d5ad2a846c11`, run [48652061482](https://github.com/sayon-coder/menubar/actions/runs/48652061482), with both all-target compile check and full test suite passing. This new slice requires its own CI run.
+
 - Removed the remaining bottom-dock per-app custom file-icon override UI, INI-independent render path, async decode field/helper and native file picker. The existing Windows shell/PE icon extraction remains, as do the menu bar's native status glyphs and Quick Settings colour customization; this only removes user-selected image-file overrides for bottom-dock app icons.
 - The prior Windows CI failure on commit `17ebd6d5a912c789329a5f907d1f44fc6527fcc4` was caused by these stale custom-icon call sites (`get_dock_custom_icon`, `set_dock_custom_icon`, `clear_dock_custom_icon`). Fresh CI is required before this slice is considered verified.
 
@@ -78,7 +81,7 @@ The DWM thumbnail-preview removal in the current commit needs its own fresh CI r
 
 ## Remaining work — recommended order
 
-1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences and unused bottom-dock custom-icon override state are now removed. Continue removing old bottom-dock pin/layout/animation and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
+1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override and unused bottom-dock custom-icon override state are now removed. Continue auditing legacy bottom-dock pin/layout/animation and taskbar preferences. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Remove unreachable hide/peek/stealth taskbar control, edge-hover state and stale taskbar mode branches. Keep top-bar visibility policy, work-area reserve, native taskbar recovery, watchdog and clean shutdown.

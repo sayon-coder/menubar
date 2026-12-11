@@ -507,27 +507,19 @@ pub fn register_mac_dock_class(
 }
 
 #[inline]
-pub fn effective_pane_dock_edge(cfg: &AppConfig, is_primary: bool) -> MacDockEdge {
-    if is_primary {
-        cfg.mac_dock_edge
-    } else {
-        cfg.secondary_dock_edge.unwrap_or(cfg.mac_dock_edge)
-    }
+pub fn effective_pane_dock_edge(cfg: &AppConfig, _is_primary: bool) -> MacDockEdge {
+    // AutumnBar uses one shared edge setting; secondary panes no longer carry
+    // a separate legacy bottom-dock placement override.
+    cfg.mac_dock_edge
 }
 
 #[inline]
 fn pane_effective_config<'a>(
     cfg: &'a AppConfig,
-    is_primary: bool,
+    _is_primary: bool,
 ) -> std::borrow::Cow<'a, AppConfig> {
-    let eff = effective_pane_dock_edge(cfg, is_primary);
-    if eff == cfg.mac_dock_edge {
-        std::borrow::Cow::Borrowed(cfg)
-    } else {
-        let mut owned = cfg.clone();
-        owned.mac_dock_edge = eff;
-        std::borrow::Cow::Owned(owned)
-    }
+    // Avoid cloning the full configuration for secondary monitor panes.
+    std::borrow::Cow::Borrowed(cfg)
 }
 
 struct DockMonitorPane {
@@ -23838,23 +23830,19 @@ mod tests {
     }
 
     #[test]
-    fn secondary_dock_edge_override_isolated_to_non_primary_panes() {
+    fn all_monitor_panes_share_the_configured_dock_edge_without_cloning() {
         let mut cfg = AppConfig::default();
         cfg.mac_dock_edge = MacDockEdge::Bottom;
-        cfg.secondary_dock_edge = None;
         assert_eq!(effective_pane_dock_edge(&cfg, true), MacDockEdge::Bottom);
         assert_eq!(effective_pane_dock_edge(&cfg, false), MacDockEdge::Bottom);
         assert!(matches!(pane_effective_config(&cfg, false), std::borrow::Cow::Borrowed(_)));
 
-        cfg.secondary_dock_edge = Some(MacDockEdge::Left);
-        assert_eq!(effective_pane_dock_edge(&cfg, true), MacDockEdge::Bottom);
+        cfg.mac_dock_edge = MacDockEdge::Left;
+        assert_eq!(effective_pane_dock_edge(&cfg, true), MacDockEdge::Left);
         assert_eq!(effective_pane_dock_edge(&cfg, false), MacDockEdge::Left);
         let sec = pane_effective_config(&cfg, false);
         assert_eq!(sec.mac_dock_edge, MacDockEdge::Left);
-        // Primary stays untouched & zero-copy borrowed
-        let prim = pane_effective_config(&cfg, true);
-        assert_eq!(prim.mac_dock_edge, MacDockEdge::Bottom);
-        assert!(matches!(prim, std::borrow::Cow::Borrowed(_)));
+        assert!(matches!(sec, std::borrow::Cow::Borrowed(_)));
     }
 
     #[test]

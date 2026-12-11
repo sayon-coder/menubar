@@ -2355,8 +2355,6 @@ pub struct AppConfig {
     pub w_hud: DockHudWidgetConfig,
     pub w_util: DockUtilityWidgetConfig,
 
-    /// Optional independent dock edge for Secondary Monitors (`None` = match Display 1).
-    pub secondary_dock_edge: Option<MacDockEdge>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -4017,7 +4015,6 @@ impl Default for AppConfig {
             w_hud: DockHudWidgetConfig::default(),
             w_util: DockUtilityWidgetConfig::default(),
 
-            secondary_dock_edge: None,
         }
     }
 }
@@ -5488,14 +5485,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                     cfg.tb_match_wallpaper = parse_bool(val);
                     saw_tb_match_wallpaper = true;
                 }
-                "secondary_dock_edge" => {
-                    let t = val.trim().to_ascii_lowercase();
-                    cfg.secondary_dock_edge = if t.is_empty() || t == "inherit" || t == "none" || t == "match" {
-                        None
-                    } else {
-                        Some(MacDockEdge::from_str(&t))
-                    };
-                }
                 "game_mode_pause" => cfg.game_mode_pause = parse_bool(val),
                 "start_minimized" => cfg.start_minimized = parse_bool(val),
                 "mac_dock_enabled" => cfg.mac_dock_enabled = parse_bool(val),
@@ -5812,12 +5801,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("widgets_24h={}\n", b(cfg.widgets_24h)));
 
     out.push_str(&format!("tb_match_wallpaper={}\n", b(cfg.tb_match_wallpaper)));
-    out.push_str(&format!(
-        "secondary_dock_edge={}\n",
-        cfg.secondary_dock_edge
-            .map(|e| e.as_str())
-            .unwrap_or("inherit")
-    ));
     out.push_str(&format!("game_mode_pause={}\n", b(cfg.game_mode_pause)));
     out.push_str(&format!("start_minimized={}\n", b(cfg.start_minimized)));
     out.push_str(&format!("mac_dock_enabled={}\n", b(cfg.mac_dock_enabled)));
@@ -7334,17 +7317,16 @@ smart_focus_eco_apps=0
 secondary_dock_edge=left
 "#;
         let parsed = parse_config_ini(legacy_ini).expect("legacy INI must remain loadable");
-        assert_eq!(parsed.secondary_dock_edge, Some(MacDockEdge::Left));
         let saved = serialize_config_ini(&parsed);
         for removed_key in [
             "wallpaper_enabled=", "wallpaper_path=", "wallpaper_theme=", "wallpaper_fps_cap=",
             "soundscape_track=", "soundscape_volume_pct=", "soundscape_pause_on_media=",
             "soundscape_custom_path=", "secondary_wallpaper_theme=", "smart_rules_enabled=",
             "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
+            "secondary_dock_edge=",
         ] {
             assert!(!saved.contains(removed_key), "removed key was re-emitted: {removed_key}");
         }
-        assert!(saved.contains("secondary_dock_edge=left"));
     }
 
     #[test]
