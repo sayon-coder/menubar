@@ -2127,7 +2127,7 @@ impl super::MacDockEngine {
 
 impl super::MacDockEngine {
     fn render_top_bar_at_index(&mut self, pi: usize, cfg: &AppConfig) {
-        if pi >= self.panes.len() || pi >= self.top_bar_panes.len() {
+        if pi >= self.top_bar_panes.len() || pi >= self.monitor_backdrops.len() {
             return;
         }
         let mut monitor_backdrop = self.monitor_backdrops.remove(pi);
