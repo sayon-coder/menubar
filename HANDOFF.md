@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `145a198b6dc56d0775dd93bb46f42e6103951b60`
-- Workflow run: [48775314717](https://github.com/sayon-coder/menubar/actions/runs/48775314717)
+- Commit: `32f6c596ec22a3ae14d4f963d0dd841cd7bec151`
+- Workflow run: [48779772476](https://github.com/sayon-coder/menubar/actions/runs/48779772476)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The subsequent clock-formatter move and visibility-fix attempts failed all-target compilation (workflow runs [48775775802](https://github.com/sayon-coder/menubar/actions/runs/48775775802) and [48779077371](https://github.com/sayon-coder/menubar/actions/runs/48779077371)). This commit restores the two source files to the last verified state; it still requires a fresh Windows CI run. No interactive Windows desktop smoke test has yet been performed.
+The clock-formatter experiment and visibility-fix attempts failed all-target compilation (workflow runs [48775775802](https://github.com/sayon-coder/menubar/actions/runs/48775775802) and [48779077371](https://github.com/sayon-coder/menubar/actions/runs/48779077371)). Their two source-file changes were reverted; the current code is back at the last verified source implementation. No interactive Windows desktop smoke test has yet been performed.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -74,6 +74,9 @@ The subsequent clock-formatter move and visibility-fix attempts failed all-targe
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Restored `src/mac_dock.rs` and `src/mac_dock/top_bar_pane.rs` to their exact last successful source versions after the top-bar clock-formatter move caused Windows compiler errors. The rollback commit `32f6c596ec22a3ae14d4f963d0dd841cd7bec151` now passes both Windows `cargo check --locked --all-targets` and the full `cargo test --locked` suite in run [48779772476](https://github.com/sayon-coder/menubar/actions/runs/48779772476). Only this handoff checkpoint was changed after the source restore.
+- Reviewed the request to remove the root `LICENSE`. It was not removed: its contents are byte-for-byte identical to the upstream AutumnDeck GPLv3 license, and the retained project code is derived from that upstream codebase. Deleting the notice would not change the inherited licensing obligations. Revisit only after written relicensing permission or replacement of all GPL-derived code with a properly provenance-audited clean-room implementation.
 
 - Reverted the clock-formatter module move after the resulting Windows CI runs failed with missing-method errors for the existing top-bar engine methods. Restored `src/mac_dock.rs` and `src/mac_dock/top_bar_pane.rs` to the last verified source checkpoint; `format_top_bar_clock()` stays in `mac_dock.rs`. The larger top-bar extraction remains intact. Re-run Windows CI before further refactoring.
 
