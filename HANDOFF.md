@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow:
+Latest verified Windows MSVC workflow before the top-bar input-method split:
 - Commit: `91a913b16ad54ec5f744575a71f3ee91129b7fec`
 - Workflow run: [48763987339](https://github.com/sayon-coder/menubar/actions/runs/48763987339)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. The current top-bar input-method split requires a fresh Windows CI run.
+The next commit `2d732d40919f3caf94986df3deef7b2cf1dd145a` passed the compile check but one unit test still invoked the dock-only `handle_lbutton_up` method with a popover HWND. This follow-up moves that test to `handle_top_bar_lbutton_up`; fresh Windows CI is required.
 
 ## Active architecture — do not delete blindly
 
@@ -69,6 +69,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 
 ## Progress in this continuation
 
+- CI test follow-up: updated the Wi-Fi popover click regression test to call the newly separated `handle_top_bar_lbutton_up` method instead of the now dock-only `handle_lbutton_up`. This preserves the actual popover test coverage and aligns its call with the new WndProc path.
 - Split the active top-bar input methods from dock input methods inside `MacDockEngine`. Top-bar/popover hit-testing, cursor selection, mouse move/leave, left-button down/up, mouse wheel and right-button-up now have dedicated `handle_top_bar_*` methods. The former `handle_*` methods retain only bottom-dock fallback logic. The dedicated WndProc now calls only the top-bar methods; dock middle-click, pin-drop and press-cancel paths are no longer dispatched to menu-bar windows.
 - Added separate HWND classification for top-bar/popover windows versus bottom-dock windows. `global_wnd_proc` now sends top-bar and popover messages through `handle_top_bar_window_message`; shell-hook and dock-only dispatch remains on the old dock HWND path. The top-bar path deliberately excludes dock-only pin-drop handling from its normal routing, while preserving the prior ignored-drop result if such a message arrives. This is the first WndProc-level separation; the engine message methods are still shared pending the next extraction.
 - CI follow-up: restored the popover's local X coordinate after `GetCursorPos`. The screen-point helper now owns hover mapping only; brightness/volume drag calculations still receive the same local X as before. The prior compile failure was limited to the two missing `lx` references in those slider branches.

@@ -23113,14 +23113,14 @@ mod tests {
         eng.tray_wifi_on = true;
 
         // Clicking Connected pill toggles Wi-Fi radio directly
-        let act_tog = eng.handle_lbutton_up(eng.top_popover.hwnd, tog_pt.0, tog_pt.1, &mut cfg);
+        let act_tog = eng.handle_top_bar_lbutton_up(eng.top_popover.hwnd, tog_pt.0, tog_pt.1, &mut cfg);
         assert_eq!(act_tog, MacDockAction::TrayToggleWifi);
         assert!(!eng.tray_wifi_on);
 
         // Clicking "Choose Network..." or network card seamlessly promotes Wifi popover ->
         // interactive ControlCenterPage::Wifi, resizes within monitor, and scans Wi-Fi!
         let act_choose =
-            eng.handle_lbutton_up(eng.top_popover.hwnd, choose_pt.0, choose_pt.1, &mut cfg);
+            eng.handle_top_bar_lbutton_up(eng.top_popover.hwnd, choose_pt.0, choose_pt.1, &mut cfg);
         assert_eq!(act_choose, MacDockAction::TrayRefreshWifi);
         assert_eq!(eng.top_popover.kind, TopBarPopoverKind::ControlCenter);
         assert_eq!(eng.top_popover.cc_page, ControlCenterPage::Wifi);
