@@ -493,7 +493,7 @@ impl TopBarPane {
         }
 
 
-pub(super) fn render_and_present(
+    pub(super) fn render_and_present(
         &mut self,
         hinst: HINSTANCE,
         graphics: &mut SharedGraphicsContext,
@@ -1036,7 +1036,7 @@ mod dpi_tests {
 
 
 impl TopBarState {
-pub(super) fn tick_pane(
+    pub(super) fn tick_pane(
         &mut self,
         pane: &mut TopBarPane,
         hinst: HINSTANCE,
