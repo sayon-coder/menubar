@@ -383,6 +383,32 @@ impl TopBarPane {
     }
 }
 
+pub(super) struct TopBarMonitorContext<'a> {
+    pub(super) monitor_rect: RECT,
+    pub(super) is_primary: bool,
+    pub(super) dock_hwnd: HWND,
+    pub(super) dpi_u: &'a mut f32,
+    pub(super) backdrop: &'a mut MonitorBackdropCache,
+}
+
+impl TopBarMonitorContext<'_> {
+    fn update_dpi(&mut self, top_bar: &TopBarPane) {
+        unsafe {
+            let dpi_hwnd = if !self.dock_hwnd.0.is_null() {
+                self.dock_hwnd
+            } else {
+                top_bar.hwnd
+            };
+            let dpi = if !dpi_hwnd.0.is_null() {
+                GetDpiForWindow(dpi_hwnd).max(96) as f32
+            } else {
+                96.0
+            };
+            *self.dpi_u = (dpi / 96.0).clamp(1.0, 2.5);
+        }
+    }
+}
+
 impl super::MacDockEngine {
     #[allow(clippy::too_many_arguments)]
     pub(super) unsafe fn paint_top_bar_surface(
@@ -480,24 +506,25 @@ impl super::MacDockEngine {
 
     pub(super) fn tick_top_bar_pane(
         &mut self,
-        pane: &mut DockMonitorPane,
+        top_bar: &mut TopBarPane,
+        context: &mut TopBarMonitorContext<'_>,
         cfg: &AppConfig,
         pt: POINT,
         got_cursor: bool,
     ) {
         if !cfg.is_clean_top_bar_active() {
-            pane.top_bar.hide();
+            top_bar.hide();
             return;
         }
-        if !pane.top_bar.ensure_window(
+        if !top_bar.ensure_window(
             self.hinst,
-            pane.mon_rect,
-            cfg.menu_bar_only && pane.is_primary,
+            context.monitor_rect,
+            cfg.menu_bar_only && context.is_primary,
         ) {
             return;
         }
-        pane.update_dpi();
-        let u = pane.dpi_u;
+        context.update_dpi(top_bar);
+        let u = *context.dpi_u;
         let floating = cfg.resolved_clean_top_bar_floating();
         let bar_h_dip = cfg.top_bar_height_px.clamp(24, 42) as f32;
         let bar_reserve_px = if floating {
@@ -505,12 +532,12 @@ impl super::MacDockEngine {
         } else {
             (bar_h_dip * u).round() as i32
         };
-        if self.should_hide_top_bar_for_apps(&pane.top_bar, pane.mon_rect, cfg, bar_reserve_px, pt, got_cursor) {
-            pane.top_bar.hide();
+        if self.should_hide_top_bar_for_apps(&top_bar, context.monitor_rect, cfg, bar_reserve_px, pt, got_cursor) {
+            top_bar.hide();
             return;
         }
         let at_bottom = cfg.clean_top_bar_edge.is_bottom();
-        let mon_w = (pane.mon_rect.right - pane.mon_rect.left).max(320);
+        let mon_w = (context.monitor_rect.right - context.monitor_rect.left).max(320);
         let bar_h = (bar_h_dip * u).round();
         let ch = if floating {
             ((bar_h_dip + 16.0) * u).round() as i32
@@ -519,17 +546,17 @@ impl super::MacDockEngine {
         };
         let win_rect = if at_bottom {
             RECT {
-                left: pane.mon_rect.left,
-                top: pane.mon_rect.bottom - ch,
-                right: pane.mon_rect.right,
-                bottom: pane.mon_rect.bottom,
+                left: context.monitor_rect.left,
+                top: context.monitor_rect.bottom - ch,
+                right: context.monitor_rect.right,
+                bottom: context.monitor_rect.bottom,
             }
         } else {
             RECT {
-                left: pane.mon_rect.left,
-                top: pane.mon_rect.top,
-                right: pane.mon_rect.right,
-                bottom: pane.mon_rect.top + ch,
+                left: context.monitor_rect.left,
+                top: context.monitor_rect.top,
+                right: context.monitor_rect.right,
+                bottom: context.monitor_rect.top + ch,
             }
         };
         let bar_local = if floating {
@@ -570,8 +597,8 @@ impl super::MacDockEngine {
             bat_pct: self.tray_bat_pct,
             bat_charging: self.tray_bat_charging,
             bat_saver: self.tray_bat_saver,
-            hovered: pane.top_bar.hovered,
-            pressed: pane.top_bar.pressed,
+            hovered: top_bar.hovered,
+            pressed: top_bar.pressed,
             floating,
             at_bottom,
         };
@@ -646,26 +673,26 @@ impl super::MacDockEngine {
         self.tray_bat_charging.hash(&mut h);
         self.tray_bat_saver.hash(&mut h);
         (next_hov.map(|x| x as u8)).hash(&mut h);
-        (pane.top_bar.pressed.map(|x| x as u8)).hash(&mut h);
+        (top_bar.pressed.map(|x| x as u8)).hash(&mut h);
         win_rect.left.hash(&mut h);
         win_rect.top.hash(&mut h);
         win_rect.right.hash(&mut h);
         win_rect.bottom.hash(&mut h);
         let sig = h.finish();
 
-        pane.top_bar.win_rect = win_rect;
-        pane.top_bar.bar_local = bar_local;
-        pane.top_bar.slots = slots;
-        pane.top_bar.hovered = next_hov;
+        top_bar.win_rect = win_rect;
+        top_bar.bar_local = bar_local;
+        top_bar.slots = slots;
+        top_bar.hovered = next_hov;
 
-        if pane.top_bar.dirty || !pane.top_bar.shown || pane.top_bar.last_sig != sig {
-            pane.top_bar.last_sig = sig;
-            pane.top_bar.dirty = false;
+        if top_bar.dirty || !top_bar.shown || top_bar.last_sig != sig {
+            top_bar.last_sig = sig;
+            top_bar.dirty = false;
             self.render_top_bar_pane(
-                &mut pane.top_bar,
-                pane.mon_rect,
-                pane.dpi_u,
-                &mut pane.backdrop,
+                top_bar,
+                context.monitor_rect,
+                *context.dpi_u,
+                context.backdrop,
                 cfg,
             );
         }

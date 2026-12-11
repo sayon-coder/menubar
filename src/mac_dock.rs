@@ -3144,7 +3144,20 @@ impl MacDockEngine {
             if !cfg.menu_bar_only {
                 self.tick_pane(pane, &pcfg, pt, got_cursor, dt, now);
             }
-            self.tick_top_bar_pane(pane, &pcfg, pt, got_cursor);
+            let mut top_bar_context = TopBarMonitorContext {
+                monitor_rect: pane.mon_rect,
+                is_primary: pane.is_primary,
+                dock_hwnd: pane.hwnd,
+                dpi_u: &mut pane.dpi_u,
+                backdrop: &mut pane.backdrop,
+            };
+            self.tick_top_bar_pane(
+                &mut pane.top_bar,
+                &mut top_bar_context,
+                &pcfg,
+                pt,
+                got_cursor,
+            );
         }
         self.panes = panes;
         self.bounce_until.retain(|_, &mut t| t > now);
