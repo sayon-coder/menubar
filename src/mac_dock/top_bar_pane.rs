@@ -193,6 +193,7 @@ pub(super) struct TopBarPane {
     pub(super) backdrop: LiquidBackdropWindow,
     pub(super) win_rect: RECT,
     pub(super) last_win_rect: RECT,
+    pub(super) dpi_u: f32,
     pub(super) bar_local: D2D_RECT_F,
     pub(super) slots: Vec<CleanTopBarSlot>,
     pub(super) hovered: Option<CleanTopBarItem>,
@@ -212,6 +213,7 @@ impl TopBarPane {
             backdrop: LiquidBackdropWindow::new(),
             win_rect: RECT::default(),
             last_win_rect: RECT::default(),
+            dpi_u: 1.0,
             bar_local: D2D_RECT_F::default(),
             slots: Vec::new(),
             hovered: None,
@@ -259,6 +261,15 @@ impl TopBarPane {
         }
         self.sync_shell_hook_registration(register_shell_hook);
         true
+    }
+
+    pub(super) fn update_dpi(&mut self) {
+        let dpi = if self.hwnd.0.is_null() {
+            96
+        } else {
+            unsafe { GetDpiForWindow(self.hwnd).max(96) }
+        };
+        self.dpi_u = dpi_scale_from_dpi(dpi);
     }
 
     pub(super) fn sync_shell_hook_registration(&mut self, register: bool) {
@@ -386,26 +397,25 @@ impl TopBarPane {
 pub(super) struct TopBarMonitorContext<'a> {
     pub(super) monitor_rect: RECT,
     pub(super) is_primary: bool,
-    pub(super) dock_hwnd: HWND,
-    pub(super) dpi_u: &'a mut f32,
     pub(super) backdrop: &'a mut MonitorBackdropCache,
 }
 
-impl TopBarMonitorContext<'_> {
-    fn update_dpi(&mut self, top_bar: &TopBarPane) {
-        unsafe {
-            let dpi_hwnd = if !self.dock_hwnd.0.is_null() {
-                self.dock_hwnd
-            } else {
-                top_bar.hwnd
-            };
-            let dpi = if !dpi_hwnd.0.is_null() {
-                GetDpiForWindow(dpi_hwnd).max(96) as f32
-            } else {
-                96.0
-            };
-            *self.dpi_u = (dpi / 96.0).clamp(1.0, 2.5);
-        }
+fn dpi_scale_from_dpi(dpi: u32) -> f32 {
+    (dpi.max(96) as f32 / 96.0).clamp(1.0, 2.5)
+}
+
+#[cfg(test)]
+mod dpi_tests {
+    use super::dpi_scale_from_dpi;
+
+    #[test]
+    fn top_bar_dpi_scale_is_clamped_and_never_below_one() {
+        assert_eq!(dpi_scale_from_dpi(0), 1.0);
+        assert_eq!(dpi_scale_from_dpi(96), 1.0);
+        assert_eq!(dpi_scale_from_dpi(120), 1.25);
+        assert_eq!(dpi_scale_from_dpi(144), 1.5);
+        assert_eq!(dpi_scale_from_dpi(192), 2.0);
+        assert_eq!(dpi_scale_from_dpi(384), 2.5);
     }
 }
 
@@ -523,8 +533,8 @@ impl super::MacDockEngine {
         ) {
             return;
         }
-        context.update_dpi(top_bar);
-        let u = *context.dpi_u;
+        top_bar.update_dpi();
+        let u = top_bar.dpi_u;
         let floating = cfg.resolved_clean_top_bar_floating();
         let bar_h_dip = cfg.top_bar_height_px.clamp(24, 42) as f32;
         let bar_reserve_px = if floating {
@@ -691,7 +701,7 @@ impl super::MacDockEngine {
             self.render_top_bar_pane(
                 top_bar,
                 context.monitor_rect,
-                *context.dpi_u,
+                top_bar.dpi_u,
                 context.backdrop,
                 cfg,
             );

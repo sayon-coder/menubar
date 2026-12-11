@@ -3147,8 +3147,6 @@ impl MacDockEngine {
             let mut top_bar_context = TopBarMonitorContext {
                 monitor_rect: pane.mon_rect,
                 is_primary: pane.is_primary,
-                dock_hwnd: pane.hwnd,
-                dpi_u: &mut pane.dpi_u,
                 backdrop: &mut pane.backdrop,
             };
             self.tick_top_bar_pane(
