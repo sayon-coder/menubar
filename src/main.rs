@@ -1049,6 +1049,18 @@ unsafe fn handle_top_bar_window_message(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if msg == state.mac_dock.shell_hook_msg() && state.mac_dock.shell_hook_msg() != 0 {
+        let needs_debounce = state.mac_dock.handle_shell_hook(
+            wparam.0 as u32,
+            HWND(lparam.0 as *mut std::ffi::c_void),
+            &state.config,
+        );
+        if needs_debounce {
+            let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DOCK_SYNC_DEBOUNCE, 55, None);
+        }
+        update_dock_timer(state);
+        return LRESULT(0);
+    }
     match msg {
         0x0084 => {
             let sx = (lparam.0 & 0xFFFF) as i16 as i32;

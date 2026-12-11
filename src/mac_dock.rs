@@ -523,6 +523,7 @@ fn pane_effective_config<'a>(
 
 struct TopBarPane {
     hwnd: HWND,
+    shell_hook_registered: bool,
     surface: DibSurface,
     backdrop: LiquidBackdropWindow,
     win_rect: RECT,
@@ -541,6 +542,7 @@ impl TopBarPane {
     fn new() -> Self {
         Self {
             hwnd: HWND::default(),
+            shell_hook_registered: false,
             surface: DibSurface::new(),
             backdrop: LiquidBackdropWindow::new(),
             win_rect: RECT::default(),
@@ -556,8 +558,14 @@ impl TopBarPane {
         }
     }
 
-    fn ensure_window(&mut self, hinst: HINSTANCE, mon_rect: RECT) -> bool {
+    fn ensure_window(
+        &mut self,
+        hinst: HINSTANCE,
+        mon_rect: RECT,
+        register_shell_hook: bool,
+    ) -> bool {
         if !self.hwnd.0.is_null() && unsafe { IsWindow(Some(self.hwnd)).as_bool() } {
+            self.sync_shell_hook_registration(register_shell_hook);
             return true;
         }
         unsafe {
@@ -583,7 +591,23 @@ impl TopBarPane {
             self.hwnd = hw;
             self.shown = false;
             self.dirty = true;
-            true
+        }
+        self.sync_shell_hook_registration(register_shell_hook);
+        true
+    }
+
+    fn sync_shell_hook_registration(&mut self, register: bool) {
+        if self.hwnd.0.is_null() || self.shell_hook_registered == register {
+            return;
+        }
+        unsafe {
+            if register {
+                let _ = RegisterShellHookWindow(self.hwnd);
+                self.shell_hook_registered = true;
+            } else {
+                let _ = DeregisterShellHookWindow(self.hwnd);
+                self.shell_hook_registered = false;
+            }
         }
     }
 
@@ -674,6 +698,10 @@ impl TopBarPane {
         self.backdrop.destroy();
         if !self.hwnd.0.is_null() {
             unsafe {
+                if self.shell_hook_registered {
+                    let _ = DeregisterShellHookWindow(self.hwnd);
+                    self.shell_hook_registered = false;
+                }
                 let _ = DestroyWindow(self.hwnd);
             }
             self.hwnd = HWND::default();
@@ -876,8 +904,13 @@ impl DockMonitorPane {
 
     fn update_dpi(&mut self) {
         unsafe {
-            let dpi = if !self.hwnd.0.is_null() {
-                GetDpiForWindow(self.hwnd).max(96) as f32
+            let dpi_hwnd = if !self.hwnd.0.is_null() {
+                self.hwnd
+            } else {
+                self.top_bar.hwnd
+            };
+            let dpi = if !dpi_hwnd.0.is_null() {
+                GetDpiForWindow(dpi_hwnd).max(96) as f32
             } else {
                 96.0
             };
@@ -1998,8 +2031,15 @@ impl MacDockEngine {
         if !want_top_bar && !want_dock {
             return Vec::new();
         }
-        self.reconcile_monitors(true, cfg.secondary_display_enabled);
+        self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
         for pane in &mut self.panes {
+            if cfg.is_clean_top_bar_active() {
+                let _ = pane.top_bar.ensure_window(
+                    self.hinst,
+                    pane.mon_rect,
+                    cfg.menu_bar_only && pane.is_primary,
+                );
+            }
             pane.update_dpi();
         }
         self.peek_work_area_reserves(cfg)
@@ -2694,7 +2734,12 @@ impl MacDockEngine {
         }
     }
 
-    fn reconcile_monitors(&mut self, ensure_windows: bool, include_secondary: bool) {
+    fn reconcile_monitors(
+        &mut self,
+        ensure_windows: bool,
+        include_secondary: bool,
+        menu_bar_only: bool,
+    ) {
         let mut infos = crate::taskbar_hide::TaskbarHider::query_all_monitors();
         if infos.is_empty() {
             infos.push(windows::Win32::Graphics::Gdi::MONITORINFO {
@@ -2731,7 +2776,9 @@ impl MacDockEngine {
                 pane.dirty_paint = true;
             }
             if ensure_windows {
-                pane.ensure_window(self.hinst, is_primary);
+                if !menu_bar_only {
+                    pane.ensure_window(self.hinst, is_primary);
+                }
                 pane.update_dpi();
             }
             next.push(pane);
@@ -2807,7 +2854,7 @@ impl MacDockEngine {
             return;
         }
         TRAY_OVERFLOW_ABORT.store(false, std::sync::atomic::Ordering::SeqCst);
-        self.reconcile_monitors(true, cfg.secondary_display_enabled);
+        self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
         self.dirty_windows = true;
         self.mark_dirty_paint();
         self.tick(cfg);
@@ -3407,7 +3454,7 @@ impl MacDockEngine {
             return;
         }
         if self.panes.is_empty() {
-            self.reconcile_monitors(true, cfg.secondary_display_enabled);
+            self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
             if self.panes.is_empty() {
                 return;
             }
@@ -3466,7 +3513,7 @@ impl MacDockEngine {
             || now.duration_since(self.last_full_sync) >= self.fallback_full_sync_interval()
         {
             let was_dirty = self.dirty_windows;
-            self.reconcile_monitors(true, cfg.secondary_display_enabled);
+            self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
             let slots_changed = self.rebuild_slots(cfg);
             if was_dirty || slots_changed {
                 self.mark_dirty_paint();
@@ -8444,6 +8491,18 @@ impl MacDockEngine {
         pt: POINT,
         got_cursor: bool,
     ) {
+        if !cfg.is_clean_top_bar_active() {
+            pane.top_bar.hide();
+            return;
+        }
+        if !pane.top_bar.ensure_window(
+            self.hinst,
+            pane.mon_rect,
+            cfg.menu_bar_only && pane.is_primary,
+        ) {
+            return;
+        }
+        pane.update_dpi();
         let u = pane.dpi_u;
         let floating = cfg.resolved_clean_top_bar_floating();
         let bar_h_dip = cfg.top_bar_height_px.clamp(24, 42) as f32;
@@ -8452,13 +8511,8 @@ impl MacDockEngine {
         } else {
             (bar_h_dip * u).round() as i32
         };
-        if !cfg.is_clean_top_bar_active()
-            || self.should_hide_top_bar_for_apps(pane, cfg, bar_reserve_px, pt, got_cursor)
-        {
+        if self.should_hide_top_bar_for_apps(pane, cfg, bar_reserve_px, pt, got_cursor) {
             pane.top_bar.hide();
-            return;
-        }
-        if !pane.top_bar.ensure_window(self.hinst, pane.mon_rect) {
             return;
         }
         let at_bottom = cfg.clean_top_bar_edge.is_bottom();
