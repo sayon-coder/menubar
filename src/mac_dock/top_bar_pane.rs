@@ -817,89 +817,7 @@ mod dpi_tests {
     }
 }
 
-impl super::MacDockEngine {
-    #[allow(clippy::too_many_arguments)]
-    pub(super) unsafe fn paint_top_bar_surface(
-        &self,
-        top_bar: &TopBarPane,
-        context: &TopBarPaintContext<'_>,
-        cw: i32,
-        ch: i32,
-        info: &CleanTopBarRenderInfo<'_>,
-        cfg: &AppConfig,
-        pal: &ThemePalette,
-        u: f32,
-        live_hw_blur: bool,
-    ) -> bool {
-        let Some(ref rt) = self.graphics.dc_rt else {
-            return false;
-        };
-        let rc = RECT {
-            left: 0,
-            top: 0,
-            right: cw,
-            bottom: ch,
-        };
-        if rt.BindDC(top_bar.surface.mem_dc, &rc).is_err() {
-            return false;
-        }
-        rt.BeginDraw();
-        rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-        rt.Clear(Some(&D2D1_COLOR_F {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: 0.0,
-        }));
 
-        let allow_sw_top_backdrop = !live_hw_blur
-            && matches!(
-                cfg.surface_mode,
-                crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
-            );
-        let backdrop_ctx = if allow_sw_top_backdrop {
-            context.backdrop_bitmap.map(|bmp| DockBackdropCtx {
-                bmp: bmp.clone(),
-                bmp_w: context.backdrop_size.0.max(1) as f32,
-                bmp_h: context.backdrop_size.1.max(1) as f32,
-                mon_left: context.monitor_rect.left as f32,
-                mon_top: context.monitor_rect.top as f32,
-                mon_w: (context.monitor_rect.right - context.monitor_rect.left).max(1) as f32,
-                mon_h: (context.monitor_rect.bottom - context.monitor_rect.top).max(1) as f32,
-                canvas_left: top_bar.win_rect.left as f32,
-                canvas_top: top_bar.win_rect.top as f32,
-            })
-        } else {
-            None
-        };
-        let _guard = bind_active_dock_backdrop_full(backdrop_ctx, live_hw_blur, cfg.tint_alpha, 100);
-
-        let br_opt = self.graphics
-            .solid_brush
-            .clone()
-            .or_else(|| rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok());
-        if let (Some(br), Some(tf_b), Some(tf_r)) = (
-            br_opt,
-            self.top_bar.tf_top_bold.as_ref().or(self.graphics.tf_tip.as_ref()),
-            self.top_bar.tf_top_reg.as_ref().or(self.graphics.tf_tip.as_ref()),
-        ) {
-            draw_clean_top_bar(
-                rt,
-                self.graphics.d2d.as_ref(),
-                &br,
-                tf_b,
-                tf_r,
-                top_bar.bar_local,
-                &top_bar.slots,
-                info,
-                cfg,
-                pal,
-                u,
-            );
-        }
-        rt.EndDraw(None, None).is_ok()
-    }
-}
 
 impl super::MacDockEngine {
     pub(super) fn tick_top_bar_pane(
@@ -1174,7 +1092,8 @@ impl super::MacDockEngine {
             backdrop_size: backdrop.size,
         };
         let ok = unsafe {
-            self.paint_top_bar_surface(
+            self.graphics.paint_top_bar_surface(
+                &self.top_bar,
                 &top_bar,
                 &paint_context,
                 cw,

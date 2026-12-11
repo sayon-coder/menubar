@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `54878a0fad5c8d01c158b3d2737251d83d6a8a8a`
-- Workflow run: [48822206336](https://github.com/sayon-coder/menubar/actions/runs/48822206336)
+- Commit: `e65b0d92b55c1ed99ed2e7763a1734338a943940`
+- Workflow run: [48823534006](https://github.com/sayon-coder/menubar/actions/runs/48823534006)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies the graphics-resource field grouping and the move of factory initialization, reusable text-format cache creation and wallpaper-backdrop creation onto `SharedGraphicsContext`. The current source move of `SharedGraphicsContext` into its own submodule requires fresh Windows MSVC CI.
+The shared graphics-resource owner now lives in `src/mac_dock/shared_graphics.rs`; the current move of the top-bar paint routine onto that owner requires fresh Windows MSVC CI.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -74,6 +74,10 @@ This verifies the graphics-resource field grouping and the move of factory initi
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Moved `paint_top_bar_surface` from `impl MacDockEngine` onto `SharedGraphicsContext`. The method now receives `TopBarState`, `TopBarPane` and `TopBarPaintContext` explicitly; it no longer reaches through the legacy engine for graphics resources or top-bar text formats. This is a receiver/ownership refactor only; Direct2D drawing, backdrop binding, brush fallback and text-format selection are unchanged. Fresh Windows MSVC CI is required.
+- The preceding `SharedGraphicsContext` module extraction is verified by Windows MSVC run [48823534006](https://github.com/sayon-coder/menubar/actions/runs/48823534006): all-target check and full unit-test suite passed.
+- Licensing request reviewed: retain the GPLv3 `LICENSE` and inherited notices because the remaining project is derived from upstream AutumnDeck GPLv3 code. A license change requires written relicensing rights or a clean-room replacement/provenance audit; deleting the file alone would not change the code's license.
 
 - Moved `SharedGraphicsContext` and its graphics/resource-cache initialization methods from the 905 KB `src/mac_dock.rs` into `src/mac_dock/shared_graphics.rs`. The parent engine and extracted top-bar pane module still share the same single context and resource instances; this is a module-boundary extraction only, with no renderer, cache-key, lifetime or timer changes. Fresh Windows MSVC CI is required.
 - Licensing request reviewed: retain the GPLv3 `LICENSE` and inherited notices because the remaining project is derived from upstream AutumnDeck GPLv3 code. A license change requires written relicensing rights or a clean-room replacement/provenance audit; deleting the file alone would not change the code's license.
