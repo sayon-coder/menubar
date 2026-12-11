@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest completed Windows MSVC workflow:
-- Last successful commit: `32f6c596ec22a3ae14d4f963d0dd841cd7bec151`
-- Successful workflow run: [48779772476](https://github.com/sayon-coder/menubar/actions/runs/48779772476)
+Latest verified Windows MSVC workflow:
+- Commit: `18fca96f7feb7bab33f1b2cc34c6bf6b667c93d6`
+- Workflow run: [48781187812](https://github.com/sayon-coder/menubar/actions/runs/48781187812)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The current top-bar paint-context extraction at `339b39b1788ed0b45ab828d7efb86eaa8016b417` passed the normal all-target compile but failed the test target because `TopBarPaintContext` was not imported into the parent module for the multi-theme rendering fixture (run [48780993012](https://github.com/sayon-coder/menubar/actions/runs/48780993012)). This follow-up adds that import; it requires a fresh complete Windows CI run. No interactive Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests only. The follow-on top-bar occlusion-policy signature cleanup is the next unverified source change. No interactive Windows desktop smoke test has yet been performed.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,8 @@ The current top-bar paint-context extraction at `339b39b1788ed0b45ab828d7efb86ea
 
 ## Progress in this continuation
 
+- Windows CI run [48781187812](https://github.com/sayon-coder/menubar/actions/runs/48781187812) passed on commit `18fca96f7feb7bab33f1b2cc34c6bf6b667c93d6`: all-target compile and full unit-test suite both succeeded after importing `TopBarPaintContext` into the parent module's multi-theme regression fixture.
+- Narrowed `should_hide_top_bar_for_apps` so it receives only `TopBarPane` and the monitor rectangle instead of `DockMonitorPane`. The fullscreen policy, active-window overlap checks, title-bar intrusion test and cursor-hover exception are unchanged. Requires fresh Windows CI.
 - Decoupled `paint_top_bar_surface` from the mixed `DockMonitorPane`: it now accepts the isolated `TopBarPane` plus `TopBarPaintContext` (monitor rectangle and cached backdrop bitmap/size). The normal application target compiled; the first all-target check exposed a missing parent-module import used by the multi-theme paint regression test. Added the explicit import in this follow-up; full Windows CI is still required.
 - Added `TopBarPaintContext` and decoupled the Direct2D top-bar paint routine from `DockMonitorPane`. The renderer now accepts only `TopBarPane` plus a read-only snapshot of monitor geometry and the existing backdrop bitmap/size. Runtime painting and the multi-theme paint regression fixture both use the new boundary; backdrop cache ownership and visible rendering behaviour remain unchanged. This is the first concrete seam for moving top-bar monitor state out of the dock pane. Requires fresh Windows MSVC CI.
 - Restored `src/mac_dock.rs` and `src/mac_dock/top_bar_pane.rs` to their exact last successful source versions after the top-bar clock-formatter move caused Windows compiler errors. The rollback commit `32f6c596ec22a3ae14d4f963d0dd841cd7bec151` now passes both Windows `cargo check --locked --all-targets` and the full `cargo test --locked` suite in run [48779772476](https://github.com/sayon-coder/menubar/actions/runs/48779772476). Only this handoff checkpoint was changed after the source restore.

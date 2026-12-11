@@ -505,7 +505,7 @@ impl super::MacDockEngine {
         } else {
             (bar_h_dip * u).round() as i32
         };
-        if self.should_hide_top_bar_for_apps(pane, cfg, bar_reserve_px, pt, got_cursor) {
+        if self.should_hide_top_bar_for_apps(&pane.top_bar, pane.mon_rect, cfg, bar_reserve_px, pt, got_cursor) {
             pane.top_bar.hide();
             return;
         }
@@ -2049,13 +2049,14 @@ impl super::MacDockEngine {
 
     fn should_hide_top_bar_for_apps(
         &self,
-        pane: &DockMonitorPane,
+        top_bar: &TopBarPane,
+        monitor_rect: RECT,
         cfg: &AppConfig,
         bar_h_px: i32,
         pt: POINT,
         got_cursor: bool,
     ) -> bool {
-        if cfg.game_mode_pause && is_fullscreen_game_on_monitor(pane.mon_rect) {
+        if cfg.game_mode_pause && is_fullscreen_game_on_monitor(monitor_rect) {
             return true;
         }
         if self.menu_open || self.top_popover.visible || is_tray_overflow_active() {
@@ -2100,7 +2101,7 @@ impl super::MacDockEngine {
         if !got_vis && unsafe { GetWindowRect(fg, &mut vis_rc).is_err() } {
             return false;
         }
-        let mon = pane.mon_rect;
+        let mon = monitor_rect;
         let overlap_w = vis_rc.right.min(mon.right) - vis_rc.left.max(mon.left);
         let overlap_h = vis_rc.bottom.min(mon.bottom) - vis_rc.top.max(mon.top);
         if overlap_w < 80 || overlap_h < 60 {
@@ -2122,12 +2123,12 @@ impl super::MacDockEngine {
         };
         if traps_titlebar {
             let cursor_in_bar = got_cursor
-                && pane.top_bar.shown
-                && pt.x >= pane.top_bar.win_rect.left
-                && pt.x <= pane.top_bar.win_rect.right
-                && pt.y >= pane.top_bar.win_rect.top
-                && pt.y <= pane.top_bar.win_rect.bottom
-                && pane.top_bar.hovered.is_some();
+                && top_bar.shown
+                && pt.x >= top_bar.win_rect.left
+                && pt.x <= top_bar.win_rect.right
+                && pt.y >= top_bar.win_rect.top
+                && pt.y <= top_bar.win_rect.bottom
+                && top_bar.hovered.is_some();
             if !cursor_in_bar {
                 return true;
             }
