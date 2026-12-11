@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow:
+Latest verified Windows MSVC workflow before the popover pointer-state refactor:
 - Commit: `b6888e290d26559ebb489b22c1139755990edcb4`
 - Workflow run: [48763093560](https://github.com/sayon-coder/menubar/actions/runs/48763093560)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. The current popover pointer-state ownership refactor requires a fresh Windows CI run. No final Windows desktop smoke test has yet been performed.
+The next commit `f0e4e357147df79bfa9ea2b270dfce56416f82c0` failed the Windows compile check because the new screen-point hover helper removed the local `lx` binding still used by brightness and volume drag calculations. This follow-up restores that coordinate; fresh Windows CI is required.
 
 ## Active architecture — do not delete blindly
 
@@ -69,6 +69,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 
 ## Progress in this continuation
 
+- CI follow-up: restored the popover's local X coordinate after `GetCursorPos`. The screen-point helper now owns hover mapping only; brightness/volume drag calculations still receive the same local X as before. The prior compile failure was limited to the two missing `lx` references in those slider branches.
 - Moved Control Center/clock popover pointer-state transitions onto `TopBarPopoverState`: mouse-leave registration, screen-to-popover hover hit-testing, leave/drag reset, press hit-testing and separate brightness/volume drag release. The engine retains the actual brightness/volume changes, rendering and Quick Settings actions, but no longer directly mutates the popover's hover/drag pointer fields in these handlers. This refactor requires Windows CI.
 - Moved top-bar pointer-state transitions onto `TopBarPane`: tracking `WM_MOUSELEAVE`, mapping screen cursor coordinates into top-bar slots, clearing hover/press state, setting a pressed item, and snapshotting clicked/pressed items on release. The shared engine now calls these methods instead of mutating the top bar's pointer fields. Rendering calls and action dispatch order are unchanged. This follow-up requires Windows CI.
 - Removed the remaining portable shortcut resolver call sites after the persisted bottom-dock pin schema and portable shortcut localization were deleted. Shell launch/icon resolution now consumes the supplied path directly; no portable pin path translation remains.

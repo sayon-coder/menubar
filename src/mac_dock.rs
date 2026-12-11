@@ -5265,6 +5265,7 @@ impl MacDockEngine {
             self.top_popover.track_mouse_leave();
             let mut pt = POINT::default();
             if unsafe { GetCursorPos(&mut pt).is_ok() } {
+                let lx = (pt.x - self.top_popover.win_rect.left) as f32;
                 if self.top_popover.dragging_bright {
                     let tr = self.top_popover.layout.bright_track_r;
                     let w = (tr.right - tr.left).max(8.0);
