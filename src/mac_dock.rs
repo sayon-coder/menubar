@@ -18592,8 +18592,23 @@ mod tests {
                 at_bottom: false,
             };
             pane.top_bar.slots = layout_clean_top_bar(pane.top_bar.bar_local, &top_info, 1.0);
+            let top_paint_context = TopBarPaintContext {
+                monitor_rect: pane.mon_rect,
+                backdrop_bitmap: pane.backdrop_bmp.as_ref(),
+                backdrop_size: pane.backdrop_size,
+            };
             let top_ok = unsafe {
-                eng.paint_top_bar_surface(&pane, cw, top_ch, &top_info, &cfg, &pal, 1.0, false)
+                eng.paint_top_bar_surface(
+                    &pane.top_bar,
+                    &top_paint_context,
+                    cw,
+                    top_ch,
+                    &top_info,
+                    &cfg,
+                    &pal,
+                    1.0,
+                    false,
+                )
             };
             assert!(top_ok, "Clean Top Bar paint failed for {:?}", th);
 

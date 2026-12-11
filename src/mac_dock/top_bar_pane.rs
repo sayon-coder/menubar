@@ -180,6 +180,12 @@ impl TopBarPopoverState {
     }
 }
 
+pub(super) struct TopBarPaintContext<'a> {
+    pub(super) monitor_rect: RECT,
+    pub(super) backdrop_bitmap: Option<&'a ID2D1Bitmap>,
+    pub(super) backdrop_size: (u32, u32),
+}
+
 pub(super) struct TopBarPane {
     pub(super) hwnd: HWND,
     pub(super) shell_hook_registered: bool,
@@ -381,7 +387,8 @@ impl super::MacDockEngine {
     #[allow(clippy::too_many_arguments)]
     pub(super) unsafe fn paint_top_bar_surface(
         &self,
-        pane: &DockMonitorPane,
+        top_bar: &TopBarPane,
+        context: &TopBarPaintContext<'_>,
         cw: i32,
         ch: i32,
         info: &CleanTopBarRenderInfo<'_>,
@@ -399,7 +406,7 @@ impl super::MacDockEngine {
             right: cw,
             bottom: ch,
         };
-        if rt.BindDC(pane.top_bar.surface.mem_dc, &rc).is_err() {
+        if rt.BindDC(top_bar.surface.mem_dc, &rc).is_err() {
             return false;
         }
         rt.BeginDraw();
@@ -417,16 +424,16 @@ impl super::MacDockEngine {
                 crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
             );
         let backdrop_ctx = if allow_sw_top_backdrop {
-            pane.backdrop_bmp.as_ref().map(|bmp| DockBackdropCtx {
+            context.backdrop_bitmap.map(|bmp| DockBackdropCtx {
                 bmp: bmp.clone(),
-                bmp_w: pane.backdrop_size.0.max(1) as f32,
-                bmp_h: pane.backdrop_size.1.max(1) as f32,
-                mon_left: pane.mon_rect.left as f32,
-                mon_top: pane.mon_rect.top as f32,
-                mon_w: (pane.mon_rect.right - pane.mon_rect.left).max(1) as f32,
-                mon_h: (pane.mon_rect.bottom - pane.mon_rect.top).max(1) as f32,
-                canvas_left: pane.top_bar.win_rect.left as f32,
-                canvas_top: pane.top_bar.win_rect.top as f32,
+                bmp_w: context.backdrop_size.0.max(1) as f32,
+                bmp_h: context.backdrop_size.1.max(1) as f32,
+                mon_left: context.monitor_rect.left as f32,
+                mon_top: context.monitor_rect.top as f32,
+                mon_w: (context.monitor_rect.right - context.monitor_rect.left).max(1) as f32,
+                mon_h: (context.monitor_rect.bottom - context.monitor_rect.top).max(1) as f32,
+                canvas_left: top_bar.win_rect.left as f32,
+                canvas_top: top_bar.win_rect.top as f32,
             })
         } else {
             None
@@ -448,8 +455,8 @@ impl super::MacDockEngine {
                 &br,
                 tf_b,
                 tf_r,
-                pane.top_bar.bar_local,
-                &pane.top_bar.slots,
+                top_bar.bar_local,
+                &top_bar.slots,
                 info,
                 cfg,
                 pal,
@@ -721,8 +728,23 @@ impl super::MacDockEngine {
             at_bottom,
         };
 
+        let paint_context = TopBarPaintContext {
+            monitor_rect: pane.mon_rect,
+            backdrop_bitmap: pane.backdrop_bmp.as_ref(),
+            backdrop_size: pane.backdrop_size,
+        };
         let ok = unsafe {
-            self.paint_top_bar_surface(pane, cw, ch, &info, cfg, &pal, u, live_hw_blur)
+            self.paint_top_bar_surface(
+                &pane.top_bar,
+                &paint_context,
+                cw,
+                ch,
+                &info,
+                cfg,
+                &pal,
+                u,
+                live_hw_blur,
+            )
         };
         if !ok {
             return;
