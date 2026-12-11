@@ -4966,7 +4966,7 @@ impl MacDockEngine {
             || live_ambient_pane
             || (pane.click_ripple_t < 0.999)
         {
-            self.render_pane(pane, cfg, shelf_rect_f);
+            self.render_pane(pane, monitor_backdrop, cfg, shelf_rect_f);
             pane.dirty_paint = false;
         }
     }
@@ -7619,7 +7619,13 @@ impl MacDockEngine {
         false
     }
 
-    fn render_pane(&mut self, pane: &mut DockMonitorPane, cfg: &AppConfig, shelf_r: D2D_RECT_F) {
+    fn render_pane(
+        &mut self,
+        pane: &mut DockMonitorPane,
+        monitor_backdrop: &mut MonitorBackdropCache,
+        cfg: &AppConfig,
+        shelf_r: D2D_RECT_F,
+    ) {
         if !self.ensure_graphics() {
             return;
         }
