@@ -653,6 +653,33 @@ impl TopBarState {
         self.popover.visible && self.popover.kind == TopBarPopoverKind::ControlCenter
     }
 
+ 
+    pub(super) fn app_name(&self) -> String {
+        let raw = self.fg_full_title.trim();
+        let base = raw.split(" - ").next().unwrap_or(raw).trim();
+        if base.is_empty() {
+            "Desktop".to_string()
+        } else {
+            truncate_title(base, 20)
+        }
+    }
+
+    pub(super) fn menu_hwnd(&self, fallback: HWND) -> HWND {
+        if !self.active_menu_target.0.0.is_null() {
+            self.active_menu_target.0
+        } else {
+            fallback
+        }
+    }
+
+    pub(super) fn menu_mon_rect(&self, fallback: RECT) -> RECT {
+        if self.active_menu_target.1.right > self.active_menu_target.1.left {
+            self.active_menu_target.1
+        } else {
+            fallback
+        }
+    }
+
     pub(super) fn should_hide_for_apps(
         &self,
         top_bar: &TopBarPane,
@@ -875,16 +902,6 @@ impl super::MacDockEngine {
 }
 
 impl super::MacDockEngine {
-    fn top_bar_app_name(&self) -> String {
-        let raw = self.top_bar.fg_full_title.trim();
-        let base = raw.split(" - ").next().unwrap_or(raw).trim();
-        if base.is_empty() {
-            "Desktop".to_string()
-        } else {
-            truncate_title(base, 20)
-        }
-    }
-
     pub(super) fn tick_top_bar_pane(
         &mut self,
         top_bar: &mut TopBarPane,
@@ -966,7 +983,7 @@ impl super::MacDockEngine {
         };
 
         let clock_label = format_top_bar_clock(cfg);
-        let fg_app = self.top_bar_app_name();
+        let fg_app = self.top_bar.app_name();
         let net_is_wifi = !self.top_bar.tray_wifi_name.eq_ignore_ascii_case("ethernet");
         let info_for_layout = CleanTopBarRenderInfo {
             fg_app_name: &fg_app,
@@ -1132,7 +1149,7 @@ impl super::MacDockEngine {
             }
         }
         let clock_label = format_top_bar_clock(cfg);
-        let fg_app = self.top_bar_app_name();
+        let fg_app = self.top_bar.app_name();
         let net_is_wifi = !self.top_bar.tray_wifi_name.eq_ignore_ascii_case("ethernet");
         let info = CleanTopBarRenderInfo {
             fg_app_name: &fg_app,

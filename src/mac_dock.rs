@@ -1855,24 +1855,17 @@ impl MacDockEngine {
     }
 
     fn menu_hwnd(&self) -> HWND {
-        if !self.top_bar.active_menu_target.0.0.is_null() {
-            self.top_bar.active_menu_target.0
-        } else {
-            self.hwnd()
-        }
+        self.top_bar.menu_hwnd(self.hwnd())
     }
 
     fn menu_mon_rect(&self) -> RECT {
-        if self.top_bar.active_menu_target.1.right > self.top_bar.active_menu_target.1.left {
-            self.top_bar.active_menu_target.1
-        } else {
-            self.panes.first().map(|p| p.mon_rect).unwrap_or(RECT {
-                left: 0,
-                top: 0,
-                right: 1920,
-                bottom: 1200,
-            })
-        }
+        let fallback = self.panes.first().map(|p| p.mon_rect).unwrap_or(RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1200,
+        });
+        self.top_bar.menu_mon_rect(fallback)
     }
 
 
