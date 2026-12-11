@@ -831,7 +831,7 @@ impl super::MacDockEngine {
         u: f32,
         live_hw_blur: bool,
     ) -> bool {
-        let Some(ref rt) = self.dc_rt else {
+        let Some(ref rt) = self.graphics.dc_rt else {
             return false;
         };
         let rc = RECT {
@@ -880,12 +880,12 @@ impl super::MacDockEngine {
             .or_else(|| rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok());
         if let (Some(br), Some(tf_b), Some(tf_r)) = (
             br_opt,
-            self.top_bar.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
-            self.top_bar.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
+            self.top_bar.tf_top_bold.as_ref().or(self.graphics.tf_tip.as_ref()),
+            self.top_bar.tf_top_reg.as_ref().or(self.graphics.tf_tip.as_ref()),
         ) {
             draw_clean_top_bar(
                 rt,
-                self.d2d.as_ref(),
+                self.graphics.d2d.as_ref(),
                 &br,
                 tf_b,
                 tf_r,
@@ -1131,7 +1131,7 @@ impl super::MacDockEngine {
         let abgr = clean_acrylic_tint_abgr_for_cfg(cfg, true, cfg.tint_alpha, 100);
         let live_hw_blur = top_bar.backdrop.sync_pills(
             self.hinst,
-            &mut self.liquid_ctx,
+            &mut self.graphics.liquid_ctx,
             top_bar.hwnd,
             &[AcrylicPillRect {
                 screen_rect: screen_bar,
@@ -1142,9 +1142,9 @@ impl super::MacDockEngine {
         );
 
         let pal = effective_menu_bar_palette(cfg);
-        if self.solid_brush.is_none() {
-            if let Some(ref rt) = self.dc_rt {
-                self.solid_brush =
+        if self.graphics.solid_brush.is_none() {
+            if let Some(ref rt) = self.graphics.dc_rt {
+                self.graphics.solid_brush =
                     unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
             }
         }
@@ -1436,7 +1436,7 @@ impl super::MacDockEngine {
         let abgr = clean_acrylic_tint_abgr_for_cfg(cfg, true, cfg.tint_alpha, 100);
         let live_hw = self.top_bar.popover.backdrop.sync_pills(
             self.hinst,
-            &mut self.liquid_ctx,
+            &mut self.graphics.liquid_ctx,
             self.top_bar.popover.hwnd,
             &[AcrylicPillRect {
                 screen_rect: screen_panel,
@@ -1519,13 +1519,13 @@ impl super::MacDockEngine {
             hovered: self.top_bar.popover.hovered,
         };
 
-        if self.solid_brush.is_none() {
-            if let Some(ref rt) = self.dc_rt {
-                self.solid_brush =
+        if self.graphics.solid_brush.is_none() {
+            if let Some(ref rt) = self.graphics.dc_rt {
+                self.graphics.solid_brush =
                     unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
             }
         }
-        let Some(ref rt) = self.dc_rt else {
+        let Some(ref rt) = self.graphics.dc_rt else {
             return;
         };
         let rc = RECT { left: 0, top: 0, right: cw, bottom: ch };
@@ -1560,17 +1560,17 @@ impl super::MacDockEngine {
             };
             let _guard = bind_active_dock_backdrop_full(fallback_ctx, live_hw, cfg.tint_alpha, 100);
             if let (Some(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
-                self.solid_brush.clone(),
-                self.top_bar.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
-                self.top_bar.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
+                self.graphics.solid_brush.clone(),
+                self.top_bar.tf_top_bold.as_ref().or(self.graphics.tf_tip.as_ref()),
+                self.top_bar.tf_top_reg.as_ref().or(self.graphics.tf_tip.as_ref()),
                 self.top_bar.tf_pop_left
                     .as_ref()
-                    .or(self.tf_left.as_ref())
-                    .or(self.tf_tip.as_ref()),
+                    .or(self.graphics.tf_left.as_ref())
+                    .or(self.graphics.tf_tip.as_ref()),
             ) {
                 draw_top_bar_popover(
                     rt,
-                    self.d2d.as_ref(),
+                    self.graphics.d2d.as_ref(),
                     &br,
                     tf_b,
                     tf_r,

@@ -1007,9 +1007,10 @@ struct PinnedDragState {
     dragging: bool,
 }
 
-pub struct MacDockEngine {
-    hinst: HINSTANCE,
-    shell_hook_msg: u32,
+/// Graphics resources shared by the retained dock renderer and the extracted top menu bar.
+/// The context centralizes shared factories, render-target state and reusable text resources so
+/// an independent MenuBarEngine can later receive this context without inheriting dock state.
+struct SharedGraphicsContext {
     d2d: Option<ID2D1Factory>,
     dw: Option<IDWriteFactory>,
     wic: Option<IWICImagingFactory>,
@@ -1028,6 +1029,37 @@ pub struct MacDockEngine {
     tf_tray: Option<IDWriteTextFormat>,
     tf_tray_key: (u16, u16),
     liquid_ctx: LiquidBackdropContext,
+}
+
+impl SharedGraphicsContext {
+    fn new() -> Self {
+        Self {
+            d2d: None,
+            dw: None,
+            wic: None,
+            dc_rt: None,
+            solid_brush: None,
+            tf_tip: None,
+            tf_left: None,
+            tf_left_key: (0, 0),
+            tf_clock: None,
+            tf_clock_key: (0, 0, 0),
+            tf_clock_fit: None,
+            tf_clock_fit_key: (0, 0, 0),
+            tf_input: None,
+            tf_input_sub: None,
+            tf_mono: None,
+            tf_tray: None,
+            tf_tray_key: (0, 0),
+            liquid_ctx: LiquidBackdropContext::new(),
+        }
+    }
+}
+
+pub struct MacDockEngine {
+    hinst: HINSTANCE,
+    shell_hook_msg: u32,
+    graphics: SharedGraphicsContext,
     icon_cache: HashMap<String, Option<ID2D1Bitmap>>,
     icon_placeholder_cache: HashMap<String, Option<ID2D1Bitmap>>,
     icon_in_flight: HashSet<String>,
@@ -1336,24 +1368,7 @@ impl MacDockEngine {
         Self {
             hinst,
             shell_hook_msg: unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) },
-            d2d: None,
-            dw: None,
-            wic: None,
-            dc_rt: None,
-            solid_brush: None,
-            tf_tip: None,
-            tf_left: None,
-            tf_left_key: (0, 0),
-            tf_clock: None,
-            tf_clock_key: (0, 0, 0),
-            tf_clock_fit: None,
-            tf_clock_fit_key: (0, 0, 0),
-            tf_input: None,
-            tf_input_sub: None,
-            tf_mono: None,
-            tf_tray: None,
-            tf_tray_key: (0, 0),
-            liquid_ctx: LiquidBackdropContext::new(),
+            graphics: SharedGraphicsContext::new(),
             icon_cache: HashMap::new(),
             icon_placeholder_cache: HashMap::new(),
             icon_in_flight: HashSet::new(),
@@ -1755,7 +1770,7 @@ impl MacDockEngine {
             self.icon_in_flight.remove(&item.cache_key);
             self.icon_placeholder_cache.remove(&item.cache_key);
             let bmp = item.pbgra.and_then(|(w, h, buf)| {
-                self.dc_rt.as_ref().and_then(|rt| unsafe {
+                self.graphics.dc_rt.as_ref().and_then(|rt| unsafe {
                     rt.CreateBitmap(
                         D2D_SIZE_U { width: w, height: h },
                         Some(buf.as_ptr() as *const c_void),
@@ -2167,22 +2182,22 @@ impl MacDockEngine {
 
     fn ensure_graphics(&mut self) -> bool {
         unsafe {
-            if self.d2d.is_none() {
-                self.d2d = D2D1CreateFactory::<ID2D1Factory>(
+            if self.graphics.d2d.is_none() {
+                self.graphics.d2d = D2D1CreateFactory::<ID2D1Factory>(
                     D2D1_FACTORY_TYPE_SINGLE_THREADED,
                     None,
                 )
                 .ok();
             }
-            if self.dw.is_none() {
-                self.dw = DWriteCreateFactory::<IDWriteFactory>(DWRITE_FACTORY_TYPE_SHARED).ok();
+            if self.graphics.dw.is_none() {
+                self.graphics.dw = DWriteCreateFactory::<IDWriteFactory>(DWRITE_FACTORY_TYPE_SHARED).ok();
             }
-            if self.wic.is_none() {
-                self.wic =
+            if self.graphics.wic.is_none() {
+                self.graphics.wic =
                     CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok();
             }
-            if self.tf_tip.is_none() {
-                if let Some(ref dw) = self.dw {
+            if self.graphics.tf_tip.is_none() {
+                if let Some(ref dw) = self.graphics.dw {
                     if let Ok(tf) = dw.CreateTextFormat(
                         w!("Segoe UI Variable Text"),
                         None,
@@ -2194,7 +2209,7 @@ impl MacDockEngine {
                     ) {
                         let _ = tf.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                         let _ = tf.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-                        self.tf_tip = Some(tf);
+                        self.graphics.tf_tip = Some(tf);
                     }
                     if let Ok(tfl) = dw.CreateTextFormat(
                         w!("Segoe UI Variable Text"),
@@ -2208,7 +2223,7 @@ impl MacDockEngine {
                         let _ = tfl.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                         let _ = tfl.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         let _ = tfl.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        self.tf_left = Some(tfl);
+                        self.graphics.tf_left = Some(tfl);
                     }
                     if let Ok(tfm) = dw.CreateTextFormat(
                         w!("Consolas"),
@@ -2222,7 +2237,7 @@ impl MacDockEngine {
                         let _ = tfm.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                         let _ = tfm.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         let _ = tfm.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        self.tf_mono = Some(tfm);
+                        self.graphics.tf_mono = Some(tfm);
                     }
                     if let Ok(tfb) = dw.CreateTextFormat(
                         w!("Segoe UI Variable Text"),
@@ -2268,8 +2283,8 @@ impl MacDockEngine {
                     }
                 }
             }
-            if self.dc_rt.is_none() {
-                if let Some(ref d2d) = self.d2d {
+            if self.graphics.dc_rt.is_none() {
+                if let Some(ref d2d) = self.graphics.d2d {
                     let props = D2D1_RENDER_TARGET_PROPERTIES {
                         r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE,
                         pixelFormat: D2D1_PIXEL_FORMAT {
@@ -2281,10 +2296,10 @@ impl MacDockEngine {
                         usage: D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
                         ..Default::default()
                     };
-                    self.dc_rt = d2d.CreateDCRenderTarget(&props).ok();
+                    self.graphics.dc_rt = d2d.CreateDCRenderTarget(&props).ok();
                 }
             }
-            self.d2d.is_some() && self.dc_rt.is_some()
+            self.graphics.d2d.is_some() && self.graphics.dc_rt.is_some()
         }
     }
 
@@ -2437,11 +2452,11 @@ impl MacDockEngine {
         }
         self.icon_cache.clear();
         self.proc_cache.clear();
-        self.solid_brush = None;
-        if let Some(ref rt) = self.dc_rt {
+        self.graphics.solid_brush = None;
+        if let Some(ref rt) = self.graphics.dc_rt {
             crate::dock_themes::evict_luxury_hud_rt(rt);
         }
-        self.dc_rt = None;
+        self.graphics.dc_rt = None;
         self.slots.clear();
         self.slot_keys.clear();
         self.bounce_until.clear();
@@ -2457,24 +2472,24 @@ impl MacDockEngine {
         self.icon_in_flight.clear();
         self.disable();
         self.lnk_target_cache.clear();
-        self.tf_tip = None;
-        self.tf_left = None;
-        self.tf_left_key = (0, 0);
-        self.tf_clock = None;
-        self.tf_clock_key = (0, 0, 0);
-        self.tf_clock_fit = None;
-        self.tf_clock_fit_key = (0, 0, 0);
-        self.tf_input = None;
-        self.tf_input_sub = None;
-        self.tf_mono = None;
-        self.tf_tray = None;
-        self.tf_tray_key = (0, 0);
+        self.graphics.tf_tip = None;
+        self.graphics.tf_left = None;
+        self.graphics.tf_left_key = (0, 0);
+        self.graphics.tf_clock = None;
+        self.graphics.tf_clock_key = (0, 0, 0);
+        self.graphics.tf_clock_fit = None;
+        self.graphics.tf_clock_fit_key = (0, 0, 0);
+        self.graphics.tf_input = None;
+        self.graphics.tf_input_sub = None;
+        self.graphics.tf_mono = None;
+        self.graphics.tf_tray = None;
+        self.graphics.tf_tray_key = (0, 0);
         self.top_bar.tf_top_bold = None;
         self.top_bar.tf_top_reg = None;
         self.top_bar.tf_pop_left = None;
-        self.d2d = None;
-        self.dw = None;
-        self.wic = None;
+        self.graphics.d2d = None;
+        self.graphics.dw = None;
+        self.graphics.wic = None;
     }
 
     pub fn sync(&mut self, cfg: &AppConfig) {
@@ -7079,7 +7094,7 @@ impl MacDockEngine {
                 if self.icon_placeholder_cache.len() >= 32 {
                     self.icon_placeholder_cache.clear();
                 }
-                if let (Some(wic), Some(rt)) = (self.wic.as_ref(), self.dc_rt.as_ref()) {
+                if let (Some(wic), Some(rt)) = (self.graphics.wic.as_ref(), self.graphics.dc_rt.as_ref()) {
                     let w0 = match &slot {
                         DockSlotKind::PinnedApp { windows, .. }
                         | DockSlotKind::RunningApp { windows, .. } => windows.first(),
@@ -7102,7 +7117,7 @@ impl MacDockEngine {
             return None;
         }
 
-        let (wic, rt) = match (self.wic.as_ref(), self.dc_rt.as_ref()) {
+        let (wic, rt) = match (self.graphics.wic.as_ref(), self.graphics.dc_rt.as_ref()) {
             (Some(w), Some(r)) => (w, r),
             _ => return None,
         };
@@ -7181,7 +7196,7 @@ impl MacDockEngine {
         if !cfg.tb_theme.uses_clean_dock_architecture() && !cfg.is_clean_top_bar_active() {
             return;
         }
-        let Some(ref rt) = self.dc_rt else {
+        let Some(ref rt) = self.graphics.dc_rt else {
             return;
         };
         let mon_w = (monitor_rect.right - monitor_rect.left).max(64) as u32;
@@ -7341,12 +7356,12 @@ impl MacDockEngine {
             cfg.w_clock.font_scale_pct.clamp(75, 135),
             dpi_q100,
         );
-        let labels_ready = self.tf_left.is_some() && self.tf_tip.is_some() && self.tf_left_key == key;
-        let clock_ready = self.tf_clock.is_some() && self.tf_clock_key == clock_key;
+        let labels_ready = self.graphics.tf_left.is_some() && self.graphics.tf_tip.is_some() && self.graphics.tf_left_key == key;
+        let clock_ready = self.graphics.tf_clock.is_some() && self.graphics.tf_clock_key == clock_key;
         if labels_ready && clock_ready {
             return;
         }
-        let Some(ref dw) = self.dw else {
+        let Some(ref dw) = self.graphics.dw else {
             return;
         };
         let dpi_f = dpi_q100 as f32 / 100.0;
@@ -7368,7 +7383,7 @@ impl MacDockEngine {
                     let _ = tft.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tft.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tft.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_tip = Some(tft);
+                    self.graphics.tf_tip = Some(tft);
                 }
                 if let Ok(tfl) = dw.CreateTextFormat(
                     w!("Segoe UI Variable Text"),
@@ -7382,7 +7397,7 @@ impl MacDockEngine {
                     let _ = tfl.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                     let _ = tfl.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfl.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_left = Some(tfl);
+                    self.graphics.tf_left = Some(tfl);
                 }
                 if let Ok(tfm) = dw.CreateTextFormat(
                     w!("Consolas"),
@@ -7396,7 +7411,7 @@ impl MacDockEngine {
                     let _ = tfm.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tfm.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfm.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_mono = Some(tfm);
+                    self.graphics.tf_mono = Some(tfm);
                 }
                 if let Ok(tfb) = dw.CreateTextFormat(
                     w!("Segoe UI Variable Text"),
@@ -7440,7 +7455,7 @@ impl MacDockEngine {
                     let _ = tfp.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
                     self.top_bar.tf_pop_left = Some(tfp);
                 }
-                self.tf_left_key = key;
+                self.graphics.tf_left_key = key;
             }
             if !clock_ready {
                 if let Ok(tfc) = dw.CreateTextFormat(
@@ -7455,7 +7470,7 @@ impl MacDockEngine {
                     let _ = tfc.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tfc.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfc.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_clock = Some(tfc);
+                    self.graphics.tf_clock = Some(tfc);
                 }
                 let input_px = (clock_px * 0.88).clamp(8.5, 28.0);
                 if let Ok(tfi) = dw.CreateTextFormat(
@@ -7470,7 +7485,7 @@ impl MacDockEngine {
                     let _ = tfi.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tfi.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfi.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_input = Some(tfi);
+                    self.graphics.tf_input = Some(tfi);
                 }
                 let input_sub_px = (clock_px * 0.72).clamp(7.5, 22.0);
                 if let Ok(tfis) = dw.CreateTextFormat(
@@ -7485,9 +7500,9 @@ impl MacDockEngine {
                     let _ = tfis.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tfis.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfis.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_input_sub = Some(tfis);
+                    self.graphics.tf_input_sub = Some(tfis);
                 }
-                self.tf_clock_key = clock_key;
+                self.graphics.tf_clock_key = clock_key;
             }
         }
     }
@@ -7500,7 +7515,7 @@ impl MacDockEngine {
         is_vertical: bool,
         u: f32,
     ) {
-        let Some(ref dw) = self.dw else {
+        let Some(ref dw) = self.graphics.dw else {
             return;
         };
         let col_w = if is_vertical {
@@ -7516,7 +7531,7 @@ impl MacDockEngine {
         };
         let tray_px = max_w_px.min(max_h_px).clamp(8.5 * u, 13.5 * u);
         let key = ((tray_px * 10.0).round() as u16, (u * 100.0).round() as u16);
-        if self.tf_tray.is_some() && self.tf_tray_key == key {
+        if self.graphics.tf_tray.is_some() && self.graphics.tf_tray_key == key {
             return;
         }
         unsafe {
@@ -7532,8 +7547,8 @@ impl MacDockEngine {
                 let _ = tf.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                 let _ = tf.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                 let _ = tf.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                self.tf_tray = Some(tf);
-                self.tf_tray_key = key;
+                self.graphics.tf_tray = Some(tf);
+                self.graphics.tf_tray_key = key;
             }
         }
     }
@@ -7548,7 +7563,7 @@ impl MacDockEngine {
         if clamped_fit >= cfg.mac_dock_icon_size.clamp(24, 96) {
             return false;
         }
-        let Some(ref dw) = self.dw else {
+        let Some(ref dw) = self.graphics.dw else {
             return false;
         };
         let key = (
@@ -7556,7 +7571,7 @@ impl MacDockEngine {
             cfg.w_clock.font_scale_pct.clamp(75, 135),
             (dpi_f * 100.0).round() as u16,
         );
-        if self.tf_clock_fit.is_some() && self.tf_clock_fit_key == key {
+        if self.graphics.tf_clock_fit.is_some() && self.graphics.tf_clock_fit_key == key {
             return true;
         }
         let mut fit_cfg = cfg.clone();
@@ -7575,8 +7590,8 @@ impl MacDockEngine {
                 let _ = tfc.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                 let _ = tfc.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                 let _ = tfc.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                self.tf_clock_fit = Some(tfc);
-                self.tf_clock_fit_key = key;
+                self.graphics.tf_clock_fit = Some(tfc);
+                self.graphics.tf_clock_fit_key = key;
                 return true;
             }
         }
@@ -7645,7 +7660,7 @@ impl MacDockEngine {
             && !cfg.is_dock_all_elements_off()
             && shelf_card_pct > 20
             && !pane.hwnd.0.is_null()
-            && self.liquid_ctx.ensure_init()
+            && self.graphics.liquid_ctx.ensure_init()
         {
             let blur_style = match cfg.surface_mode {
                 crate::config::SurfaceMode::Blur if shelf_card_pct <= 55 => {
@@ -7675,9 +7690,9 @@ impl MacDockEngine {
             .collect();
         let pal = effective_menu_bar_palette(cfg);
 
-        if self.solid_brush.is_none() {
-            if let Some(ref rt) = self.dc_rt {
-                self.solid_brush = unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
+        if self.graphics.solid_brush.is_none() {
+            if let Some(ref rt) = self.graphics.dc_rt {
+                self.graphics.solid_brush = unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
             }
         }
         let ok = unsafe {
@@ -7695,12 +7710,12 @@ impl MacDockEngine {
             )
         };
         if !ok {
-            if let Some(ref rt) = self.dc_rt {
+            if let Some(ref rt) = self.graphics.dc_rt {
                     crate::dock_themes::evict_luxury_hud_rt(rt);
             }
             monitor_backdrop.bitmap = None;
-            self.solid_brush = None;
-            self.dc_rt = None;
+            self.graphics.solid_brush = None;
+            self.graphics.dc_rt = None;
             self.icon_cache.clear();
             self.icon_placeholder_cache.clear();
             return;
@@ -7717,7 +7732,7 @@ impl MacDockEngine {
             live_hw_blur = if let Some((abgr, blur_style)) = hw_blur_params {
                 pane.liquid_backdrop.sync_pills_styled(
                     self.hinst,
-                    &mut self.liquid_ctx,
+                    &mut self.graphics.liquid_ctx,
                     pane.hwnd,
                     &acrylic_pills,
                     abgr,
@@ -7759,7 +7774,7 @@ impl MacDockEngine {
                 live_hw_blur = if let Some((abgr, blur_style)) = hw_blur_params {
                     pane.liquid_backdrop.sync_pills_styled(
                         self.hinst,
-                        &mut self.liquid_ctx,
+                        &mut self.graphics.liquid_ctx,
                         pane.hwnd,
                         &acrylic_pills,
                         abgr,
@@ -7819,7 +7834,7 @@ impl MacDockEngine {
         u: f32,
         live_hw_blur: bool,
     ) -> bool {
-        let Some(ref rt) = self.dc_rt else {
+        let Some(ref rt) = self.graphics.dc_rt else {
             return false;
         };
         let rc = RECT {
@@ -7937,7 +7952,7 @@ impl MacDockEngine {
                     );
                 } else {
                     let filled = if use_chamfer {
-                        if let Some(f) = self.d2d.as_ref() {
+                        if let Some(f) = self.graphics.d2d.as_ref() {
                             if let Some(geo) = chamfer_geo(f, wing_r, 8.0 * u) {
                                 br.SetColor(&dt_rgba(
                                     hud_spec.bg_bot.0,
@@ -8007,7 +8022,7 @@ impl MacDockEngine {
                     },
                     &br,
                 );
-                if let Some(ref tfm) = self.tf_mono {
+                if let Some(ref tfm) = self.graphics.tf_mono {
                     br.SetColor(&rgba(pal.text_primary.0, pal.text_primary.1, pal.text_primary.2, 0.96));
                     let text_r = D2D_RECT_F {
                         left: wing_r.left + 19.0 * u,
@@ -8037,7 +8052,7 @@ impl MacDockEngine {
                     tray_cfg.w_shelf.custom_bg_rgb = cfg.w_tray.custom_bg_rgb;
                     draw_dock_shelf_and_art_with_ripple(
                         rt,
-                        self.d2d.as_ref(),
+                        self.graphics.d2d.as_ref(),
                         &br,
                         island_r,
                         &tray_cfg,
@@ -8053,7 +8068,7 @@ impl MacDockEngine {
                 } else {
                     draw_dock_shelf_and_art_with_ripple(
                         rt,
-                        self.d2d.as_ref(),
+                        self.graphics.d2d.as_ref(),
                         &br,
                         island_r,
                         cfg,
@@ -8086,7 +8101,7 @@ impl MacDockEngine {
                 }).unwrap_or(false);
                 draw_unified_floating_tray_capsule(
                     rt,
-                    self.d2d.as_ref(),
+                    self.graphics.d2d.as_ref(),
                     &br,
                     u_rect,
                     cfg.tb_theme,
@@ -8425,7 +8440,7 @@ impl MacDockEngine {
                 } else {
                     draw_dock_slot_fx_styled(
                         rt,
-                        self.d2d.as_ref(),
+                        self.graphics.d2d.as_ref(),
                         &br,
                         item.slot_rect,
                         item.center_x,
@@ -8484,7 +8499,7 @@ impl MacDockEngine {
 
                 let draw_inline_text = |text: &str, alpha: f32| {
                     if alpha > 0.04 && !text.is_empty() {
-                        if let Some(ref tfl) = self.tf_left {
+                        if let Some(ref tfl) = self.graphics.tf_left {
                             br.SetColor(&rgba(
                                 shelf_fg.0,
                                 shelf_fg.1,
@@ -8564,8 +8579,8 @@ impl MacDockEngine {
                         draw_input_indicator_badge(
                             rt,
                             &br,
-                            self.tf_input.as_ref().or(self.tf_clock.as_ref()).or(self.tf_mono.as_ref()),
-                            self.tf_input_sub.as_ref().or(self.tf_mono.as_ref()),
+                            self.graphics.tf_input.as_ref().or(self.graphics.tf_clock.as_ref()).or(self.graphics.tf_mono.as_ref()),
+                            self.graphics.tf_input_sub.as_ref().or(self.graphics.tf_mono.as_ref()),
                             item.slot_rect,
                             tag,
                             tray_fg,
@@ -8582,9 +8597,9 @@ impl MacDockEngine {
                             || self.top_bar.tray_anim.vol_badge_ttl > 0.01;
                         draw_tray_cluster(
                             rt,
-                            self.d2d.as_ref(),
+                            self.graphics.d2d.as_ref(),
                             &br,
-                            self.tf_tray.as_ref().or(self.tf_mono.as_ref()),
+                            self.graphics.tf_tray.as_ref().or(self.graphics.tf_mono.as_ref()),
                             item.slot_rect,
                             self.top_bar.tray_vol_pct,
                             self.top_bar.tray_vol_muted,
@@ -8617,7 +8632,7 @@ impl MacDockEngine {
                             },
                             &br,
                         );
-                        if let Some(ref tfl) = self.tf_left {
+                        if let Some(ref tfl) = self.graphics.tf_left {
                             br.SetColor(&rgba(shelf_fg.0, shelf_fg.1, shelf_fg.2, 0.94));
                             let tr = D2D_RECT_F {
                                 left: item.slot_rect.left + 21.0 * u,
@@ -8683,8 +8698,8 @@ impl MacDockEngine {
                             .clamp(24.0, 96.0) as u8;
                         let use_fit = clk_fit < 0.96
                             && !is_vertical
-                            && self.tf_clock_fit.is_some()
-                            && self.tf_clock_fit_key.0 == fit_sz;
+                            && self.graphics.tf_clock_fit.is_some()
+                            && self.graphics.tf_clock_fit_key.0 == fit_sz;
                         let fit_cfg_owned = if use_fit {
                             let mut c = cfg.clone();
                             c.mac_dock_icon_size = fit_sz;
@@ -8694,9 +8709,9 @@ impl MacDockEngine {
                         };
                         let eff_clk_cfg = fit_cfg_owned.as_ref().unwrap_or(cfg);
                         let clock_tf = if use_fit {
-                            self.tf_clock_fit.as_ref().or(self.tf_clock.as_ref()).or(self.tf_mono.as_ref())
+                            self.graphics.tf_clock_fit.as_ref().or(self.graphics.tf_clock.as_ref()).or(self.graphics.tf_mono.as_ref())
                         } else {
-                            self.tf_clock.as_ref().or(self.tf_mono.as_ref())
+                            self.graphics.tf_clock.as_ref().or(self.graphics.tf_mono.as_ref())
                         };
                         rt.PushAxisAlignedClip(&item.slot_rect, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                         draw_dock_clock_module(
@@ -8961,14 +8976,14 @@ impl MacDockEngine {
         ch: f32,
         u: f32,
     ) {
-        let Some(ref tf) = self.tf_tip else {
+        let Some(ref tf) = self.graphics.tf_tip else {
             return;
         };
         let edge = cfg.mac_dock_edge;
-        let fs = if self.tf_left_key.0 == 0 {
+        let fs = if self.graphics.tf_left_key.0 == 0 {
             12.0
         } else {
-            self.tf_left_key.0.clamp(10, 20) as f32
+            self.graphics.tf_left_key.0.clamp(10, 20) as f32
         };
         let char_w = (fs * 0.60) * u;
         let pad_x = (16.0 + (fs - 10.0) * 0.9) * u;
@@ -13312,10 +13327,10 @@ impl TrayOverflowBackdrop {
     }
 
     unsafe fn ensure_text_formats(&mut self, u: f32) {
-        if (self.last_tf_u - u).abs() < 0.02 && self.tf_tip.is_some() && self.tf_badge.is_some() {
+        if (self.last_tf_u - u).abs() < 0.02 && self.graphics.tf_tip.is_some() && self.tf_badge.is_some() {
             return;
         }
-        let Some(ref dw) = self.dw else { return };
+        let Some(ref dw) = self.graphics.dw else { return };
         let tip_sz = (11.5 * u).clamp(11.0, 44.0);
         let badge_sz = (11.0 * u).clamp(10.0, 40.0);
         if let Ok(tf) = dw
@@ -13343,7 +13358,7 @@ impl TrayOverflowBackdrop {
             let _ = tf.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             let _ = tf.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             let _ = tf.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-            self.tf_tip = Some(tf);
+            self.graphics.tf_tip = Some(tf);
         }
         if let Ok(tf_b) = dw.CreateTextFormat(
             w!("Segoe UI"),
@@ -13384,7 +13399,7 @@ impl TrayOverflowBackdrop {
         u: f32,
     ) {
         self.sprites.clear();
-        let Some(ref rt) = self.dc_rt else { return };
+        let Some(ref rt) = self.graphics.dc_rt else { return };
         let cap_ok = !self.last_items.is_empty()
             && self.capture_dib.ensure_size(ov_w.max(16), ov_h.max(16))
             && {
@@ -13452,7 +13467,7 @@ impl TrayOverflowBackdrop {
         if !self.dib.ensure_size(win_w, win_h) {
             return false;
         }
-        let Some(ref rt) = self.dc_rt else {
+        let Some(ref rt) = self.graphics.dc_rt else {
             return false;
         };
         let bind_rc = RECT {
@@ -13614,7 +13629,7 @@ impl TrayOverflowBackdrop {
             if let (Some(slot_rc), Some(item), Some(ref tf)) = (
                 layout.slot_rects_local.get(hi),
                 self.last_items.get(hi),
-                &self.tf_tip,
+                &self.graphics.tf_tip,
             ) {
                 let label = item.name.trim();
                 if !label.is_empty() {
