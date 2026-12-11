@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `613c06d4e75d19adcbf6edc24bf10996209e7fca`
-- Workflow run: [48766246322](https://github.com/sayon-coder/menubar/actions/runs/48766246322)
+- Commit: `3a0b2b05e3eff778792283315255e9738fc52323`
+- Workflow run: [48772244688](https://github.com/sayon-coder/menubar/actions/runs/48772244688)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests only. The TopBarPane module extraction in the next commit requires its own Windows CI run. No interactive Windows smoke test has yet been performed.
+This verifies compilation and automated tests only. The follow-up top-bar renderer extraction requires its own Windows CI run. No interactive Windows smoke test has yet been performed.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -76,6 +76,7 @@ This verifies compilation and automated tests only. The TopBarPane module extrac
 ## Progress in this continuation
 
 - Extracted the complete `TopBarPane` state and lifecycle implementation from `src/mac_dock.rs` into `src/mac_dock/top_bar_pane.rs`. The module now owns the top-bar HWND, ShellHook registration, Direct2D surface, acrylic backdrop, geometry, slots, hover/press state, hit testing, mouse-leave tracking and destruction. The shared `MacDockEngine` still owns per-monitor coordination and top-bar rendering/input action dispatch; this is a module boundary, not yet a standalone engine. No rendering or interaction behaviour was intentionally changed. Requires fresh Windows CI.
+- Moved the top-bar Direct2D paint routine into the `top_bar_pane.rs` module as an inherent `MacDockEngine` extension. It continues to use the shared Direct2D target, text formats and brush owned by the engine, while keeping the bar's draw routine beside its dedicated pane state. This is source separation only; drawing order, backdrop binding and slot rendering are unchanged. Requires fresh Windows CI.
 - Verified base before this extraction: commit `613c06d4e75d19adcbf6edc24bf10996209e7fca`, Windows run [48766246322](https://github.com/sayon-coder/menubar/actions/runs/48766246322), with all-target compile and the full test suite passing.
 
 - Menu Bar Edition now resolves only the foreground window when refreshing the active-app label. It no longer polls the Recycle Bin, enumerates every visible top-level window, constructs a full `WinEntry` inventory, or retains dock flashing state. A new foreground-only resolver preserves the existing shell/AUMID and ApplicationFrameHost child-resolution rules; the shared title formatter keeps identical menu-bar label formatting. Battery status polling remains because the top bar displays it. Added a regression test for the title formatter. This performance change requires fresh Windows CI.
@@ -138,7 +139,7 @@ This verifies compilation and automated tests only. The TopBarPane module extrac
 ## Remaining work — recommended order
 
 1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle, selectable hover/click animation modes, dock auto-hide modes, Explorer pin sync, Taskband pin discovery and persisted bottom-dock pin keys are now removed. The in-memory legacy pin vector remains only to compile the dormant dock handlers until engine extraction. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
-2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Per-monitor top-bar state, lifecycle, pointer handling and WndProc routing are separated from dock input paths. In Menu Bar Edition, dormant bottom-dock HWND creation is skipped; the primary top-bar HWND receives ShellHook notifications; refreshes now query only the foreground window rather than enumerating all visible app windows or polling the Recycle Bin. Next remove remaining bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The `menu_bar_only` fast path has more source separation, but the shared engine and legacy dock renderer are not fully extracted yet.
+2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are removed. `TopBarPane` state/lifecycle and the top-bar Direct2D paint routine now live in `src/mac_dock/top_bar_pane.rs`. Top-bar pointer handling and WndProc routing are distinct from dock input paths; in Menu Bar Edition, dormant bottom-dock HWND creation is skipped, the primary top-bar HWND receives ShellHook notifications, and active-app refreshes query only the foreground window. Next move top-bar layout/tick/input coordination and per-monitor ownership behind a dedicated engine boundary. Then remove remaining bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, hit testing and popovers/Quick Settings. The shared `MacDockEngine` and legacy dock renderer are not fully extracted yet.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Native taskbar mode scheduling, auto-hide and hide/peek APIs are removed. Keep the small Drop recovery guard, top-bar work-area reservations, emergency restoration, watchdog and clean shutdown. This helper is now trimmed to its recovery/work-area responsibilities.
 5. **Reduce `AppConfig` to the AutumnBar schema.** Remove dead dock pin/layout/thumbnail/animation and old native taskbar settings. Keep backward-compatible reading/migration so existing users do not lose working settings. Keep the existing data directory.
