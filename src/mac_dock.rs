@@ -1225,6 +1225,64 @@ impl TopBarPopoverState {
         None
     }
 
+    fn track_mouse_leave(&mut self) {
+        if self.tracking_leave || self.hwnd.0.is_null() {
+            return;
+        }
+        let mut tme = TRACKMOUSEEVENT {
+            cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+            dwFlags: TME_LEAVE,
+            hwndTrack: self.hwnd,
+            dwHoverTime: 0,
+        };
+        unsafe {
+            if TrackMouseEvent(&mut tme).is_ok() {
+                self.tracking_leave = true;
+            }
+        }
+    }
+
+    fn update_hover_from_screen_point(&mut self, pt: POINT) -> bool {
+        let lx = (pt.x - self.win_rect.left) as f32;
+        let ly = (pt.y - self.win_rect.top) as f32;
+        let next = self.hit_at(lx, ly);
+        if next == self.hovered {
+            return false;
+        }
+        self.hovered = next;
+        true
+    }
+
+    fn clear_pointer_state(&mut self) -> bool {
+        self.tracking_leave = false;
+        self.dragging_vol = false;
+        self.dragging_bright = false;
+        self.hovered.take().is_some()
+    }
+
+    fn press_at(&mut self, lx: f32, ly: f32) -> Option<TopBarPopoverHit> {
+        let hit = self.hit_at(lx, ly);
+        self.hovered = hit;
+        if hit == Some(TopBarPopoverHit::BrightnessTrack) {
+            self.dragging_bright = true;
+        } else if hit == Some(TopBarPopoverHit::VolumeTrack) {
+            self.dragging_vol = true;
+        }
+        hit
+    }
+
+    fn take_brightness_drag(&mut self) -> bool {
+        let was_dragging = self.dragging_bright;
+        self.dragging_bright = false;
+        was_dragging
+    }
+
+    fn take_volume_drag(&mut self) -> bool {
+        let was_dragging = self.dragging_vol;
+        self.dragging_vol = false;
+        was_dragging
+    }
+
     fn hide(&mut self) {
         self.backdrop.hide();
         if self.visible && !self.hwnd.0.is_null() {
@@ -5204,23 +5262,9 @@ impl MacDockEngine {
 
     pub fn handle_mouse_move(&mut self, hwnd: HWND, cfg: &AppConfig) -> MacDockAction {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
-            if !self.top_popover.tracking_leave {
-                let mut tme = TRACKMOUSEEVENT {
-                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
-                    dwFlags: TME_LEAVE,
-                    hwndTrack: hwnd,
-                    dwHoverTime: 0,
-                };
-                unsafe {
-                    if TrackMouseEvent(&mut tme).is_ok() {
-                        self.top_popover.tracking_leave = true;
-                    }
-                }
-            }
+            self.top_popover.track_mouse_leave();
             let mut pt = POINT::default();
             if unsafe { GetCursorPos(&mut pt).is_ok() } {
-                let lx = (pt.x - self.top_popover.win_rect.left) as f32;
-                let ly = (pt.y - self.top_popover.win_rect.top) as f32;
                 if self.top_popover.dragging_bright {
                     let tr = self.top_popover.layout.bright_track_r;
                     let w = (tr.right - tr.left).max(8.0);
@@ -5249,9 +5293,7 @@ impl MacDockEngine {
                     }
                     return MacDockAction::None;
                 }
-                let next_hov = self.top_popover.hit_at(lx, ly);
-                if next_hov != self.top_popover.hovered {
-                    self.top_popover.hovered = next_hov;
+                if self.top_popover.update_hover_from_screen_point(pt) {
                     self.render_top_popover(cfg);
                 }
             }
@@ -5380,10 +5422,7 @@ impl MacDockEngine {
 
     pub fn handle_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
-            self.top_popover.tracking_leave = false;
-            self.top_popover.dragging_vol = false;
-            self.top_popover.dragging_bright = false;
-            if self.top_popover.hovered.take().is_some() {
+            if self.top_popover.clear_pointer_state() {
                 self.render_top_popover(cfg);
             }
             return;
@@ -5422,17 +5461,14 @@ impl MacDockEngine {
 
     pub fn handle_lbutton_down(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &AppConfig) {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
-            let hit = self.top_popover.hit_at(lx, ly);
-            self.top_popover.hovered = hit;
+            let hit = self.top_popover.press_at(lx, ly);
             if hit == Some(TopBarPopoverHit::BrightnessTrack) {
-                self.top_popover.dragging_bright = true;
                 let tr = self.top_popover.layout.bright_track_r;
                 let w = (tr.right - tr.left).max(8.0);
                 let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
                 self.tray_bright_pct = pct;
                 self.render_top_popover(cfg);
             } else if hit == Some(TopBarPopoverHit::VolumeTrack) {
-                self.top_popover.dragging_vol = true;
                 let tr = self.top_popover.layout.vol_track_r;
                 let w = (tr.right - tr.left).max(8.0);
                 let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
@@ -5498,8 +5534,7 @@ impl MacDockEngine {
 
     pub fn handle_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
         if !hwnd.0.is_null() && hwnd == self.top_popover.hwnd {
-            let was_bright_drag = self.top_popover.dragging_bright;
-            self.top_popover.dragging_bright = false;
+            let was_bright_drag = self.top_popover.take_brightness_drag();
             if was_bright_drag {
                 let tr = self.top_popover.layout.bright_track_r;
                 let w = (tr.right - tr.left).max(8.0);
@@ -5508,8 +5543,7 @@ impl MacDockEngine {
                 self.render_top_popover(cfg);
                 return MacDockAction::TraySetBrightness(pct);
             }
-            let was_drag = self.top_popover.dragging_vol;
-            self.top_popover.dragging_vol = false;
+            let was_drag = self.top_popover.take_volume_drag();
             if was_drag {
                 let tr = self.top_popover.layout.vol_track_r;
                 let w = (tr.right - tr.left).max(8.0);
