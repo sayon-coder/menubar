@@ -232,7 +232,6 @@ impl TopBarPane {
     pub(super) fn ensure_window(
         &mut self,
         hinst: HINSTANCE,
-        mon_rect: RECT,
         register_shell_hook: bool,
     ) -> bool {
         if !self.hwnd.0.is_null() && unsafe { IsWindow(Some(self.hwnd)).as_bool() } {
@@ -245,8 +244,8 @@ impl TopBarPane {
                 MAC_DOCK_WND_CLASS,
                 w!("AutumnCleanTopBar"),
                 WS_POPUP,
-                mon_rect.left,
-                mon_rect.top,
+                self.monitor_rect.left,
+                self.monitor_rect.top,
                 64,
                 32,
                 None,
@@ -573,7 +572,6 @@ impl super::MacDockEngine {
         }
         if !top_bar.ensure_window(
             self.hinst,
-            monitor_rect,
             cfg.menu_bar_only && is_primary,
         ) {
             return;

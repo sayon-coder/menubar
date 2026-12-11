@@ -1637,11 +1637,9 @@ impl MacDockEngine {
         self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
         for pane in &mut self.panes {
             if cfg.is_clean_top_bar_active() {
-                let _ = pane.top_bar.ensure_window(
-                    self.hinst,
-                    pane.mon_rect,
-                    cfg.menu_bar_only && pane.is_primary,
-                );
+                pane.top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                let register_shell_hook = cfg.menu_bar_only && pane.top_bar.is_primary;
+                let _ = pane.top_bar.ensure_window(self.hinst, register_shell_hook);
             }
             pane.update_dpi();
         }
