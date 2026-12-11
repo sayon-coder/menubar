@@ -552,6 +552,24 @@ impl MonitorBackdropCache {
     }
 }
 
+struct MonitorBackdropPane {
+    monitor_rect: RECT,
+    backdrop: MonitorBackdropCache,
+}
+
+impl MonitorBackdropPane {
+    fn new(monitor_rect: RECT) -> Self {
+        Self {
+            monitor_rect,
+            backdrop: MonitorBackdropCache::new(),
+        }
+    }
+
+    fn clear(&mut self) {
+        self.backdrop.clear();
+    }
+}
+
 struct DockMonitorPane {
     is_primary: bool,
     mon_rect: RECT,
@@ -569,7 +587,6 @@ struct DockMonitorPane {
     island_rects_screen: Vec<RECT>,
     unified_tray_rect_local: Option<D2D_RECT_F>,
     hud_wing_local: Option<(D2D_RECT_F, String, String)>,
-    backdrop: MonitorBackdropCache,
     liquid_backdrop: LiquidBackdropWindow,
     cur_scales: HashMap<String, f32>,
     slot_expands: HashMap<String, f32>,
@@ -660,7 +677,6 @@ impl DockMonitorPane {
             island_rects_screen: Vec::new(),
             unified_tray_rect_local: None,
             hud_wing_local: None,
-            backdrop: MonitorBackdropCache::new(),
             liquid_backdrop: LiquidBackdropWindow::new(),
             cur_scales: HashMap::new(),
             slot_expands: HashMap::new(),
@@ -754,7 +770,6 @@ impl DockMonitorPane {
         self.island_rects_screen.clear();
         self.unified_tray_rect_local = None;
         self.hud_wing_local = None;
-        self.backdrop.clear();
         self.cur_scales.clear();
         self.slot_expands.clear();
         self.last_inside_time = None;
@@ -1031,6 +1046,7 @@ pub struct MacDockEngine {
     slot_keys: Vec<String>,
     panes: Vec<DockMonitorPane>,
     top_bar_panes: Vec<TopBarPane>,
+    monitor_backdrops: Vec<MonitorBackdropPane>,
     bounce_until: HashMap<String, Instant>,
     pop_until: HashMap<String, Instant>,
     last_app_click: HashMap<String, Instant>,
@@ -1394,6 +1410,7 @@ impl MacDockEngine {
             slot_keys: Vec::new(),
             panes: Vec::new(),
             top_bar_panes: Vec::new(),
+            monitor_backdrops: Vec::new(),
             bounce_until: HashMap::new(),
             pop_until: HashMap::new(),
             last_app_click: HashMap::new(),
@@ -2137,6 +2154,7 @@ impl MacDockEngine {
         let mut pt = POINT::default();
         let got_cursor = unsafe { GetCursorPos(&mut pt).is_ok() };
         let mut panes = std::mem::take(&mut self.panes);
+        let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
         for (index, pane) in panes.iter_mut().enumerate() {
             let top_bar_shown = self
                 .top_bar_panes
@@ -2144,9 +2162,33 @@ impl MacDockEngine {
                 .map(|top_bar| top_bar.shown)
                 .unwrap_or(false);
             let pcfg = pane_effective_config(cfg, pane.is_primary);
-            self.tick_pane(pane, top_bar_shown, &pcfg, pt, got_cursor, dt, now);
+            if let Some(monitor_backdrop) = monitor_backdrops.get_mut(index) {
+                self.tick_pane(
+                    pane,
+                    top_bar_shown,
+                    &mut monitor_backdrop.backdrop,
+                    &pcfg,
+                    pt,
+                    got_cursor,
+                    dt,
+                    now,
+                );
+            } else {
+                let mut fallback_backdrop = MonitorBackdropCache::new();
+                self.tick_pane(
+                    pane,
+                    top_bar_shown,
+                    &mut fallback_backdrop,
+                    &pcfg,
+                    pt,
+                    got_cursor,
+                    dt,
+                    now,
+                );
+            }
         }
         self.panes = panes;
+        self.monitor_backdrops = monitor_backdrops;
     }
 
     pub fn handle_shell_hook(&mut self, hook_code: u32, hwnd: HWND, cfg: &AppConfig) -> bool {
@@ -2376,8 +2418,10 @@ impl MacDockEngine {
         }
         let mut old = std::mem::take(&mut self.panes);
         let mut old_top_bars = std::mem::take(&mut self.top_bar_panes);
+        let mut old_backdrops = std::mem::take(&mut self.monitor_backdrops);
         let mut next = Vec::with_capacity(infos.len());
         let mut next_top_bars = Vec::with_capacity(infos.len());
+        let mut next_backdrops = Vec::with_capacity(infos.len());
         for (idx, mi) in infos.into_iter().enumerate() {
             let is_primary = idx == 0;
             let existing_pos = old
@@ -2400,6 +2444,16 @@ impl MacDockEngine {
                 TopBarPane::new()
             };
             top_bar.set_monitor_context(mi.rcMonitor, is_primary);
+            let backdrop_pos = old_backdrops
+                .iter()
+                .position(|p| p.monitor_rect == previous_rect)
+                .or_else(|| if idx == 0 && !old_backdrops.is_empty() { Some(0) } else { None });
+            let mut monitor_backdrop = if let Some(pos) = backdrop_pos {
+                old_backdrops.swap_remove(pos)
+            } else {
+                MonitorBackdropPane::new(mi.rcMonitor)
+            };
+            monitor_backdrop.monitor_rect = mi.rcMonitor;
 
             pane.is_primary = is_primary;
             pane.mon_rect = mi.rcMonitor;
@@ -2414,6 +2468,7 @@ impl MacDockEngine {
             }
             next.push(pane);
             next_top_bars.push(top_bar);
+            next_backdrops.push(monitor_backdrop);
         }
         for mut unused in old {
             let was_prim = unused.is_primary;
@@ -2422,8 +2477,12 @@ impl MacDockEngine {
         for mut unused in old_top_bars {
             unused.destroy();
         }
+        for mut unused in old_backdrops {
+            unused.clear();
+        }
         self.panes = next;
         self.top_bar_panes = next_top_bars;
+        self.monitor_backdrops = next_backdrops;
     }
 
     pub fn disable(&mut self) {
@@ -2438,6 +2497,9 @@ impl MacDockEngine {
         self.top_popover.destroy();
         for mut top_bar in self.top_bar_panes.drain(..) {
             top_bar.destroy();
+        }
+        for mut monitor_backdrop in self.monitor_backdrops.drain(..) {
+            monitor_backdrop.clear();
         }
         for mut pane in self.panes.drain(..) {
             let was_prim = pane.is_primary;
@@ -3179,28 +3241,65 @@ impl MacDockEngine {
         // Purge expired bounce/pop timers cleanly after panes have sampled them on previous frames
         let mut panes = std::mem::take(&mut self.panes);
         let mut top_bar_panes = std::mem::take(&mut self.top_bar_panes);
+        let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
         for (index, pane) in panes.iter_mut().enumerate() {
             let pcfg = pane_effective_config(cfg, pane.is_primary);
             let top_bar_shown = top_bar_panes
                 .get(index)
                 .map(|top_bar| top_bar.shown)
                 .unwrap_or(false);
-            if !cfg.menu_bar_only {
-                self.tick_pane(pane, top_bar_shown, &pcfg, pt, got_cursor, dt, now);
-            }
-            if let Some(top_bar) = top_bar_panes.get_mut(index) {
-                top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
-                self.tick_top_bar_pane(
-                    top_bar,
-                    &mut pane.backdrop,
-                    &pcfg,
-                    pt,
-                    got_cursor,
-                );
+            if let Some(monitor_backdrop) = monitor_backdrops.get_mut(index) {
+                if !cfg.menu_bar_only {
+                    self.tick_pane(
+                        pane,
+                        top_bar_shown,
+                        &mut monitor_backdrop.backdrop,
+                        &pcfg,
+                        pt,
+                        got_cursor,
+                        dt,
+                        now,
+                    );
+                }
+                if let Some(top_bar) = top_bar_panes.get_mut(index) {
+                    top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                    self.tick_top_bar_pane(
+                        top_bar,
+                        &mut monitor_backdrop.backdrop,
+                        &pcfg,
+                        pt,
+                        got_cursor,
+                    );
+                }
+            } else {
+                let mut fallback_backdrop = MonitorBackdropCache::new();
+                if !cfg.menu_bar_only {
+                    self.tick_pane(
+                        pane,
+                        top_bar_shown,
+                        &mut fallback_backdrop,
+                        &pcfg,
+                        pt,
+                        got_cursor,
+                        dt,
+                        now,
+                    );
+                }
+                if let Some(top_bar) = top_bar_panes.get_mut(index) {
+                    top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                    self.tick_top_bar_pane(
+                        top_bar,
+                        &mut fallback_backdrop,
+                        &pcfg,
+                        pt,
+                        got_cursor,
+                    );
+                }
             }
         }
         self.panes = panes;
         self.top_bar_panes = top_bar_panes;
+        self.monitor_backdrops = monitor_backdrops;
         self.bounce_until.retain(|_, &mut t| t > now);
         self.pop_until.retain(|_, &mut t| t > now);
     }
@@ -3209,6 +3308,7 @@ impl MacDockEngine {
         &mut self,
         pane: &mut DockMonitorPane,
         top_bar_shown: bool,
+        monitor_backdrop: &mut MonitorBackdropCache,
         cfg: &AppConfig,
         pt: POINT,
         got_cursor: bool,
@@ -7557,7 +7657,7 @@ impl MacDockEngine {
             return;
         }
 
-        self.ensure_pane_backdrop(pane.mon_rect, &mut pane.backdrop, cfg);
+        self.ensure_pane_backdrop(pane.mon_rect, monitor_backdrop, cfg);
 
         // Prepare native Windows 11 hardware DWM Acrylic parameters BEFORE painting, then commit
         // the Acrylic HWND geometry synchronously right beside `UpdateLayeredWindow` AFTER D2D
@@ -7613,6 +7713,7 @@ impl MacDockEngine {
         let ok = unsafe {
             self.paint_pane_surface(
                 pane,
+                monitor_backdrop,
                 cw,
                 ch,
                 shelf_r,
@@ -7627,7 +7728,7 @@ impl MacDockEngine {
             if let Some(ref rt) = self.dc_rt {
                     crate::dock_themes::evict_luxury_hud_rt(rt);
             }
-            pane.backdrop.bitmap = None;
+            monitor_backdrop.bitmap = None;
             self.solid_brush = None;
             self.dc_rt = None;
             self.icon_cache.clear();
@@ -7738,6 +7839,7 @@ impl MacDockEngine {
     unsafe fn paint_pane_surface(
         &self,
         pane: &DockMonitorPane,
+        monitor_backdrop: &MonitorBackdropCache,
         cw: i32,
         ch: i32,
         shelf_r: D2D_RECT_F,
@@ -7782,10 +7884,10 @@ impl MacDockEngine {
                 crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
             );
         let backdrop_ctx = if allow_software_backdrop {
-            pane.backdrop.bitmap.as_ref().map(|bmp| DockBackdropCtx {
+            monitor_backdrop.bitmap.as_ref().map(|bmp| DockBackdropCtx {
                 bmp: bmp.clone(),
-                bmp_w: pane.backdrop.size.0.max(1) as f32,
-                bmp_h: pane.backdrop.size.1.max(1) as f32,
+                bmp_w: monitor_backdrop.size.0.max(1) as f32,
+                bmp_h: monitor_backdrop.size.1.max(1) as f32,
                 mon_left: pane.mon_rect.left as f32,
                 mon_top: pane.mon_rect.top as f32,
                 mon_w: (pane.mon_rect.right - pane.mon_rect.left).max(1) as f32,
@@ -17977,6 +18079,22 @@ mod tests {
     use super::*;
     use crate::dock_themes::bind_active_dock_backdrop_ex;
 
+    impl MacDockEngine {
+        fn tick_pane_for_test(
+            &mut self,
+            pane: &mut DockMonitorPane,
+            top_bar_shown: bool,
+            cfg: &AppConfig,
+            pt: POINT,
+            got_cursor: bool,
+            dt: f32,
+            now: Instant,
+        ) {
+            let mut backdrop = MonitorBackdropCache::new();
+            self.tick_pane(pane, top_bar_shown, &mut backdrop, cfg, pt, got_cursor, dt, now);
+        }
+    }
+
     #[test]
     fn dock_monitor_pane_hit_and_band_on_secondary_display() {
         let sec_mon = RECT { left: -1920, top: 0, right: 0, bottom: 1080 };
@@ -18645,9 +18763,10 @@ mod tests {
             let mut pane = DockMonitorPane::new(RECT { left: 0, top: 0, right: cw, bottom: ch }, true);
             let mut top_bar = TopBarPane::new();
             top_bar.set_monitor_context(pane.mon_rect, true);
+            let mut monitor_backdrop = MonitorBackdropCache::new();
             pane.canvas_rect = RECT { left: 0, top: 0, right: cw, bottom: ch };
-            pane.backdrop.bitmap = blur_bmp;
-            pane.backdrop.size = (bw, bh);
+            monitor_backdrop.bitmap = blur_bmp;
+            monitor_backdrop.size = (bw, bh);
             pane.hover_mix = 1.0;
             pane.hovered_idx = Some(3);
             pane.cursor_axis_norm = 0.36;
@@ -18682,8 +18801,8 @@ mod tests {
             top_bar.slots = layout_clean_top_bar(top_bar.bar_local, &top_info, 1.0);
             let top_paint_context = TopBarPaintContext {
                 monitor_rect: pane.mon_rect,
-                backdrop_bitmap: pane.backdrop.bitmap.as_ref(),
-                backdrop_size: pane.backdrop.size,
+                backdrop_bitmap: monitor_backdrop.bitmap.as_ref(),
+                backdrop_size: monitor_backdrop.size,
             };
             let top_ok = unsafe {
                 eng.paint_top_bar_surface(
@@ -18875,7 +18994,7 @@ mod tests {
                 .collect();
 
             let ok = unsafe {
-                eng.paint_pane_surface(&pane, cw, ch, shelf_r, &bitmaps, &cfg, &pal, 1.0, false)
+                eng.paint_pane_surface(&pane, &monitor_backdrop, cw, ch, shelf_r, &bitmaps, &cfg, &pal, 1.0, false)
             };
             assert!(ok, "Live dock paint failed for {:?}", th);
 
@@ -20129,7 +20248,7 @@ mod tests {
 
         let base_t = Instant::now();
         // Settle resting layout (cursor outside dock)
-        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 640, y: 100 }, true, 0.016, base_t);
+        eng.tick_pane_for_test(&mut pane, false, &cfg, POINT { x: 640, y: 100 }, true, 0.016, base_t);
         let rest_shelf = pane.shelf_rect;
         let rest_h = rest_shelf.bottom - rest_shelf.top;
         let far_right_idx = eng
@@ -20149,7 +20268,7 @@ mod tests {
         let mut prev_span = pane.last_dock_span;
         let mut settled_layout: Option<Vec<DockLayoutSlot>> = None;
         for f in 1..=40u64 {
-            eng.tick_pane(
+            eng.tick_pane_for_test(
                 &mut pane,
                 false,
                 &cfg,
@@ -20274,14 +20393,14 @@ mod tests {
         pane.slide_t = 1.0;
 
         let t0 = Instant::now();
-        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 1280, y: 200 }, true, 0.016, t0);
+        eng.tick_pane_for_test(&mut pane, false, &cfg, POINT { x: 1280, y: 200 }, true, 0.016, t0);
         let hov_x = pane.layout[7].center_x.round() as i32 + pane.canvas_rect.left;
         let hov_y = (pane.shelf_rect.top + pane.shelf_rect.bottom) / 2;
 
         let mut baseline = None;
         for f in 0..55 {
             let t = t0 + Duration::from_millis(16 * (f as u64 + 1));
-            eng.tick_pane(&mut pane, false, &cfg, POINT { x: hov_x, y: hov_y }, true, 0.016, t);
+            eng.tick_pane_for_test(&mut pane, false, &cfg, POINT { x: hov_x, y: hov_y }, true, 0.016, t);
             assert!(pane.cursor_in_dock);
             if f == 30 {
                 baseline = Some((pane.last_dock_span, pane.layout.clone()));
@@ -20558,7 +20677,7 @@ mod tests {
                 let uniq: HashSet<&str> = eng.slot_keys.iter().map(String::as_str).collect();
                 assert_eq!(uniq.len(), eng.slot_keys.len(), "Duplicate slot_key on {:?}", theme);
 
-                eng.tick_pane(
+                eng.tick_pane_for_test(
                     &mut pane,
                     false,
                     &cfg,
@@ -20636,7 +20755,7 @@ mod tests {
                 }
                 let mx = ((frame as i32 * 37) % 2560).max(0);
                 let my = if frame % 3 == 0 { 1405 } else { 700 };
-                eng.tick_pane(
+                eng.tick_pane_for_test(
                     &mut pane,
                     false,
                     &churn_cfg,
@@ -21879,7 +21998,7 @@ mod tests {
 
         // Tooltip Only (IconOnly): 0 inline labels
         cfg.w_apps.label_mode = DockRunningLabelMode::IconOnly;
-        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
+        eng.tick_pane_for_test(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
         assert_eq!(pane.layout.len(), 3);
         assert_eq!(
             pane.layout.iter().filter(|it| it.inline_alpha > 0.5).count(),
@@ -21889,7 +22008,7 @@ mod tests {
 
         // Active App (ActiveAppOnly): exactly 1 expanded inline label (the active app hw_a)
         cfg.w_apps.label_mode = DockRunningLabelMode::ActiveAppOnly;
-        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
+        eng.tick_pane_for_test(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
         let active_inline: Vec<usize> = pane
             .layout
             .iter()
@@ -21900,7 +22019,7 @@ mod tests {
 
         // All Open Apps (AllRunningApps): both running apps (0 & 1) expand, closed pinned app (2) stays compact
         cfg.w_apps.label_mode = DockRunningLabelMode::AllRunningApps;
-        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
+        eng.tick_pane_for_test(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
         let all_inline: Vec<usize> = pane
             .layout
             .iter()
@@ -21911,7 +22030,7 @@ mod tests {
 
         // Hover Expand (HoverExpandMorph): at rest 0 inline labels; hovering slot 2 on FishEyeShelf expands slot 2!
         cfg.w_apps.label_mode = DockRunningLabelMode::HoverExpandMorph;
-        eng.tick_pane(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
+        eng.tick_pane_for_test(&mut pane, false, &cfg, POINT { x: 10, y: 10 }, true, 0.05, now);
         assert_eq!(
             pane.layout.iter().filter(|it| it.inline_alpha > 0.5).count(),
             0,
@@ -21924,7 +22043,7 @@ mod tests {
         };
         let rest_w2 = slot2.slot_rect.right - slot2.slot_rect.left;
         for step in 1..=20 {
-            eng.tick_pane(
+            eng.tick_pane_for_test(
                 &mut pane,
                 false,
                 &cfg,

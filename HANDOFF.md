@@ -39,7 +39,7 @@ Latest verified Windows MSVC workflow:
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed — 96 tests, 0 failed
 
-The initial collection split exposed six work-area/tick regressions in direct-construction test fixtures (run [48790586747](https://github.com/sayon-coder/menubar/actions/runs/48790586747)). The follow-up adds safe fallback behaviour when a top-bar pane has not yet been created; the reconciled runtime still maintains one top-bar pane per enabled monitor. The new state model now passes the complete Windows CI suite. Interactive Windows desktop smoke testing remains outstanding.
+The top-bar pane collection and defensive no-state fallbacks are verified. The shared-cache move in this commit requires a fresh Windows CI run.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,7 @@ The initial collection split exposed six work-area/tick regressions in direct-co
 
 ## Progress in this continuation
 
+- Moved `MonitorBackdropCache` out of `DockMonitorPane` into a neutral `MacDockEngine.monitor_backdrops` collection keyed by monitor bounds. Monitor reconciliation now preserves one shared cache per enabled display; dock painting, top-bar painting and Control Center popover software-blur fallback borrow that same cache. The two visual layers no longer share cache ownership through a dock pane, and the top-bar module no longer reads `self.panes` for backdrop access. Added a test-only dock tick helper so existing dock layout tests do not need to construct runtime monitor contexts. Requires fresh Windows MSVC CI.
 - The independent `MacDockEngine.top_bar_panes` collection now passes Windows MSVC all-target compilation and the full `cargo test --locked` suite: commit `971aaf81757263f8568e0332784dff547cead733`, run [48790990189](https://github.com/sayon-coder/menubar/actions/runs/48790990189), 96 tests passed, 0 failed. The direct-construction test fallback preserves dock-only operation when no top-bar state exists yet. This replaces the earlier failed run documented below.
 - Added defensive handling when a dock monitor exists without a corresponding top-bar state: work-area reserve preview falls back to that monitor's rect/DPI; normal and clock-only tick paths still update dock panes with `top_bar_shown=false` rather than skipping them. This corrects the six unit-test regressions triggered by direct pane construction while preserving the production invariant that monitor reconciliation creates one top-bar pane per enabled monitor. Fresh Windows CI is required.
 - Fixed all callers of the new `tick_pane(..., top_bar_shown, ...)` signature after Windows CI identified the clock-only runtime path and 11 dock-focused test calls that had not been migrated. The clock-only path now zips the dock and topbar collections to supply actual visibility; dock-only tests explicitly pass `false`. This follow-up requires fresh Windows MSVC CI.

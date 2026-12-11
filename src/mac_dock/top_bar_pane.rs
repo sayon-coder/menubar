@@ -1196,15 +1196,15 @@ impl super::MacDockEngine {
                     crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
                 );
             let fallback_ctx = if allow_sw_popover_backdrop {
-                self.panes.iter().find(|p| p.mon_rect == self.top_popover.mon_rect).and_then(|p| {
+                self.monitor_backdrops.iter().find(|p| p.monitor_rect == self.top_popover.mon_rect).and_then(|p| {
                     p.backdrop.bitmap.as_ref().map(|bmp| DockBackdropCtx {
                         bmp: bmp.clone(),
                         bmp_w: p.backdrop.size.0.max(1) as f32,
                         bmp_h: p.backdrop.size.1.max(1) as f32,
-                        mon_left: p.mon_rect.left as f32,
-                        mon_top: p.mon_rect.top as f32,
-                        mon_w: (p.mon_rect.right - p.mon_rect.left).max(1) as f32,
-                        mon_h: (p.mon_rect.bottom - p.mon_rect.top).max(1) as f32,
+                        mon_left: p.monitor_rect.left as f32,
+                        mon_top: p.monitor_rect.top as f32,
+                        mon_w: (p.monitor_rect.right - p.monitor_rect.left).max(1) as f32,
+                        mon_h: (p.monitor_rect.bottom - p.monitor_rect.top).max(1) as f32,
                         canvas_left: self.top_popover.win_rect.left as f32,
                         canvas_top: self.top_popover.win_rect.top as f32,
                     })
@@ -2130,7 +2130,7 @@ impl super::MacDockEngine {
         if pi >= self.panes.len() || pi >= self.top_bar_panes.len() {
             return;
         }
-        let mut pane = self.panes.remove(pi);
+        let mut monitor_backdrop = self.monitor_backdrops.remove(pi);
         let mut top_bar = self.top_bar_panes.remove(pi);
         let monitor_rect = top_bar.monitor_rect;
         let dpi_u = top_bar.dpi_u;
@@ -2138,10 +2138,10 @@ impl super::MacDockEngine {
             &mut top_bar,
             monitor_rect,
             dpi_u,
-            &mut pane.backdrop,
+            &mut monitor_backdrop.backdrop,
             cfg,
         );
-        self.panes.insert(pi, pane);
+        self.monitor_backdrops.insert(pi, monitor_backdrop);
         self.top_bar_panes.insert(pi, top_bar);
     }
 
