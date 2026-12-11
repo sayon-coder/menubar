@@ -1115,7 +1115,7 @@ impl super::MacDockEngine {
         if !top_bar.surface.ensure_size(cw, ch) {
             return;
         }
-        self.ensure_pane_backdrop(monitor_rect, backdrop, cfg);
+        self.graphics.ensure_pane_backdrop(monitor_rect, backdrop, cfg);
 
         let u = dpi_u;
         let floating = cfg.resolved_clean_top_bar_floating();

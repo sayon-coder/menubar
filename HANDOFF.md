@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `cfcb52f53eb74a819e720bb7bef25082a5d1822b`
-- Workflow run: [48819340046](https://github.com/sayon-coder/menubar/actions/runs/48819340046)
+- Commit: `82b3301b8f8df4a55794a3dcda6848e33b0517de`
+- Workflow run: [48821088841](https://github.com/sayon-coder/menubar/actions/runs/48821088841)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The top-bar monitor/state separation, standalone tick/work-area paths, system-status/audio/media state ownership, HWND/occlusion helpers and app-label/menu-target state ownership are verified. The current shared graphics-resource grouping requires fresh Windows MSVC CI.
+The shared graphics-resource field grouping is verified, including preservation of the independent tray-overflow renderer. The current move of graphics initialization, reusable text-format cache creation and wallpaper-backdrop creation onto `SharedGraphicsContext` requires fresh Windows MSVC CI.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -87,6 +87,7 @@ The top-bar monitor/state separation, standalone tick/work-area paths, system-st
 - Grouped the shared Direct2D, DirectWrite and WIC factories, GDI-compatible render target, shared brush, reusable dock text-format caches and `LiquidBackdropContext` into `SharedGraphicsContext`. Both the retained dock renderer and top-bar module now access these resources through one owner. Top-bar-specific text formats remain in `TopBarState`; per-monitor backdrop caches remain in the monitor collection. This is a resource-lifetime boundary, not yet an independent `MenuBarEngine`. Requires fresh Windows MSVC CI.
 - Graphics context follow-up: the first grouping commit moved production references but left legacy unit-test accesses through `eng.*` plus two multiline `self.solid_brush` accesses. These have now been redirected to `graphics.*`; no runtime behaviour changes. The grouping commit's first CI run is not yet the final verification checkpoint; this follow-up needs fresh Windows MSVC CI.
 - Restored the secondary `TrayOverflowBackdrop` renderer's six accidental `self.graphics.*` substitutions to its own independent `dw`, `dc_rt` and `tf_tip` fields. That overlay is not owned by `MacDockEngine` and intentionally keeps its isolated Direct2D/DirectWrite resources. The shared graphics grouping applies only to the dock engine and its top-bar module.
+- Moved Direct2D/DirectWrite/WIC factory creation, GDI-compatible render-target creation, reusable label/clock/tray text-format cache builders and wallpaper-backdrop bitmap creation onto `SharedGraphicsContext`. The engine retains thin `ensure_graphics` and `ensure_label_text_format` wrappers for current event-loop/tests; dock tray and wallpaper-backdrop callers now invoke the resource owner directly. Top-bar-specific text formats continue to be written into `TopBarState`. This reduces resource-initialization ownership on the legacy engine but does not yet create the independent menu-bar runtime. Requires fresh Windows MSVC CI.
 - CI follow-up for commit `26a288ea3a6234674c88acbeaaa98838dacabf62`: the first Windows MSVC compile exposed one missed call to the new two-argument `sync_audio_bands` method in the `TIMER_VIZ_TICK` path (E0061). The media-redraw caller had already been updated; this follow-up passes `menu_bar_only` to the timer caller as well. The failed run did not reach unit tests; fresh CI is required.
 - Completed the `TopBarState` member migration inside `src/mac_dock/top_bar_pane.rs`: all former `self.top_bar_panes` and `self.top_popover` accesses now go through the state bundle. The earlier state-bundle commit's nested-module references were not all updated; this follow-up corrects them. Requires fresh Windows MSVC CI.
 - Bundled the extracted menu-bar pane collection and its Control Center popover into `TopBarState` in `src/mac_dock/top_bar_pane.rs`. `MacDockEngine` now owns a single top-bar state object instead of separate `top_bar_panes` and `top_popover` fields. The nested module's render, input, lifecycle and test references were migrated to `self.top_bar.panes` and `self.top_bar.popover`; rendering and input logic are unchanged. The first bundle commit missed those nested-module paths, fixed in the follow-up commit.
