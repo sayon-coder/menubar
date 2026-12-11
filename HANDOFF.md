@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `82b3301b8f8df4a55794a3dcda6848e33b0517de`
-- Workflow run: [48821088841](https://github.com/sayon-coder/menubar/actions/runs/48821088841)
+- Commit: `54878a0fad5c8d01c158b3d2737251d83d6a8a8a`
+- Workflow run: [48822206336](https://github.com/sayon-coder/menubar/actions/runs/48822206336)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource field grouping is verified, including preservation of the independent tray-overflow renderer. The current move of graphics initialization, reusable text-format cache creation and wallpaper-backdrop creation onto `SharedGraphicsContext` requires fresh Windows MSVC CI.
+This verifies the graphics-resource field grouping and the move of factory initialization, reusable text-format cache creation and wallpaper-backdrop creation onto `SharedGraphicsContext`. The current source move of `SharedGraphicsContext` into its own submodule requires fresh Windows MSVC CI.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -74,6 +74,9 @@ The shared graphics-resource field grouping is verified, including preservation 
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Moved `SharedGraphicsContext` and its graphics/resource-cache initialization methods from the 905 KB `src/mac_dock.rs` into `src/mac_dock/shared_graphics.rs`. The parent engine and extracted top-bar pane module still share the same single context and resource instances; this is a module-boundary extraction only, with no renderer, cache-key, lifetime or timer changes. Fresh Windows MSVC CI is required.
+- Licensing request reviewed: retain the GPLv3 `LICENSE` and inherited notices because the remaining project is derived from upstream AutumnDeck GPLv3 code. A license change requires written relicensing rights or a clean-room replacement/provenance audit; deleting the file alone would not change the code's license.
 
 - Separated the standalone menu-bar runtime tick from the bottom-dock monitor loop. In `menu_bar_only` mode, the engine now updates the foreground-app snapshot through the existing menu-bar-safe slot rebuild, then iterates `TopBarPane` and its monitor backdrop directly. The legacy combined dock+topbar loop remains for non-standalone mode. Bottom-dock tray animation and idle-poll decisions are bypassed in menu-bar-only mode; a 240 ms idle refresh preserves clock/foreground-label updates while input events remain immediate.
 - Added a menu-bar-only work-area reservation path that reads monitor bounds/DPI directly from `TopBarPane`; the legacy dock-derived path remains for old combined mode. A regression test constructs top-bar state with no DockMonitorPane and verifies the reservation.
