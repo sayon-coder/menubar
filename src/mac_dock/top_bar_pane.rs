@@ -478,7 +478,7 @@ impl super::MacDockEngine {
         }
     }
 
-    fn render_top_bar_pane(&mut self, pane: &mut DockMonitorPane, cfg: &AppConfig) {
+    pub(super) fn render_top_bar_pane(&mut self, pane: &mut DockMonitorPane, cfg: &AppConfig) {
         if pane.top_bar.hwnd.0.is_null() || !self.ensure_graphics() {
             return;
         }
