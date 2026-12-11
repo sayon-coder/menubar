@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `a3ff22abd4f102c338a2dad602c11aa7d2491205`
-- Workflow run: [48719344061](https://github.com/sayon-coder/menubar/actions/runs/48719344061)
+- Commit: `7b496b4b4ee41b7232c12a82c514135b77681b81`
+- Workflow run: [48719511411](https://github.com/sayon-coder/menubar/actions/runs/48719511411)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. No final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. The most recent unverified source changes are the subsequent cleanup commit; no final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -71,6 +71,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 
 - Removed the obsolete bottom-dock running-app indicator-dot toggle, its config default/reset/INI persistence and its single rendering path. Legacy `mac_dock_dots` values are ignored. The top menu bar's status glyphs and Quick Settings are unaffected.
 - Removed five empty no-op `if` blocks left behind in `src/main.rs` by earlier feature removal. Four were empty `mac_dock_enabled` branches; the fifth was an empty `was_hidden` branch. This changes no runtime behaviour and removes misleading dead control-flow scaffolding.
+- Audited the three remaining `assets/icons/*.png` files. They were only referenced by hard-coded Gemini, Wispr Flow and Windows Settings dock-icon overrides; those overrides and their PNG decoder helpers are now removed from `src/bar_render_support.rs`. Native Windows Shell icon extraction remains, including the Settings executable fallback. The three PNG files are removed from the repository, eliminating embedded copies from the binary.
 - The preceding per-monitor dock-edge cleanup is in commit `48b8671410e7c83a1f7522daee60fbaa205aa596`; its Windows compile check passed and unit tests were still running when this continuation began.
 
 - Removed the per-monitor secondary dock-edge override from `AppConfig`, its INI parser/serializer and its UI-independent engine path. Legacy `secondary_dock_edge` keys are ignored; every monitor now uses the shared configured edge. Secondary monitor panes borrow the shared config rather than cloning the full `AppConfig`. The corresponding regression test now verifies shared-edge behaviour and borrowing.
@@ -90,7 +91,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Remove unreachable hide/peek/stealth taskbar control, edge-hover state and stale taskbar mode branches. Keep top-bar visibility policy, work-area reserve, native taskbar recovery, watchdog and clean shutdown.
 5. **Reduce `AppConfig` to the AutumnBar schema.** Remove dead dock pin/layout/thumbnail/animation and old native taskbar settings. Keep backward-compatible reading/migration so existing users do not lose working settings. Keep the existing data directory.
-6. **Rebrand and build.** Current Cargo/bin, build script, resource files, mutex/window class and icons still use AutumnDeck / AutumnWatchdog names. Rebrand executable/product metadata to AutumnBar when the architecture is stable; keep the data path compatibility rule above. Audit the three remaining `assets/icons/*.png` files before deleting any.
+6. **Rebrand and build.** Current Cargo/bin, build script, resource files, mutex/window class and main icon still use AutumnDeck / AutumnWatchdog names. Rebrand executable/product metadata to AutumnBar when the architecture is stable; keep the data path compatibility rule above. The three dock-only branded PNG overrides have been removed; retain the `.ico` and `.rc` resources until replacement branding resources are ready.
 7. **Final verification.** Every Rust change must pass Windows MSVC CI (`cargo check --locked --all-targets` and the full `cargo test --locked`). Then perform interactive Windows smoke tests for top bar rendering, no native taskbar hiding, all popovers/Quick Settings, settings live-apply, multiple monitors/DPI, sleep/resume, Start-with-Windows and clean recovery.
 
 ## Build and local verification

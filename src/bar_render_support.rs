@@ -6,7 +6,7 @@ use std::ffi::c_void;
 
 use std::mem::size_of;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use windows::core::{w, PCWSTR};
 
@@ -20,15 +20,14 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 
 use windows::Win32::Graphics::Gdi::{DeleteObject, HGDIOBJ, HPALETTE};
 
-use windows::Win32::Graphics::Imaging::{GUID_WICPixelFormat32bppPBGRA, IWICBitmapSource, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant, WICBitmapPaletteTypeCustom, WICBitmapUseAlpha, WICDecodeMetadataCacheOnDemand};
+use windows::Win32::Graphics::Imaging::{GUID_WICPixelFormat32bppPBGRA, IWICBitmapSource, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant, WICBitmapPaletteTypeCustom, WICBitmapUseAlpha};
 
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 
-use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SHCreateMemStream, SHGetFileInfoW, ShellExecuteW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY};
+use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SHGetFileInfoW, ShellExecuteW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY};
 
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, SW_SHOWNORMAL};
 
-use crate::config::{resolve_resources_dir};
 
 use crate::theme::{AUTUMN_ICON_TINT};
 
@@ -39,14 +38,6 @@ fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 
 }
-
-
-
-pub(crate) const EMBED_ICON_SETTINGS: &[u8] = include_bytes!(r"..\assets\icons\App_settings_2.png");
-
-pub(crate) const EMBED_ICON_GEMINI: &[u8] = include_bytes!(r"..\assets\icons\App_Gemini.png");
-
-pub(crate) const EMBED_ICON_WISPR: &[u8] = include_bytes!(r"..\assets\icons\App_Wispr_Flow.png");
 
 
 
@@ -379,34 +370,6 @@ pub(crate) unsafe fn pbgra_pixels_to_d2d_tinted(
     }
 }
 
-pub(crate) unsafe fn load_png_file_pixels(wic: &IWICImagingFactory, path: &Path) -> Option<(u32, u32, Vec<u8>)> {
-    if !path.exists() {
-        return None;
-    }
-    let wide = to_wide(&path.to_string_lossy());
-    let decoder = wic
-        .CreateDecoderFromFilename(
-            PCWSTR(wide.as_ptr()),
-            None,
-            windows::Win32::Foundation::GENERIC_READ,
-            WICDecodeMetadataCacheOnDemand,
-        )
-        .ok()?;
-    let frame = decoder.GetFrame(0).ok()?;
-    let src: IWICBitmapSource = frame.into();
-    wic_src_to_pbgra_pixels(wic, &src)
-}
-
-pub(crate) unsafe fn load_png_bytes_pixels(wic: &IWICImagingFactory, bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
-    let stream = SHCreateMemStream(Some(bytes))?;
-    let decoder = wic
-        .CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
-        .ok()?;
-    let frame = decoder.GetFrame(0).ok()?;
-    let src: IWICBitmapSource = frame.into();
-    wic_src_to_pbgra_pixels(wic, &src)
-}
-
 pub(crate) unsafe fn wic_src_to_d2d_tinted(
     wic: &IWICImagingFactory,
     rt: &ID2D1RenderTarget,
@@ -515,26 +478,18 @@ pub(crate) unsafe fn load_shell_item_pixels(
     out
 }
 
-/// Loads raw untinted PBGRA icon pixels once via Shell COM / WIC so subsequent color-slider
-/// edits can re-tint in pure RAM without ever re-invoking Explorer Shell COM IPC.
-/// Returns `(w, h, pbgra_bytes, is_pre_tinted_autumn_png)`.
+/// Loads an application icon through the Windows Shell and WIC.
+/// No bundled branded app-image overrides are used by the menu-bar-only product.
 pub(crate) unsafe fn load_app_pixels_for_path(
     wic: &IWICImagingFactory,
     app_path: &str,
-    prefer_themed_png: bool,
-) -> Option<(u32, u32, Vec<u8>, bool)> {
+) -> Option<(u32, u32, Vec<u8>)> {
     let lower = app_path.to_ascii_lowercase();
+
+    // Settings URIs do not always resolve to a shell icon directly. Resolve the
+    // canonical Windows Settings executable and ask the Shell for its icon.
     if lower == "ms-settings:" || lower.ends_with("\\settings.url") {
-        if prefer_themed_png {
-            if let Some((w, h, buf)) = resolve_resources_dir()
-                .map(|r| r.join("Images").join("Icons").join("App_settings_2.png"))
-                .and_then(|p| load_png_file_pixels(wic, &p))
-                .or_else(|| load_png_bytes_pixels(wic, EMBED_ICON_SETTINGS))
-            {
-                return Some((w, h, buf, true));
-            }
-        }
-        let sys_settings = PathBuf::from(r"C:\Windows\ImmersiveControlPanel\SystemSettings.exe");
+        let sys_settings = PathBuf::from(r"C:\\Windows\\ImmersiveControlPanel\\SystemSettings.exe");
         if sys_settings.exists() {
             let wide = to_wide(&sys_settings.to_string_lossy());
             let mut shfi = SHFILEINFOW::default();
@@ -556,37 +511,17 @@ pub(crate) unsafe fn load_app_pixels_for_path(
                     });
                 let _ = DestroyIcon(shfi.hIcon);
                 if let Some((w, h, buf)) = out {
-                    return Some((w, h, buf, false));
+                    return Some((w, h, buf));
                 }
             }
         }
     }
 
-    if prefer_themed_png {
-        let icon_dir = resolve_resources_dir().map(|r| r.join("Images").join("Icons"));
-        if lower.ends_with("gemini.lnk") {
-            if let Some((w, h, buf)) = icon_dir
-                .as_ref()
-                .and_then(|d| load_png_file_pixels(wic, &d.join("App_Gemini.png")))
-                .or_else(|| load_png_bytes_pixels(wic, EMBED_ICON_GEMINI))
-            {
-                return Some((w, h, buf, true));
-            }
-        } else if lower.ends_with("wispr flow.lnk") {
-            if let Some((w, h, buf)) = icon_dir
-                .as_ref()
-                .and_then(|d| load_png_file_pixels(wic, &d.join("App_Wispr_Flow.png")))
-                .or_else(|| load_png_bytes_pixels(wic, EMBED_ICON_WISPR))
-            {
-                return Some((w, h, buf, true));
-            }
-        }
-    }
-
-    // Modern UWP/Store/AppsFolder & Start Menu items render sharpest via IShellItemImageFactory
+    // Modern UWP/Store/AppsFolder and Start Menu items are sharpest through
+    // IShellItemImageFactory. Ordinary executables use the same Shell fallback.
     if lower.starts_with("shell:") {
-        if let Some((w, h, buf)) = load_shell_item_pixels(wic, app_path.trim()) {
-            return Some((w, h, buf, false));
+        if let Some(pixels) = load_shell_item_pixels(wic, app_path.trim()) {
+            return Some(pixels);
         }
     }
 
@@ -618,11 +553,11 @@ pub(crate) unsafe fn load_app_pixels_for_path(
                 wic_src_to_pbgra_pixels(wic, &src)
             });
         let _ = DestroyIcon(shfi.hIcon);
-        if let Some((w, h, buf)) = out {
-            return Some((w, h, buf, false));
+        if let Some(pixels) = out {
+            return Some(pixels);
         }
     }
-    load_shell_item_pixels(wic, &resolved).map(|(w, h, buf)| (w, h, buf, false))
+    load_shell_item_pixels(wic, &resolved)
 }
 
 pub(crate) unsafe fn load_app_bitmap_for_path_tinted(
@@ -631,13 +566,8 @@ pub(crate) unsafe fn load_app_bitmap_for_path_tinted(
     app_path: &str,
     tint: Option<((u8, u8, u8), (u8, u8, u8))>,
 ) -> Option<ID2D1Bitmap> {
-    let (w, h, buf, is_pre_tinted_autumn) = load_app_pixels_for_path(wic, app_path, tint.is_some())?;
-    let eff_tint = if is_pre_tinted_autumn && tint == Some(AUTUMN_ICON_TINT) {
-        None
-    } else {
-        tint
-    };
-    pbgra_pixels_to_d2d_tinted(rt, w, h, &buf, eff_tint)
+    let (w, h, buf) = load_app_pixels_for_path(wic, app_path)?;
+    pbgra_pixels_to_d2d_tinted(rt, w, h, &buf, tint)
 }
 
 pub(crate) unsafe fn load_app_bitmap_for_path(
