@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Last verified Windows MSVC workflow before removing the persisted bottom-dock pin schema:
-- Commit: `afc93870fc98fc7d30742d09b163b4451e842f23`
-- Workflow run: [48746865492](https://github.com/sayon-coder/menubar/actions/runs/48746865492)
+Latest verified Windows MSVC workflow:
+- Commit: `516431773d2ee691b8aecce9c8c0f34c3dc6949e`
+- Workflow run: [48761770965](https://github.com/sayon-coder/menubar/actions/runs/48761770965)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The next commit `d2aef39f538da8b1d93a974754d63055f71e97e2` failed `cargo check --locked --all-targets` because four dormant bottom-dock callers still referenced the deleted `resolve_portable_app_path` helper. This follow-up removes those references; fresh Windows CI is required. No final Windows desktop smoke test has yet been performed.
+The preceding commit `d2aef39f538da8b1d93a974754d63055f71e97e2` initially failed because four dormant bottom-dock callers still referenced the deleted `resolve_portable_app_path` helper. Commit `51643177` removes those stale references and restores a green Windows pipeline. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -68,6 +68,10 @@ The next commit `d2aef39f538da8b1d93a974754d63055f71e97e2` failed `cargo check -
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Removed the remaining portable shortcut resolver call sites after the persisted bottom-dock pin schema and portable shortcut localization were deleted. Shell launch/icon resolution now consumes the supplied path directly; no portable pin path translation remains.
+- Extracted the top menu bar's per-monitor state into a dedicated `TopBarPane` struct nested within the existing shared monitor pane. The state now owns its HWND, DIB surface, acrylic backdrop, geometry, item slots, hover/press state and redraw signature. This is a structural-only refactor; top-bar rendering and input behaviour are unchanged. Next step is to move the top-bar window/input/render lifecycle out of the shared dock engine.
+- Latest verified Windows CI before this structural refactor: commit `516431773d2ee691b8aecce9c8c0f34c3dc6949e`, run [48761770965](https://github.com/sayon-coder/menubar/actions/runs/48761770965). This state extraction requires a fresh Windows CI run.
 
 - Removed the legacy `dock_pin_count`/`dock_pin_N_*` config.ini schema, parser state and serializer output. Those keys are now ignored; subsequent settings saves no longer re-emit them.
 - Follow-up: removed the remaining four callers of the deleted portable shortcut-path resolver. The native shell launch/icon helpers and dormant dock shortcut/admin paths now consume the path directly; portable pin localization is no longer part of the product.
@@ -117,7 +121,7 @@ The next commit `d2aef39f538da8b1d93a974754d63055f71e97e2` failed `cargo check -
 ## Remaining work — recommended order
 
 1. **Finish configuration trimming.** Portable setup import/export, thumbnail-preview preferences, per-monitor dock-edge override, bottom-dock custom-icon override, bottom-dock running-indicator toggle, selectable hover/click animation modes, dock auto-hide modes, Explorer pin sync, Taskband pin discovery and persisted bottom-dock pin keys are now removed. The in-memory legacy pin vector remains only to compile the dormant dock handlers until engine extraction. Keep the top bar's theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
-2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Continue removing bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The current `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
+2. **Extract a top-bar-only engine from `src/mac_dock.rs`.** The DWM thumbnail-preview popup and hover system are now removed. Per-monitor top-bar window, surface, acrylic backdrop, geometry, slots and pointer state have been isolated into `TopBarPane`; next move its window/input/render lifecycle into an independent menu-bar engine. Then remove bottom-dock pin/window collection, drag/drop, spacers, hover magnification, bottom-dock slot construction, dock-specific context menus and dock-only animation. Keep top-bar rendering, active-app name, status items, top-bar hit testing and popovers/Quick Settings. The `menu_bar_only` early-return is a runtime guard, not sufficient removal: most legacy code is still compiled.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar theme palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only theme art, shelf/card renderers and dock animation after references are severed.
 4. **Simplify `src/main.rs` and `src/taskbar_hide.rs`.** Native taskbar mode scheduling, auto-hide and hide/peek APIs are removed. Keep the small Drop recovery guard, top-bar work-area reservations, emergency restoration, watchdog and clean shutdown. This helper is now trimmed to its recovery/work-area responsibilities.
 5. **Reduce `AppConfig` to the AutumnBar schema.** Remove dead dock pin/layout/thumbnail/animation and old native taskbar settings. Keep backward-compatible reading/migration so existing users do not lose working settings. Keep the existing data directory.
