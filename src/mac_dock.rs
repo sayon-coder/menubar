@@ -522,7 +522,7 @@ fn pane_effective_config<'a>(
 }
 
 mod top_bar_pane;
-use self::top_bar_pane::{TopBarPaintContext, TopBarPane, TopBarPopoverState};
+use self::top_bar_pane::{TopBarPaintContext, TopBarPane, TopBarState};
 
 struct MonitorBackdropCache {
     key: String,
@@ -1031,7 +1031,6 @@ pub struct MacDockEngine {
     tf_top_reg: Option<IDWriteTextFormat>,
     tf_pop_left: Option<IDWriteTextFormat>,
     liquid_ctx: LiquidBackdropContext,
-    top_popover: TopBarPopoverState,
     icon_cache: HashMap<String, Option<ID2D1Bitmap>>,
     icon_placeholder_cache: HashMap<String, Option<ID2D1Bitmap>>,
     icon_in_flight: HashSet<String>,
@@ -1045,7 +1044,7 @@ pub struct MacDockEngine {
     slots: Vec<DockSlotKind>,
     slot_keys: Vec<String>,
     panes: Vec<DockMonitorPane>,
-    top_bar_panes: Vec<TopBarPane>,
+    top_bar: TopBarState,
     monitor_backdrops: Vec<MonitorBackdropPane>,
     bounce_until: HashMap<String, Instant>,
     pop_until: HashMap<String, Instant>,
@@ -1396,7 +1395,6 @@ impl MacDockEngine {
             tf_top_reg: None,
             tf_pop_left: None,
             liquid_ctx: LiquidBackdropContext::new(),
-            top_popover: TopBarPopoverState::new(),
             icon_cache: HashMap::new(),
             icon_placeholder_cache: HashMap::new(),
             icon_in_flight: HashSet::new(),
@@ -1409,7 +1407,7 @@ impl MacDockEngine {
             slots: Vec::new(),
             slot_keys: Vec::new(),
             panes: Vec::new(),
-            top_bar_panes: Vec::new(),
+            top_bar: TopBarState::new(),
             monitor_backdrops: Vec::new(),
             bounce_until: HashMap::new(),
             pop_until: HashMap::new(),
@@ -1496,7 +1494,7 @@ impl MacDockEngine {
             .first()
             .map(|p| p.hwnd)
             .filter(|hwnd| !hwnd.0.is_null())
-            .or_else(|| self.top_bar_panes.first().map(|p| p.hwnd))
+            .or_else(|| self.top_bar.panes.first().map(|p| p.hwnd))
             .unwrap_or_default()
     }
 
@@ -1520,7 +1518,7 @@ impl MacDockEngine {
 
     pub fn is_active(&self) -> bool {
         self.panes.iter().any(|p| !p.hwnd.0.is_null())
-            || self.top_bar_panes.iter().any(|p| !p.hwnd.0.is_null())
+            || self.top_bar.panes.iter().any(|p| !p.hwnd.0.is_null())
     }
 
     /// Re-asserts `HWND_TOPMOST` on visible dock and top-bar panes so a spontaneously re-shown
@@ -1541,7 +1539,7 @@ impl MacDockEngine {
                     pane.liquid_backdrop.ensure_behind(pane.hwnd);
                 }
             }
-            for top_bar in &mut self.top_bar_panes {
+            for top_bar in &mut self.top_bar.panes {
                 if top_bar.shown && !top_bar.hwnd.0.is_null() {
                     let _ = SetWindowPos(
                         top_bar.hwnd,
@@ -1580,7 +1578,7 @@ impl MacDockEngine {
         for (index, pane) in self.panes.iter().enumerate() {
             // The top-bar collection is populated by monitor reconciliation. A fallback keeps
             // dock-only and isolated test fixtures valid before that reconciliation has run.
-            let top_bar = self.top_bar_panes.get(index);
+            let top_bar = self.top_bar.panes.get(index);
             let top_bar_monitor_rect = top_bar.map(|bar| bar.monitor_rect).unwrap_or(pane.mon_rect);
             let top_bar_dpi = top_bar.map(|bar| bar.dpi_u).unwrap_or(pane.dpi_u);
             let pcfg = pane_effective_config(cfg, pane.is_primary);
@@ -1662,7 +1660,7 @@ impl MacDockEngine {
         self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
         for (index, pane) in self.panes.iter_mut().enumerate() {
             if cfg.is_clean_top_bar_active() {
-                if let Some(top_bar) = self.top_bar_panes.get_mut(index) {
+                if let Some(top_bar) = self.top_bar.panes.get_mut(index) {
                     top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
                     let register_shell_hook = cfg.menu_bar_only && top_bar.is_primary;
                     let _ = top_bar.ensure_window(self.hinst, register_shell_hook);
@@ -1873,7 +1871,7 @@ impl MacDockEngine {
         for pane in &mut self.panes {
             pane.dirty_paint = true;
         }
-        for top_bar in &mut self.top_bar_panes {
+        for top_bar in &mut self.top_bar.panes {
             top_bar.dirty = true;
         }
     }
@@ -1891,7 +1889,7 @@ impl MacDockEngine {
                 pane.dirty_paint = true;
             }
         }
-        for top_bar in &mut self.top_bar_panes {
+        for top_bar in &mut self.top_bar.panes {
             if top_bar.pressed.take().is_some() {
                 top_bar.dirty = true;
             }
@@ -1941,7 +1939,7 @@ impl MacDockEngine {
         let net_changed = prev_wifi != cc.wifi_on
             || self.tray_wifi_name != cc.wifi_name
             || (prev_sig as i16 - cc.wifi_signal as i16).abs() >= 12;
-        let live_input_tag = query_active_input_lang_tag(&self.panes, &self.top_bar_panes);
+        let live_input_tag = query_active_input_lang_tag(&self.panes, &self.top_bar.panes);
         let input_changed = live_input_tag != self.tray_input_tag;
         if input_changed {
             self.tray_input_tag = live_input_tag.clone();
@@ -1951,7 +1949,7 @@ impl MacDockEngine {
                 }
             }
         }
-        let next_bright = if self.top_popover.dragging_bright {
+        let next_bright = if self.top_bar.popover.dragging_bright {
             self.tray_bright_pct
         } else {
             cc.bright_pct
@@ -2021,7 +2019,7 @@ impl MacDockEngine {
         if changed {
             self.mark_dirty_paint();
         }
-        if (changed || qs_changed) && self.top_popover.visible {
+        if (changed || qs_changed) && self.top_bar.popover.visible {
             self.render_top_popover(cfg);
         }
     }
@@ -2054,7 +2052,7 @@ impl MacDockEngine {
             self.media_title = t.to_string();
             self.media_artist = a.to_string();
             self.media_playing = is_playing;
-            if self.top_popover.visible && self.top_popover.kind == TopBarPopoverKind::ControlCenter {
+            if self.top_bar.popover.visible && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
                 self.render_top_popover(cfg);
             }
         }
@@ -2157,7 +2155,7 @@ impl MacDockEngine {
         let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
         for (index, pane) in panes.iter_mut().enumerate() {
             let top_bar_shown = self
-                .top_bar_panes
+                .top_bar.panes
                 .get(index)
                 .map(|top_bar| top_bar.shown)
                 .unwrap_or(false);
@@ -2417,7 +2415,7 @@ impl MacDockEngine {
             infos.truncate(1);
         }
         let mut old = std::mem::take(&mut self.panes);
-        let mut old_top_bars = std::mem::take(&mut self.top_bar_panes);
+        let mut old_top_bars = std::mem::take(&mut self.top_bar.panes);
         let mut old_backdrops = std::mem::take(&mut self.monitor_backdrops);
         let mut next = Vec::with_capacity(infos.len());
         let mut next_top_bars = Vec::with_capacity(infos.len());
@@ -2481,7 +2479,7 @@ impl MacDockEngine {
             unused.clear();
         }
         self.panes = next;
-        self.top_bar_panes = next_top_bars;
+        self.top_bar.panes = next_top_bars;
         self.monitor_backdrops = next_backdrops;
     }
 
@@ -2494,8 +2492,8 @@ impl MacDockEngine {
                 }
             }
         }
-        self.top_popover.destroy();
-        for mut top_bar in self.top_bar_panes.drain(..) {
+        self.top_bar.popover.destroy();
+        for mut top_bar in self.top_bar.panes.drain(..) {
             top_bar.destroy();
         }
         for mut monitor_backdrop in self.monitor_backdrops.drain(..) {
@@ -2850,7 +2848,7 @@ impl MacDockEngine {
         let show_emoji = cfg.w_tray.show_emoji && dock_owns_tray_and_clock;
         let show_input = cfg.w_tray.show_input && dock_owns_tray_and_clock;
         if show_input {
-            self.tray_input_tag = query_active_input_lang_tag(&self.panes, &self.top_bar_panes);
+            self.tray_input_tag = query_active_input_lang_tag(&self.panes, &self.top_bar.panes);
         }
         let input_tag = self.tray_input_tag.clone();
         let show_hidden_tray = cfg.w_tray.show_hidden_chevron
@@ -3240,7 +3238,7 @@ impl MacDockEngine {
 
         // Purge expired bounce/pop timers cleanly after panes have sampled them on previous frames
         let mut panes = std::mem::take(&mut self.panes);
-        let mut top_bar_panes = std::mem::take(&mut self.top_bar_panes);
+        let mut top_bar_panes = std::mem::take(&mut self.top_bar.panes);
         let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
         for (index, pane) in panes.iter_mut().enumerate() {
             let pcfg = pane_effective_config(cfg, pane.is_primary);
@@ -3298,7 +3296,7 @@ impl MacDockEngine {
             }
         }
         self.panes = panes;
-        self.top_bar_panes = top_bar_panes;
+        self.top_bar.panes = top_bar_panes;
         self.monitor_backdrops = monitor_backdrops;
         self.bounce_until.retain(|_, &mut t| t > now);
         self.pop_until.retain(|_, &mut t| t > now);
@@ -3364,7 +3362,7 @@ impl MacDockEngine {
         // icons rest calmly underneath instead of zooming up into the secondary bar.
         let in_band = in_band_raw && !tray_ov_open;
         let in_stacked_bar = stacked_bottom
-            && (self.top_popover.visible
+            && (self.top_bar.popover.visible
                 || (got_cursor
                     && (top_bar_shown || docked_open)
                     && pt.x >= pane.mon_rect.left
@@ -5270,7 +5268,7 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::HiddenTrayChevron => {
-                self.top_popover.hide();
+                self.top_bar.popover.hide();
                 self.panes[pi].hovered_idx = None;
                 self.mark_dirty_paint();
                 if cfg.mac_dock_bounce {
@@ -5304,7 +5302,7 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::EmojiButton => {
-                self.top_popover.hide();
+                self.top_bar.popover.hide();
                 self.panes[pi].hovered_idx = None;
                 self.mark_dirty_paint();
                 if cfg.mac_dock_bounce {
@@ -5317,7 +5315,7 @@ impl MacDockEngine {
                 MacDockAction::None
             }
             DockSlotKind::InputIndicator { .. } => {
-                self.top_popover.hide();
+                self.top_bar.popover.hide();
                 self.panes[pi].hovered_idx = None;
                 self.mark_dirty_paint();
                 if cfg.mac_dock_bounce {
@@ -5336,7 +5334,7 @@ impl MacDockEngine {
                         .insert(id_key, Instant::now() + Duration::from_millis(180));
                 }
                 if cfg.dock_tray_native_quick_settings {
-                    self.top_popover.hide();
+                    self.top_bar.popover.hide();
                     unsafe {
                         let _ = AllowSetForegroundWindow(ASFW_ANY);
                     }
@@ -5877,7 +5875,7 @@ impl MacDockEngine {
     fn show_input_language_menu(&mut self, pi: usize, anchor_rc: RECT, cfg: &AppConfig) {
         let target_fg = unsafe { GetForegroundWindow() };
         let layouts = enumerate_installed_keyboard_layouts();
-        let active_hkl = query_active_hkl_for_window(&self.panes, &self.top_bar_panes, target_fg);
+        let active_hkl = query_active_hkl_for_window(&self.panes, &self.top_bar.panes, target_fg);
 
         self.menu_open = true;
         let (menu_hw, menu_mon, dpi_u) = self
@@ -7293,13 +7291,13 @@ impl MacDockEngine {
         cfg: &AppConfig,
     ) {
         let same_wifi_subpage = kind == TopBarPopoverKind::Wifi
-            && self.top_popover.kind == TopBarPopoverKind::ControlCenter
-            && self.top_popover.cc_page == ControlCenterPage::Wifi;
-        if self.top_popover.visible && (self.top_popover.kind == kind || same_wifi_subpage) {
-            self.top_popover.hide();
+            && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
+            && self.top_bar.popover.cc_page == ControlCenterPage::Wifi;
+        if self.top_bar.popover.visible && (self.top_bar.popover.kind == kind || same_wifi_subpage) {
+            self.top_bar.popover.hide();
             return;
         }
-        if !self.top_popover.ensure_window(self.hinst) {
+        if !self.top_bar.popover.ensure_window(self.hinst) {
             return;
         }
         let qs_vis = QuickSettingsVis::from_cfg(cfg);
@@ -7319,21 +7317,21 @@ impl MacDockEngine {
             mon_rect.top,
             (mon_rect.bottom - ch).max(mon_rect.top),
         );
-        self.top_popover.kind = kind;
-        self.top_popover.cc_page = ControlCenterPage::Main;
-        self.top_popover.cc_scroll = 0;
-        self.top_popover.wifi_pass_ssid = None;
-        self.top_popover.wifi_pass_buf.clear();
-        self.top_popover.wifi_pass_reveal = false;
-        self.top_popover.mon_rect = mon_rect;
-        self.top_popover.dpi_u = u;
-        self.top_popover.win_rect = RECT {
+        self.top_bar.popover.kind = kind;
+        self.top_bar.popover.cc_page = ControlCenterPage::Main;
+        self.top_bar.popover.cc_scroll = 0;
+        self.top_bar.popover.wifi_pass_ssid = None;
+        self.top_bar.popover.wifi_pass_buf.clear();
+        self.top_bar.popover.wifi_pass_reveal = false;
+        self.top_bar.popover.mon_rect = mon_rect;
+        self.top_bar.popover.dpi_u = u;
+        self.top_bar.popover.win_rect = RECT {
             left,
             top,
             right: left + cw,
             bottom: top + ch,
         };
-        self.top_popover.layout = layout_top_bar_popover_page_cfg(
+        self.top_bar.popover.layout = layout_top_bar_popover_page_cfg(
             kind,
             ControlCenterPage::Main,
             qs_vis,
@@ -7342,18 +7340,18 @@ impl MacDockEngine {
             0,
             u,
         );
-        self.top_popover.hovered = None;
-        self.top_popover.dragging_vol = false;
-        self.top_popover.dragging_bright = false;
+        self.top_bar.popover.hovered = None;
+        self.top_bar.popover.dragging_vol = false;
+        self.top_bar.popover.dragging_bright = false;
         if kind == TopBarPopoverKind::ClockCalendar {
-            self.top_popover.cal_month_offset = 0;
+            self.top_bar.popover.cal_month_offset = 0;
         }
-        self.top_popover.opened_at = Instant::now();
-        self.top_popover.visible = true;
+        self.top_bar.popover.opened_at = Instant::now();
+        self.top_bar.popover.visible = true;
         self.render_top_popover(cfg);
         unsafe {
             let _ = SetWindowPos(
-                self.top_popover.hwnd,
+                self.top_bar.popover.hwnd,
                 Some(HWND_TOPMOST),
                 left,
                 top,
@@ -7361,8 +7359,8 @@ impl MacDockEngine {
                 ch,
                 SWP_SHOWWINDOW,
             );
-            let _ = SetForegroundWindow(self.top_popover.hwnd);
-            self.top_popover.backdrop.ensure_behind(self.top_popover.hwnd);
+            let _ = SetForegroundWindow(self.top_bar.popover.hwnd);
+            self.top_bar.popover.backdrop.ensure_behind(self.top_bar.popover.hwnd);
         }
     }
 
@@ -21425,32 +21423,32 @@ mod tests {
 
         let mut cfg = AppConfig::default();
         let mut eng = MacDockEngine::new(HINSTANCE::default());
-        eng.top_popover.hwnd = HWND(0x7777 as *mut c_void);
-        eng.top_popover.visible = true;
-        eng.top_popover.kind = TopBarPopoverKind::Wifi;
-        eng.top_popover.cc_page = ControlCenterPage::Main;
-        eng.top_popover.dpi_u = 1.0;
-        eng.top_popover.mon_rect = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
-        eng.top_popover.win_rect = RECT { left: 1580, top: 34, right: 1880, bottom: 246 };
-        eng.top_popover.layout = lay;
+        eng.top_bar.popover.hwnd = HWND(0x7777 as *mut c_void);
+        eng.top_bar.popover.visible = true;
+        eng.top_bar.popover.kind = TopBarPopoverKind::Wifi;
+        eng.top_bar.popover.cc_page = ControlCenterPage::Main;
+        eng.top_bar.popover.dpi_u = 1.0;
+        eng.top_bar.popover.mon_rect = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        eng.top_bar.popover.win_rect = RECT { left: 1580, top: 34, right: 1880, bottom: 246 };
+        eng.top_bar.popover.layout = lay;
         eng.tray_wifi_on = true;
 
         // Clicking Connected pill toggles Wi-Fi radio directly
-        let act_tog = eng.handle_top_bar_lbutton_up(eng.top_popover.hwnd, tog_pt.0, tog_pt.1, &mut cfg);
+        let act_tog = eng.handle_top_bar_lbutton_up(eng.top_bar.popover.hwnd, tog_pt.0, tog_pt.1, &mut cfg);
         assert_eq!(act_tog, MacDockAction::TrayToggleWifi);
         assert!(!eng.tray_wifi_on);
 
         // Clicking "Choose Network..." or network card seamlessly promotes Wifi popover ->
         // interactive ControlCenterPage::Wifi, resizes within monitor, and scans Wi-Fi!
         let act_choose =
-            eng.handle_top_bar_lbutton_up(eng.top_popover.hwnd, choose_pt.0, choose_pt.1, &mut cfg);
+            eng.handle_top_bar_lbutton_up(eng.top_bar.popover.hwnd, choose_pt.0, choose_pt.1, &mut cfg);
         assert_eq!(act_choose, MacDockAction::TrayRefreshWifi);
-        assert_eq!(eng.top_popover.kind, TopBarPopoverKind::ControlCenter);
-        assert_eq!(eng.top_popover.cc_page, ControlCenterPage::Wifi);
-        assert!(eng.top_popover.win_rect.right <= 1920);
-        assert!(eng.top_popover.win_rect.top >= 4);
+        assert_eq!(eng.top_bar.popover.kind, TopBarPopoverKind::ControlCenter);
+        assert_eq!(eng.top_bar.popover.cc_page, ControlCenterPage::Wifi);
+        assert!(eng.top_bar.popover.win_rect.right <= 1920);
+        assert!(eng.top_bar.popover.win_rect.top >= 4);
         assert!(
-            (eng.top_popover.win_rect.right - eng.top_popover.win_rect.left) >= 340,
+            (eng.top_bar.popover.win_rect.right - eng.top_bar.popover.win_rect.left) >= 340,
             "Promoted Wi-Fi network chooser must resize to Control Center width"
         );
 

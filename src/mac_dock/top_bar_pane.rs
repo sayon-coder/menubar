@@ -410,6 +410,20 @@ impl TopBarPane {
     }
 }
 
+pub(super) struct TopBarState {
+    pub(super) panes: Vec<TopBarPane>,
+    pub(super) popover: TopBarPopoverState,
+}
+
+impl TopBarState {
+    pub(super) fn new() -> Self {
+        Self {
+            panes: Vec::new(),
+            popover: TopBarPopoverState::new(),
+        }
+    }
+}
+
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
     (dpi.max(96) as f32 / 96.0).clamp(1.0, 2.5)
 }

@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `971aaf81757263f8568e0332784dff547cead733`
-- Workflow run: [48790990189](https://github.com/sayon-coder/menubar/actions/runs/48790990189)
+- Commit: `a37cbc321c2f49a2ff99aabbe48081f25b7ed4bf`
+- Workflow run: [48799149435](https://github.com/sayon-coder/menubar/actions/runs/48799149435)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed — 96 tests, 0 failed
 
-The top-bar pane collection and defensive no-state fallbacks are verified. The shared-cache move initially failed Windows compilation because `render_pane` referenced the new per-monitor cache without accepting it as a parameter. The follow-up passes the monitor cache through the render call; fresh Windows CI is required.
+The per-monitor backdrop migration, render-call fix, and final top-bar module dock-pane lookup removal are verified by Windows CI. This state-bundling refactor requires a fresh CI run.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,9 +75,10 @@ The top-bar pane collection and defensive no-state fallbacks are verified. The s
 
 ## Progress in this continuation
 
-- Moved `MonitorBackdropCache` out of `DockMonitorPane` into a neutral `MacDockEngine.monitor_backdrops` collection keyed by monitor bounds. Monitor reconciliation now preserves one shared cache per enabled display; dock painting, top-bar painting and Control Center popover software-blur fallback borrow that same cache. The two visual layers no longer share cache ownership through a dock pane, and the top-bar module no longer reads `self.panes` for backdrop access. Added a test-only dock tick helper so existing dock layout tests do not need to construct runtime monitor contexts. Requires fresh Windows MSVC CI.
-- Fixed the compile regression from the shared backdrop move: `render_pane` now receives the matching per-monitor `MonitorBackdropCache` from `tick_pane`, and passes it to the surface renderer. The previous missing variable caused the three E0425 errors in CI run [48792339709](https://github.com/sayon-coder/menubar/actions/runs/48792339709). Requires fresh Windows MSVC CI.
-- Removed the last direct dock-pane collection check from `src/mac_dock/top_bar_pane.rs`. `render_top_bar_at_index` now validates the two collections it actually indexes (`top_bar_panes` and `monitor_backdrops`) instead of checking `self.panes`. The extracted top-bar module no longer reads or references `DockMonitorPane` storage directly. Requires fresh Windows MSVC CI.
+- Bundled the extracted menu-bar pane collection and its Control Center popover into `TopBarState` in `src/mac_dock/top_bar_pane.rs`. `MacDockEngine` now owns a single top-bar state object instead of separate `top_bar_panes` and `top_popover` fields; internal render, input, lifecycle and test references use that object. Rendering and input logic are unchanged. Requires fresh Windows MSVC CI.
+- Moved `MonitorBackdropCache` out of `DockMonitorPane` into a neutral `MacDockEngine.monitor_backdrops` collection keyed by monitor bounds. Monitor reconciliation preserves one shared cache per enabled display; dock painting, top-bar painting and Control Center popover software-blur fallback borrow that cache. Cache ownership no longer flows through dock panes. Verified by Windows CI after the render-call fix in commit `f1752c477375508db16cd1957adad6b47d47df38` and the top-bar collection guard in commit `a37cbc321c2f49a2ff99aabbe48081f25b7ed4bf`.
+- Fixed the compile regression from the shared backdrop move: `render_pane` now receives the matching per-monitor `MonitorBackdropCache` from `tick_pane`, and passes it to the surface renderer. The three E0425 errors in CI run [48792339709](https://github.com/sayon-coder/menubar/actions/runs/48792339709) are resolved; follow-up run [48798839259](https://github.com/sayon-coder/menubar/actions/runs/48798839259) passed both compile and tests.
+- Removed the last direct dock-pane collection check from `src/mac_dock/top_bar_pane.rs`. `render_top_bar_at_index` now validates the two collections it actually indexes (`top_bar_panes` and `monitor_backdrops`) instead of checking `self.panes`. The extracted top-bar module no longer reads or references `DockMonitorPane` storage directly; verified by Windows CI run [48799149435](https://github.com/sayon-coder/menubar/actions/runs/48799149435).
 - The independent `MacDockEngine.top_bar_panes` collection now passes Windows MSVC all-target compilation and the full `cargo test --locked` suite: commit `971aaf81757263f8568e0332784dff547cead733`, run [48790990189](https://github.com/sayon-coder/menubar/actions/runs/48790990189), 96 tests passed, 0 failed. The direct-construction test fallback preserves dock-only operation when no top-bar state exists yet. This replaces the earlier failed run documented below.
 - Added defensive handling when a dock monitor exists without a corresponding top-bar state: work-area reserve preview falls back to that monitor's rect/DPI; normal and clock-only tick paths still update dock panes with `top_bar_shown=false` rather than skipping them. This corrects the six unit-test regressions triggered by direct pane construction while preserving the production invariant that monitor reconciliation creates one top-bar pane per enabled monitor. Fresh Windows CI is required.
 - Fixed all callers of the new `tick_pane(..., top_bar_shown, ...)` signature after Windows CI identified the clock-only runtime path and 11 dock-focused test calls that had not been migrated. The clock-only path now zips the dock and topbar collections to supply actual visibility; dock-only tests explicitly pass `false`. This follow-up requires fresh Windows MSVC CI.
