@@ -571,8 +571,6 @@ struct DockMonitorPane {
     hud_wing_local: Option<(D2D_RECT_F, String, String)>,
     backdrop: MonitorBackdropCache,
     liquid_backdrop: LiquidBackdropWindow,
-    // Top bar surface/state is isolated from the dormant bottom-dock pane.
-    top_bar: TopBarPane,
     cur_scales: HashMap<String, f32>,
     slot_expands: HashMap<String, f32>,
     hover_mix: f32,
@@ -664,7 +662,6 @@ impl DockMonitorPane {
             hud_wing_local: None,
             backdrop: MonitorBackdropCache::new(),
             liquid_backdrop: LiquidBackdropWindow::new(),
-            top_bar: TopBarPane::new(),
             cur_scales: HashMap::new(),
             slot_expands: HashMap::new(),
             hover_mix: 0.0,
@@ -739,7 +736,6 @@ impl DockMonitorPane {
 
     fn destroy(&mut self, deregister_shell: bool) {
         self.liquid_backdrop.destroy();
-        self.top_bar.destroy();
         if !self.hwnd.0.is_null() {
             unsafe {
                 if deregister_shell {
@@ -1034,6 +1030,7 @@ pub struct MacDockEngine {
     slots: Vec<DockSlotKind>,
     slot_keys: Vec<String>,
     panes: Vec<DockMonitorPane>,
+    top_bar_panes: Vec<TopBarPane>,
     bounce_until: HashMap<String, Instant>,
     pop_until: HashMap<String, Instant>,
     last_app_click: HashMap<String, Instant>,
@@ -1396,6 +1393,7 @@ impl MacDockEngine {
             slots: Vec::new(),
             slot_keys: Vec::new(),
             panes: Vec::new(),
+            top_bar_panes: Vec::new(),
             bounce_until: HashMap::new(),
             pop_until: HashMap::new(),
             last_app_click: HashMap::new(),
@@ -1477,7 +1475,12 @@ impl MacDockEngine {
     }
 
     pub fn hwnd(&self) -> HWND {
-        self.panes.first().map(|p| p.hwnd).unwrap_or_default()
+        self.panes
+            .first()
+            .map(|p| p.hwnd)
+            .filter(|hwnd| !hwnd.0.is_null())
+            .or_else(|| self.top_bar_panes.first().map(|p| p.hwnd))
+            .unwrap_or_default()
     }
 
 
@@ -1500,6 +1503,7 @@ impl MacDockEngine {
 
     pub fn is_active(&self) -> bool {
         self.panes.iter().any(|p| !p.hwnd.0.is_null())
+            || self.top_bar_panes.iter().any(|p| !p.hwnd.0.is_null())
     }
 
     /// Re-asserts `HWND_TOPMOST` on visible dock and top-bar panes so a spontaneously re-shown
@@ -1519,9 +1523,11 @@ impl MacDockEngine {
                     );
                     pane.liquid_backdrop.ensure_behind(pane.hwnd);
                 }
-                if pane.top_bar.shown && !pane.top_bar.hwnd.0.is_null() {
+            }
+            for top_bar in &mut self.top_bar_panes {
+                if top_bar.shown && !top_bar.hwnd.0.is_null() {
                     let _ = SetWindowPos(
-                        pane.top_bar.hwnd,
+                        top_bar.hwnd,
                         Some(HWND_TOPMOST),
                         0,
                         0,
@@ -1529,7 +1535,7 @@ impl MacDockEngine {
                         0,
                         SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
                     );
-                    pane.top_bar.backdrop.ensure_behind(pane.top_bar.hwnd);
+                    top_bar.backdrop.ensure_behind(top_bar.hwnd);
                 }
             }
         }
@@ -1554,7 +1560,7 @@ impl MacDockEngine {
         };
         let floating_top = cfg.resolved_clean_top_bar_floating();
         let mut out = Vec::with_capacity(self.panes.len() * 2);
-        for pane in &self.panes {
+        for (pane, top_bar) in self.panes.iter().zip(&self.top_bar_panes) {
             let pcfg = pane_effective_config(cfg, pane.is_primary);
             let pane_edge = effective_pane_dock_edge(cfg, pane.is_primary);
             let dock_edge = match pane_edge {
@@ -1567,19 +1573,19 @@ impl MacDockEngine {
             let u = if want_dock {
                 pane.dpi_u.max(0.75)
             } else {
-                pane.top_bar.dpi_u.max(0.75)
+                top_bar.dpi_u.max(0.75)
             };
             let top_h = if want_top_bar {
                 if floating_top {
-                    (36.0 * u).ceil() as i32
+                    (36.0 * top_bar.dpi_u.max(0.75)).ceil() as i32
                 } else {
-                    (30.0 * u).ceil() as i32
+                    (30.0 * top_bar.dpi_u.max(0.75)).ceil() as i32
                 }
             } else {
                 0
             };
             if want_top_bar && !(want_dock && stacked_bottom) {
-                out.push((pane.mon_rect, top_edge, top_h));
+                out.push((top_bar.monitor_rect, top_edge, top_h));
             }
             if want_dock {
                 let (spec, is_vertical, _base_sz, shelf_cross, edge_gap, hud_wing_h) =
@@ -1632,12 +1638,12 @@ impl MacDockEngine {
             return Vec::new();
         }
         self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
-        for pane in &mut self.panes {
+        for (pane, top_bar) in self.panes.iter_mut().zip(&mut self.top_bar_panes) {
             if cfg.is_clean_top_bar_active() {
-                pane.top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
-                let register_shell_hook = cfg.menu_bar_only && pane.top_bar.is_primary;
-                let _ = pane.top_bar.ensure_window(self.hinst, register_shell_hook);
-                pane.top_bar.update_dpi();
+                top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                let register_shell_hook = cfg.menu_bar_only && top_bar.is_primary;
+                let _ = top_bar.ensure_window(self.hinst, register_shell_hook);
+                top_bar.update_dpi();
             }
             pane.update_dpi();
         }
@@ -1842,7 +1848,9 @@ impl MacDockEngine {
     pub fn mark_dirty_paint(&mut self) {
         for pane in &mut self.panes {
             pane.dirty_paint = true;
-            pane.top_bar.dirty = true;
+        }
+        for top_bar in &mut self.top_bar_panes {
+            top_bar.dirty = true;
         }
     }
 
@@ -1858,8 +1866,10 @@ impl MacDockEngine {
             if pane.pressed_idx.take().is_some() {
                 pane.dirty_paint = true;
             }
-            if pane.top_bar.pressed.take().is_some() {
-                pane.top_bar.dirty = true;
+        }
+        for top_bar in &mut self.top_bar_panes {
+            if top_bar.pressed.take().is_some() {
+                top_bar.dirty = true;
             }
         }
     }
@@ -1907,7 +1917,7 @@ impl MacDockEngine {
         let net_changed = prev_wifi != cc.wifi_on
             || self.tray_wifi_name != cc.wifi_name
             || (prev_sig as i16 - cc.wifi_signal as i16).abs() >= 12;
-        let live_input_tag = query_active_input_lang_tag(&self.panes);
+        let live_input_tag = query_active_input_lang_tag(&self.panes, &self.top_bar_panes);
         let input_changed = live_input_tag != self.tray_input_tag;
         if input_changed {
             self.tray_input_tag = live_input_tag.clone();
@@ -2353,7 +2363,9 @@ impl MacDockEngine {
             infos.truncate(1);
         }
         let mut old = std::mem::take(&mut self.panes);
+        let mut old_top_bars = std::mem::take(&mut self.top_bar_panes);
         let mut next = Vec::with_capacity(infos.len());
+        let mut next_top_bars = Vec::with_capacity(infos.len());
         for (idx, mi) in infos.into_iter().enumerate() {
             let is_primary = idx == 0;
             let existing_pos = old
@@ -2365,10 +2377,21 @@ impl MacDockEngine {
             } else {
                 DockMonitorPane::new(mi.rcMonitor, is_primary)
             };
-            let prev_rect = pane.mon_rect;
+            let previous_rect = pane.mon_rect;
+            let top_bar_pos = old_top_bars
+                .iter()
+                .position(|p| p.monitor_rect == previous_rect)
+                .or_else(|| if idx == 0 && !old_top_bars.is_empty() { Some(0) } else { None });
+            let mut top_bar = if let Some(pos) = top_bar_pos {
+                old_top_bars.swap_remove(pos)
+            } else {
+                TopBarPane::new()
+            };
+            top_bar.set_monitor_context(mi.rcMonitor, is_primary);
+
             pane.is_primary = is_primary;
             pane.mon_rect = mi.rcMonitor;
-            if prev_rect != mi.rcMonitor {
+            if previous_rect != mi.rcMonitor {
                 pane.dirty_paint = true;
             }
             if ensure_windows {
@@ -2378,12 +2401,17 @@ impl MacDockEngine {
                 pane.update_dpi();
             }
             next.push(pane);
+            next_top_bars.push(top_bar);
         }
         for mut unused in old {
             let was_prim = unused.is_primary;
             unused.destroy(was_prim);
         }
+        for mut unused in old_top_bars {
+            unused.destroy();
+        }
         self.panes = next;
+        self.top_bar_panes = next_top_bars;
     }
 
     pub fn disable(&mut self) {
@@ -2396,6 +2424,9 @@ impl MacDockEngine {
             }
         }
         self.top_popover.destroy();
+        for mut top_bar in self.top_bar_panes.drain(..) {
+            top_bar.destroy();
+        }
         for mut pane in self.panes.drain(..) {
             let was_prim = pane.is_primary;
             pane.destroy(was_prim);
@@ -2745,7 +2776,7 @@ impl MacDockEngine {
         let show_emoji = cfg.w_tray.show_emoji && dock_owns_tray_and_clock;
         let show_input = cfg.w_tray.show_input && dock_owns_tray_and_clock;
         if show_input {
-            self.tray_input_tag = query_active_input_lang_tag(&self.panes);
+            self.tray_input_tag = query_active_input_lang_tag(&self.panes, &self.top_bar_panes);
         }
         let input_tag = self.tray_input_tag.clone();
         let show_hidden_tray = cfg.w_tray.show_hidden_chevron
@@ -3135,14 +3166,16 @@ impl MacDockEngine {
 
         // Purge expired bounce/pop timers cleanly after panes have sampled them on previous frames
         let mut panes = std::mem::take(&mut self.panes);
-        for pane in &mut panes {
+        let mut top_bar_panes = std::mem::take(&mut self.top_bar_panes);
+        debug_assert_eq!(panes.len(), top_bar_panes.len());
+        for (pane, top_bar) in panes.iter_mut().zip(top_bar_panes.iter_mut()) {
             let pcfg = pane_effective_config(cfg, pane.is_primary);
             if !cfg.menu_bar_only {
-                self.tick_pane(pane, &pcfg, pt, got_cursor, dt, now);
+                self.tick_pane(pane, top_bar.shown, &pcfg, pt, got_cursor, dt, now);
             }
-            pane.top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+            top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
             self.tick_top_bar_pane(
-                &mut pane.top_bar,
+                top_bar,
                 &mut pane.backdrop,
                 &pcfg,
                 pt,
@@ -3150,6 +3183,7 @@ impl MacDockEngine {
             );
         }
         self.panes = panes;
+        self.top_bar_panes = top_bar_panes;
         self.bounce_until.retain(|_, &mut t| t > now);
         self.pop_until.retain(|_, &mut t| t > now);
     }
@@ -3157,6 +3191,7 @@ impl MacDockEngine {
     fn tick_pane(
         &mut self,
         pane: &mut DockMonitorPane,
+        top_bar_shown: bool,
         cfg: &AppConfig,
         pt: POINT,
         got_cursor: bool,
@@ -3214,7 +3249,7 @@ impl MacDockEngine {
         let in_stacked_bar = stacked_bottom
             && (self.top_popover.visible
                 || (got_cursor
-                    && (pane.top_bar.shown || docked_open)
+                    && (top_bar_shown || docked_open)
                     && pt.x >= pane.mon_rect.left
                     && pt.x <= pane.mon_rect.right
                     && pt.y >= pane.mon_rect.bottom - stacked_lift_px - (10.0 * u).round() as i32
@@ -5725,7 +5760,7 @@ impl MacDockEngine {
     fn show_input_language_menu(&mut self, pi: usize, anchor_rc: RECT, cfg: &AppConfig) {
         let target_fg = unsafe { GetForegroundWindow() };
         let layouts = enumerate_installed_keyboard_layouts();
-        let active_hkl = query_active_hkl_for_window(&self.panes, target_fg);
+        let active_hkl = query_active_hkl_for_window(&self.panes, &self.top_bar_panes, target_fg);
 
         self.menu_open = true;
         let (menu_hw, menu_mon, dpi_u) = self
@@ -15326,11 +15361,16 @@ fn format_lang_tag_from_lcid(lang_id: u32) -> (String, String, String) {
     ("ENG".to_string(), "US".to_string(), "ENG (US) — English (United States)".to_string())
 }
 
-fn query_active_hkl_for_window(panes: &[DockMonitorPane], fg: HWND) -> isize {
+fn query_active_hkl_for_window(
+    panes: &[DockMonitorPane],
+    top_bar_panes: &[TopBarPane],
+    fg: HWND,
+) -> isize {
     #[cfg(not(test))]
     unsafe {
         use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList};
-        let is_own_pane = panes.iter().any(|p| p.hwnd == fg || p.top_bar.hwnd == fg);
+        let is_own_pane = panes.iter().any(|p| p.hwnd == fg)
+            || top_bar_panes.iter().any(|p| p.hwnd == fg);
         let tid = if !fg.0.is_null() && !is_own_pane {
             GetWindowThreadProcessId(fg, None)
         } else {
@@ -15351,7 +15391,7 @@ fn query_active_hkl_for_window(panes: &[DockMonitorPane], fg: HWND) -> isize {
         }
     }
     #[cfg(test)]
-    let _ = (panes, fg);
+    let _ = (panes, top_bar_panes, fg);
     0x0409_0409
 }
 
@@ -15440,12 +15480,15 @@ fn apply_keyboard_layout_to_window(target_fg: HWND, hkl_raw: isize) {
     let _ = (target_fg, hkl_raw);
 }
 
-fn query_active_input_lang_tag(panes: &[DockMonitorPane]) -> String {
+fn query_active_input_lang_tag(
+    panes: &[DockMonitorPane],
+    top_bar_panes: &[TopBarPane],
+) -> String {
     #[cfg(not(test))]
     unsafe {
         use windows::Win32::Globalization::GetUserDefaultUILanguage;
         let fg = GetForegroundWindow();
-        let hkl = query_active_hkl_for_window(panes, fg);
+        let hkl = query_active_hkl_for_window(panes, top_bar_panes, fg);
         let mut lang_id = (hkl as usize & 0xFFFF) as u32;
         if lang_id == 0 {
             lang_id = GetUserDefaultUILanguage() as u32;
@@ -15459,7 +15502,7 @@ fn query_active_input_lang_tag(panes: &[DockMonitorPane]) -> String {
     }
     #[cfg(test)]
     {
-        let _ = panes;
+        let _ = (panes, top_bar_panes);
         "ENG\nUS".to_string()
     }
 }
@@ -18583,6 +18626,8 @@ mod tests {
 
             // Layout slots with simulated live hover over Chrome (slot 3)
             let mut pane = DockMonitorPane::new(RECT { left: 0, top: 0, right: cw, bottom: ch }, true);
+            let mut top_bar = TopBarPane::new();
+            top_bar.set_monitor_context(pane.mon_rect, true);
             pane.canvas_rect = RECT { left: 0, top: 0, right: cw, bottom: ch };
             pane.backdrop.bitmap = blur_bmp;
             pane.backdrop.size = (bw, bh);
@@ -18594,13 +18639,13 @@ mod tests {
             // Prepare paired Top Menu Bar surface & slots
             let top_floating = cfg.resolved_clean_top_bar_floating();
             let top_ch = if top_floating { 46i32 } else { 36i32 };
-            pane.top_bar.win_rect = RECT { left: 0, top: 0, right: cw, bottom: top_ch };
-            pane.top_bar.bar_local = if top_floating {
+            top_bar.win_rect = RECT { left: 0, top: 0, right: cw, bottom: top_ch };
+            top_bar.bar_local = if top_floating {
                 D2D_RECT_F { left: 10.0, top: 5.0, right: cw as f32 - 10.0, bottom: 35.0 }
             } else {
                 D2D_RECT_F { left: 0.0, top: 0.0, right: cw as f32, bottom: 30.0 }
             };
-            assert!(pane.top_bar.surface.ensure_size(cw, top_ch));
+            assert!(top_bar.surface.ensure_size(cw, top_ch));
             let top_info = CleanTopBarRenderInfo {
                 fg_app_name: "Chrome",
                 clock_label: "Thu Nov 26  8:15 PM",
@@ -18617,7 +18662,7 @@ mod tests {
                 floating: top_floating,
                 at_bottom: false,
             };
-            pane.top_bar.slots = layout_clean_top_bar(pane.top_bar.bar_local, &top_info, 1.0);
+            top_bar.slots = layout_clean_top_bar(top_bar.bar_local, &top_info, 1.0);
             let top_paint_context = TopBarPaintContext {
                 monitor_rect: pane.mon_rect,
                 backdrop_bitmap: pane.backdrop.bitmap.as_ref(),
@@ -18625,7 +18670,7 @@ mod tests {
             };
             let top_ok = unsafe {
                 eng.paint_top_bar_surface(
-                    &pane.top_bar,
+                    &top_bar,
                     &top_paint_context,
                     cw,
                     top_ch,
@@ -18822,7 +18867,7 @@ mod tests {
                 let _ = std::fs::create_dir_all(&p);
                 // Composite premultiplied ARGB Top Bar + Pure Bottom Dock over sharp scenic wallpaper!
                 let mut out = wp_sharp.clone();
-                if !pane.top_bar.surface.hbmp.0.is_null() {
+                if !top_bar.surface.hbmp.0.is_null() {
                     let mut top_src = vec![0u8; (cw as usize) * (top_ch as usize) * 4];
                     let mut bi = BITMAPINFO::default();
                     bi.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
@@ -18833,8 +18878,8 @@ mod tests {
                     bi.bmiHeader.biCompression = BI_RGB.0;
                     unsafe {
                         let _ = windows::Win32::Graphics::Gdi::GetDIBits(
-                            pane.top_bar.surface.mem_dc,
-                            pane.top_bar.surface.hbmp,
+                            top_bar.surface.mem_dc,
+                            top_bar.surface.hbmp,
                             0,
                             top_ch as u32,
                             Some(top_src.as_mut_ptr() as *mut c_void),
@@ -18902,7 +18947,7 @@ mod tests {
                 bmp_file.extend_from_slice(&out);
                 let _ = std::fs::write(p.join(format!("{}.bmp", name)), &bmp_file);
             }
-            pane.top_bar.surface.release();
+            top_bar.surface.release();
             pane.surface.release();
         }
 

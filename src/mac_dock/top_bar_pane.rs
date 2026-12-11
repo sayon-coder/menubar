@@ -1277,13 +1277,13 @@ impl super::MacDockEngine {
             return LRESULT(-1);
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            let pane = &self.panes[pi];
-            if !pane.top_bar.shown {
+            let top_bar = &self.top_bar_panes[pi];
+            if !top_bar.shown {
                 return LRESULT(-1);
             }
-            let lx = (sx - pane.top_bar.win_rect.left) as f32;
-            let ly = (sy - pane.top_bar.win_rect.top) as f32;
-            let br = pane.top_bar.bar_local;
+            let lx = (sx - top_bar.win_rect.left) as f32;
+            let ly = (sy - top_bar.win_rect.top) as f32;
+            let br = top_bar.bar_local;
             if lx >= br.left && lx <= br.right && ly >= br.top && ly <= br.bottom {
                 return LRESULT(1); // HTCLIENT
             }
@@ -1308,7 +1308,7 @@ impl super::MacDockEngine {
             return LRESULT(1);
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            let hovered = self.panes[pi].top_bar.hovered.is_some();
+            let hovered = self.top_bar_panes[pi].hovered.is_some();
             unsafe {
                 let cur = if hovered { IDC_HAND } else { IDC_ARROW };
                 let _ = SetCursor(LoadCursorW(None, cur).ok());
@@ -1359,20 +1359,12 @@ impl super::MacDockEngine {
             return MacDockAction::None;
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            self.panes[pi].top_bar.track_mouse_leave();
+            self.top_bar_panes[pi].track_mouse_leave();
             let mut pt = POINT::default();
             if unsafe { GetCursorPos(&mut pt).is_ok() }
-                && self.panes[pi].top_bar.update_hover_from_screen_point(pt)
+                && self.top_bar_panes[pi].update_hover_from_screen_point(pt)
             {
-                let mut pane = self.panes.remove(pi);
-                self.render_top_bar_pane(
-                    &mut pane.top_bar,
-                    pane.mon_rect,
-                    pane.dpi_u,
-                    &mut pane.backdrop,
-                    cfg,
-                );
-                self.panes.insert(pi, pane);
+                self.render_top_bar_at_index(pi, cfg);
             }
             return MacDockAction::None;
         }
@@ -1387,16 +1379,8 @@ impl super::MacDockEngine {
             return;
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            if self.panes[pi].top_bar.clear_pointer_state() {
-                let mut pane = self.panes.remove(pi);
-                self.render_top_bar_pane(
-                    &mut pane.top_bar,
-                    pane.mon_rect,
-                    pane.dpi_u,
-                    &mut pane.backdrop,
-                    cfg,
-                );
-                self.panes.insert(pi, pane);
+            if self.top_bar_panes[pi].clear_pointer_state() {
+                self.render_top_bar_at_index(pi, cfg);
             }
             return;
         }
@@ -1425,16 +1409,8 @@ impl super::MacDockEngine {
             return;
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            self.panes[pi].top_bar.press_at(lx, ly);
-            let mut pane = self.panes.remove(pi);
-            self.render_top_bar_pane(
-                    &mut pane.top_bar,
-                    pane.mon_rect,
-                    pane.dpi_u,
-                    &mut pane.backdrop,
-                    cfg,
-                );
-            self.panes.insert(pi, pane);
+            self.top_bar_panes[pi].press_at(lx, ly);
+            self.render_top_bar_at_index(pi, cfg);
             return;
         }
 
@@ -1792,22 +1768,14 @@ impl super::MacDockEngine {
             }
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            let (clicked, pressed) = self.panes[pi].top_bar.release_at(lx, ly);
-            let mut pane = self.panes.remove(pi);
-            self.render_top_bar_pane(
-                    &mut pane.top_bar,
-                    pane.mon_rect,
-                    pane.dpi_u,
-                    &mut pane.backdrop,
-                    cfg,
-                );
-            let mon_rc = pane.mon_rect;
-            let top_rc = pane.top_bar.win_rect;
-            let bar_loc = pane.top_bar.bar_local;
+            let (clicked, pressed) = self.top_bar_panes[pi].release_at(lx, ly);
+            self.render_top_bar_at_index(pi, cfg);
+            let mon_rc = self.top_bar_panes[pi].monitor_rect;
+            let top_rc = self.top_bar_panes[pi].win_rect;
+            let bar_loc = self.top_bar_panes[pi].bar_local;
             let slot_rect_opt = clicked.and_then(|it| {
-                pane.top_bar.slots.iter().find(|s| s.item == it).map(|s| s.rect)
+                self.top_bar_panes[pi].slots.iter().find(|s| s.item == it).map(|s| s.rect)
             });
-            self.panes.insert(pi, pane);
 
             let Some(item) = clicked else {
                 return MacDockAction::None;
@@ -1875,7 +1843,7 @@ impl super::MacDockEngine {
                         right: top_rc.left + bar_loc.right.round() as i32,
                         bottom: top_rc.top + bar_loc.bottom.round() as i32,
                     };
-                    let u = self.panes[pi].dpi_u;
+                    let u = self.top_bar_panes[pi].dpi_u;
                     let bar_spec = TrayBarSpec {
                         anchor_rect: anchor_rc,
                         shelf_rect: if top_shelf_rc.right > top_shelf_rc.left {
@@ -1929,7 +1897,7 @@ impl super::MacDockEngine {
                         anchor_x,
                         bar_screen,
                         mon_rc,
-                        self.panes[pi].dpi_u,
+                        self.top_bar_panes[pi].dpi_u,
                         cfg,
                     );
                     if item == CleanTopBarItem::Wifi && self.top_popover.visible {
@@ -1957,7 +1925,7 @@ impl super::MacDockEngine {
                         anchor_x,
                         bar_screen,
                         mon_rc,
-                        self.panes[pi].dpi_u,
+                        self.top_bar_panes[pi].dpi_u,
                         cfg,
                     );
                     return MacDockAction::None;
@@ -2092,7 +2060,7 @@ impl super::MacDockEngine {
             return MacDockAction::None;
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            if !self.panes[pi].top_bar.shown {
+            if !self.top_bar_panes[pi].shown {
                 return MacDockAction::None;
             }
             let now = Instant::now();
@@ -2134,10 +2102,10 @@ impl super::MacDockEngine {
 
     pub fn handle_top_bar_rbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            let mon_rc = self.panes[pi].mon_rect;
-            let top_rc = self.panes[pi].top_bar.win_rect;
-            let bar_loc = self.panes[pi].top_bar.bar_local;
-            let hit_item = self.panes[pi].top_bar.hit_item(lx, ly);
+            let mon_rc = self.top_bar_panes[pi].monitor_rect;
+            let top_rc = self.top_bar_panes[pi].win_rect;
+            let bar_loc = self.top_bar_panes[pi].bar_local;
+            let hit_item = self.top_bar_panes[pi].hit_item(lx, ly);
             self.active_menu_target = (hwnd, mon_rc);
             let at_bot = cfg.clean_top_bar_edge.is_bottom();
             let popup_pt = POINT {
@@ -2158,11 +2126,30 @@ impl super::MacDockEngine {
 }
 
 impl super::MacDockEngine {
+    fn render_top_bar_at_index(&mut self, pi: usize, cfg: &AppConfig) {
+        if pi >= self.panes.len() || pi >= self.top_bar_panes.len() {
+            return;
+        }
+        let mut pane = self.panes.remove(pi);
+        let mut top_bar = self.top_bar_panes.remove(pi);
+        let monitor_rect = top_bar.monitor_rect;
+        let dpi_u = top_bar.dpi_u;
+        self.render_top_bar_pane(
+            &mut top_bar,
+            monitor_rect,
+            dpi_u,
+            &mut pane.backdrop,
+            cfg,
+        );
+        self.panes.insert(pi, pane);
+        self.top_bar_panes.insert(pi, top_bar);
+    }
+
     fn pane_idx_for_top_hwnd(&self, hwnd: HWND) -> Option<usize> {
         if hwnd.0.is_null() {
             return None;
         }
-        self.panes.iter().position(|p| p.top_bar.hwnd == hwnd)
+        self.top_bar_panes.iter().position(|p| p.hwnd == hwnd)
     }
 
     fn should_hide_top_bar_for_apps(
@@ -2259,7 +2246,7 @@ impl super::MacDockEngine {
     pub fn owns_top_bar_hwnd(&self, hwnd: HWND) -> bool {
         !hwnd.0.is_null()
             && (hwnd == self.top_popover.hwnd
-                || self.panes.iter().any(|pane| pane.top_bar.hwnd == hwnd))
+                || self.top_bar_panes.iter().any(|pane| pane.hwnd == hwnd))
     }
 
     pub fn popover_hwnd(&self) -> HWND {
