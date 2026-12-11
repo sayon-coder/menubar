@@ -33,13 +33,13 @@ Required behaviour:
 
 ### CI
 
-Latest verified Windows MSVC workflow:
-- Commit: `9f8dd9eae78a240126067e008fc1b2a3d352695d`
-- Workflow run: [48788376287](https://github.com/sayon-coder/menubar/actions/runs/48788376287)
+Latest verified Windows MSVC all-target compile:
+- Commit: `b1c0eb9738fe215f1be3bdc929e93b0ef1d2af5e`
+- Workflow run: [48790586747](https://github.com/sayon-coder/menubar/actions/runs/48790586747)
 - `cargo check --locked --all-targets`: passed
-- `cargo test --locked`: passed
+- `cargo test --locked`: failed (90 passed, 6 failed)
 
-The top-bar collection split at `60c25410041f9225eb9bb77912ce70494f51ca44` reached compilation but failed because the new `tick_pane` visibility argument was missing from the clock-only tick and 11 dock-focused test calls (run [48790026929](https://github.com/sayon-coder/menubar/actions/runs/48790026929)). This follow-up supplies the independent visibility value; fresh Windows CI is required.
+All six failures came from tests that construct a `DockMonitorPane` directly without monitor reconciliation, leaving the new top-bar vector empty. The follow-up adds safe fallback behavior for that legitimate dock-only/isolated state, while keeping the reconciled production path paired by index.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,7 @@ The top-bar collection split at `60c25410041f9225eb9bb77912ce70494f51ca44` reach
 
 ## Progress in this continuation
 
+- Added defensive handling when a dock monitor exists without a corresponding top-bar state: work-area reserve preview falls back to that monitor's rect/DPI; normal and clock-only tick paths still update dock panes with `top_bar_shown=false` rather than skipping them. This corrects the six unit-test regressions triggered by direct pane construction while preserving the production invariant that monitor reconciliation creates one top-bar pane per enabled monitor. Fresh Windows CI is required.
 - Fixed all callers of the new `tick_pane(..., top_bar_shown, ...)` signature after Windows CI identified the clock-only runtime path and 11 dock-focused test calls that had not been migrated. The clock-only path now zips the dock and topbar collections to supply actual visibility; dock-only tests explicitly pass `false`. This follow-up requires fresh Windows MSVC CI.
 - Separated top-bar window ownership from `DockMonitorPane` into `MacDockEngine.top_bar_panes`. Monitor reconciliation reuses top-bar state by monitor bounds (with the existing primary-monitor geometry fallback), updates each pane's monitor identity, and explicitly destroys top-bar windows for removed displays. Tick, work-area, topmost, input-language, mouse, pointer, click and context-menu paths now pair the independent top-bar list with the dock monitor's shared wallpaper cache by monitor order. Rendering temporarily takes the paired records out of their vectors to preserve Rust's mutable-borrow guarantees. This collection split requires fresh Windows MSVC CI.
 - Made the dock monitor's DPI calculation independent of the top bar: `DockMonitorPane::update_dpi` now reads only its own dock HWND and no longer falls back to `TopBarPane.hwnd`. Top-bar-only work-area calculations now use `TopBarPane.dpi_u`, refreshed after its HWND is ensured. This removes the remaining DPI ownership back-reference from the dock pane. Requires a fresh Windows MSVC CI run.

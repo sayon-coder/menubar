@@ -1560,7 +1560,12 @@ impl MacDockEngine {
         };
         let floating_top = cfg.resolved_clean_top_bar_floating();
         let mut out = Vec::with_capacity(self.panes.len() * 2);
-        for (pane, top_bar) in self.panes.iter().zip(&self.top_bar_panes) {
+        for (index, pane) in self.panes.iter().enumerate() {
+            // The top-bar collection is populated by monitor reconciliation. A fallback keeps
+            // dock-only and isolated test fixtures valid before that reconciliation has run.
+            let top_bar = self.top_bar_panes.get(index);
+            let top_bar_monitor_rect = top_bar.map(|bar| bar.monitor_rect).unwrap_or(pane.mon_rect);
+            let top_bar_dpi = top_bar.map(|bar| bar.dpi_u).unwrap_or(pane.dpi_u);
             let pcfg = pane_effective_config(cfg, pane.is_primary);
             let pane_edge = effective_pane_dock_edge(cfg, pane.is_primary);
             let dock_edge = match pane_edge {
@@ -1573,19 +1578,19 @@ impl MacDockEngine {
             let u = if want_dock {
                 pane.dpi_u.max(0.75)
             } else {
-                top_bar.dpi_u.max(0.75)
+                top_bar_dpi.max(0.75)
             };
             let top_h = if want_top_bar {
                 if floating_top {
-                    (36.0 * top_bar.dpi_u.max(0.75)).ceil() as i32
+                    (36.0 * top_bar_dpi.max(0.75)).ceil() as i32
                 } else {
-                    (30.0 * top_bar.dpi_u.max(0.75)).ceil() as i32
+                    (30.0 * top_bar_dpi.max(0.75)).ceil() as i32
                 }
             } else {
                 0
             };
             if want_top_bar && !(want_dock && stacked_bottom) {
-                out.push((top_bar.monitor_rect, top_edge, top_h));
+                out.push((top_bar_monitor_rect, top_edge, top_h));
             }
             if want_dock {
                 let (spec, is_vertical, _base_sz, shelf_cross, edge_gap, hud_wing_h) =
@@ -1638,12 +1643,14 @@ impl MacDockEngine {
             return Vec::new();
         }
         self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
-        for (pane, top_bar) in self.panes.iter_mut().zip(&mut self.top_bar_panes) {
+        for (index, pane) in self.panes.iter_mut().enumerate() {
             if cfg.is_clean_top_bar_active() {
-                top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
-                let register_shell_hook = cfg.menu_bar_only && top_bar.is_primary;
-                let _ = top_bar.ensure_window(self.hinst, register_shell_hook);
-                top_bar.update_dpi();
+                if let Some(top_bar) = self.top_bar_panes.get_mut(index) {
+                    top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                    let register_shell_hook = cfg.menu_bar_only && top_bar.is_primary;
+                    let _ = top_bar.ensure_window(self.hinst, register_shell_hook);
+                    top_bar.update_dpi();
+                }
             }
             pane.update_dpi();
         }
@@ -2130,14 +2137,16 @@ impl MacDockEngine {
         let mut pt = POINT::default();
         let got_cursor = unsafe { GetCursorPos(&mut pt).is_ok() };
         let mut panes = std::mem::take(&mut self.panes);
-        let mut top_bar_panes = std::mem::take(&mut self.top_bar_panes);
-        debug_assert_eq!(panes.len(), top_bar_panes.len());
-        for (pane, top_bar) in panes.iter_mut().zip(top_bar_panes.iter_mut()) {
+        for (index, pane) in panes.iter_mut().enumerate() {
+            let top_bar_shown = self
+                .top_bar_panes
+                .get(index)
+                .map(|top_bar| top_bar.shown)
+                .unwrap_or(false);
             let pcfg = pane_effective_config(cfg, pane.is_primary);
-            self.tick_pane(pane, top_bar.shown, &pcfg, pt, got_cursor, dt, now);
+            self.tick_pane(pane, top_bar_shown, &pcfg, pt, got_cursor, dt, now);
         }
         self.panes = panes;
-        self.top_bar_panes = top_bar_panes;
     }
 
     pub fn handle_shell_hook(&mut self, hook_code: u32, hwnd: HWND, cfg: &AppConfig) -> bool {
@@ -3170,20 +3179,25 @@ impl MacDockEngine {
         // Purge expired bounce/pop timers cleanly after panes have sampled them on previous frames
         let mut panes = std::mem::take(&mut self.panes);
         let mut top_bar_panes = std::mem::take(&mut self.top_bar_panes);
-        debug_assert_eq!(panes.len(), top_bar_panes.len());
-        for (pane, top_bar) in panes.iter_mut().zip(top_bar_panes.iter_mut()) {
+        for (index, pane) in panes.iter_mut().enumerate() {
             let pcfg = pane_effective_config(cfg, pane.is_primary);
+            let top_bar_shown = top_bar_panes
+                .get(index)
+                .map(|top_bar| top_bar.shown)
+                .unwrap_or(false);
             if !cfg.menu_bar_only {
-                self.tick_pane(pane, top_bar.shown, &pcfg, pt, got_cursor, dt, now);
+                self.tick_pane(pane, top_bar_shown, &pcfg, pt, got_cursor, dt, now);
             }
-            top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
-            self.tick_top_bar_pane(
-                top_bar,
-                &mut pane.backdrop,
-                &pcfg,
-                pt,
-                got_cursor,
-            );
+            if let Some(top_bar) = top_bar_panes.get_mut(index) {
+                top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
+                self.tick_top_bar_pane(
+                    top_bar,
+                    &mut pane.backdrop,
+                    &pcfg,
+                    pt,
+                    got_cursor,
+                );
+            }
         }
         self.panes = panes;
         self.top_bar_panes = top_bar_panes;
