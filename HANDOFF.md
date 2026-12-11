@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `b396a03cd27b97ddf62df5999d1fc7ec3f05bfb9`
-- Workflow run: [48719868063](https://github.com/sayon-coder/menubar/actions/runs/48719868063)
+- Commit: `fe61729080888585cba26c197f92a4b920ce9c0d`
+- Workflow run: [48720192244](https://github.com/sayon-coder/menubar/actions/runs/48720192244)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-This verifies compilation and automated tests, not interactive desktop behaviour. No final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. The compatibility follow-up is the latest unverified source change; no final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -72,7 +72,7 @@ This verifies compilation and automated tests, not interactive desktop behaviour
 - Removed the obsolete bottom-dock running-app indicator-dot toggle, its config default/reset/INI persistence and its single rendering path. Legacy `mac_dock_dots` values are ignored. The top menu bar's status glyphs and Quick Settings are unaffected.
 - Removed five empty no-op `if` blocks left behind in `src/main.rs` by earlier feature removal. Four were empty `mac_dock_enabled` branches; the fifth was an empty `was_hidden` branch. This changes no runtime behaviour and removes misleading dead control-flow scaffolding.
 - Audited the three remaining `assets/icons/*.png` files. They were only referenced by hard-coded Gemini, Wispr Flow and Windows Settings dock-icon overrides; those overrides and their PNG decoder helpers are now removed from `src/bar_render_support.rs`. Native Windows Shell icon extraction remains, including the Settings executable fallback. The three PNG files are removed from the repository, eliminating embedded copies from the binary.
-- Removed selectable legacy bottom-dock hover/click animation modes from `AppConfig`, their enum types, INI parsing and serialization, and their unused rendering branches. The existing default ClassicWave magnification and SpringBounce click feedback remain hardwired; legacy `dock_hover_anim` and `dock_click_anim` INI keys are ignored. The remaining ambient bar animation preset is preserved.
+- Removed selectable legacy bottom-dock hover/click animation modes from `AppConfig`, their enum types and alternative rendering branches. The existing ClassicWave magnification and SpringBounce click feedback remain as fixed defaults. Legacy INI keys are no longer serialized; explicit legacy `off` values migrate to the supported magnification/bounce toggles so a previous disabled setting does not unexpectedly become animated. The remaining ambient bar animation preset is preserved.
 - The preceding per-monitor dock-edge cleanup is in commit `48b8671410e7c83a1f7522daee60fbaa205aa596`; its Windows compile check passed and unit tests were still running when this continuation began.
 
 - Removed the per-monitor secondary dock-edge override from `AppConfig`, its INI parser/serializer and its UI-independent engine path. Legacy `secondary_dock_edge` keys are ignored; every monitor now uses the shared configured edge. Secondary monitor panes borrow the shared config rather than cloning the full `AppConfig`. The corresponding regression test now verifies shared-edge behaviour and borrowing.

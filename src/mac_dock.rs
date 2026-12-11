@@ -4342,7 +4342,6 @@ impl MacDockEngine {
                 _ => 0.0,
             };
             if !steady_wide {
-                
                 if cfg.tb_ambient_anim {
                     match cfg.dock_idle_anim {
                         crate::config::DockIdleAnim::FloatingWave => {
@@ -4364,7 +4363,7 @@ impl MacDockEngine {
                         let rem = (until - now).as_secs_f32();
                         let t_el = (2.4 - rem).max(0.0);
                         let env = (rem / 2.4).clamp(0.0, 1.0);
-                        let amp = (t_el * 8.2).sin().abs() * 19.0 * u * env;;
+                        let amp = (t_el * 8.2).sin().abs() * 19.0 * u * env;
                         lift_px += amp;
                         pane.dirty_paint = true;
                     }
@@ -4373,7 +4372,7 @@ impl MacDockEngine {
                     if until > now {
                         let rem = (until - now).as_secs_f32();
                         let prog = (1.0 - rem / 0.18).clamp(0.0, 1.0);
-                        let pop_h = 8.0 * u;;
+                        let pop_h = 8.0 * u;
                         lift_px += (prog * std::f32::consts::PI).sin() * pop_h;
                         pane.dirty_paint = true;
                     }

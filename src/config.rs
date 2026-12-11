@@ -2341,7 +2341,7 @@ pub struct AppConfig {
     pub top_bar_show_cc: bool,
     pub top_bar_show_clock: bool,
 
-    // Phase 5c: Selectable Dock Motion & Animation Presets
+    // Ambient animation preset used by the retained bar renderer.
     pub dock_idle_anim: DockIdleAnim,
 
     // Phase 6: Modular Per-Widget Hyper-Customization Engine
@@ -5414,6 +5414,16 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "top_bar_show_search" => cfg.top_bar_show_search = parse_bool(val),
                 "top_bar_show_cc" => cfg.top_bar_show_cc = parse_bool(val),
                 "top_bar_show_clock" => cfg.top_bar_show_clock = parse_bool(val),
+                "dock_hover_anim" => {
+                    if matches!(val.trim().to_ascii_lowercase().as_str(), "off" | "none") {
+                        cfg.mac_dock_mag_pct = 100;
+                    }
+                }
+                "dock_click_anim" => {
+                    if matches!(val.trim().to_ascii_lowercase().as_str(), "off" | "none") {
+                        cfg.mac_dock_bounce = false;
+                    }
+                }
                 "dock_idle_anim" => cfg.dock_idle_anim = DockIdleAnim::from_str(val),
                 "dock_sync_win_pins" => {
                     cfg.dock_sync_win_pins = parse_bool(val);
@@ -7198,10 +7208,14 @@ smart_night_start_hour=20
 smart_focus_eco_apps=0
 secondary_dock_edge=left
 mac_dock_dots=1
-dock_hover_anim=tilt_pop
-dock_click_anim=squash_pop
+mac_dock_mag_pct=155
+mac_dock_bounce=1
+dock_hover_anim=off
+dock_click_anim=off
 "#;
         let parsed = parse_config_ini(legacy_ini).expect("legacy INI must remain loadable");
+        assert_eq!(parsed.mac_dock_mag_pct, 100, "legacy hover OFF should disable magnification");
+        assert!(!parsed.mac_dock_bounce, "legacy click OFF should disable click bounce");
         let saved = serialize_config_ini(&parsed);
         for removed_key in [
             "wallpaper_enabled=", "wallpaper_path=", "wallpaper_theme=", "wallpaper_fps_cap=",
