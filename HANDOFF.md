@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `a37cbc321c2f49a2ff99aabbe48081f25b7ed4bf`
-- Workflow run: [48799149435](https://github.com/sayon-coder/menubar/actions/runs/48799149435)
+- Commit: `fd196d599976213fc145671ac93e318300f50308`
+- Workflow run: [48799888326](https://github.com/sayon-coder/menubar/actions/runs/48799888326)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed — 96 tests, 0 failed
 
-The per-monitor backdrop migration, render-call fix, and final top-bar module dock-pane lookup removal are verified by Windows CI. This state-bundling refactor requires a fresh CI run.
+The per-monitor backdrop migration, top-bar dock-pane decoupling, and `TopBarState` pane/popover bundle are verified. This DirectWrite-cache ownership change requires a fresh Windows CI run.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -77,6 +77,7 @@ The per-monitor backdrop migration, render-call fix, and final top-bar module do
 
 - Completed the `TopBarState` member migration inside `src/mac_dock/top_bar_pane.rs`: all former `self.top_bar_panes` and `self.top_popover` accesses now go through the state bundle. The earlier state-bundle commit's nested-module references were not all updated; this follow-up corrects them. Requires fresh Windows MSVC CI.
 - Bundled the extracted menu-bar pane collection and its Control Center popover into `TopBarState` in `src/mac_dock/top_bar_pane.rs`. `MacDockEngine` now owns a single top-bar state object instead of separate `top_bar_panes` and `top_popover` fields. The nested module's render, input, lifecycle and test references were migrated to `self.top_bar.panes` and `self.top_bar.popover`; rendering and input logic are unchanged. The first bundle commit missed those nested-module paths, fixed in the follow-up commit.
+- Moved the top-bar-only DirectWrite formats (`tf_top_bold`, `tf_top_reg`, `tf_pop_left`) into `TopBarState`. The legacy engine no longer holds these top-bar presentation caches as independent fields; initialization, reset, rendering and test access all use the top-bar state bundle. Requires fresh Windows MSVC CI.
 - Moved `MonitorBackdropCache` out of `DockMonitorPane` into a neutral `MacDockEngine.monitor_backdrops` collection keyed by monitor bounds. Monitor reconciliation preserves one shared cache per enabled display; dock painting, top-bar painting and Control Center popover software-blur fallback borrow that cache. Cache ownership no longer flows through dock panes. Verified by Windows CI after the render-call fix in commit `f1752c477375508db16cd1957adad6b47d47df38` and the top-bar collection guard in commit `a37cbc321c2f49a2ff99aabbe48081f25b7ed4bf`.
 - Fixed the compile regression from the shared backdrop move: `render_pane` now receives the matching per-monitor `MonitorBackdropCache` from `tick_pane`, and passes it to the surface renderer. The three E0425 errors in CI run [48792339709](https://github.com/sayon-coder/menubar/actions/runs/48792339709) are resolved; follow-up run [48798839259](https://github.com/sayon-coder/menubar/actions/runs/48798839259) passed both compile and tests.
 - Removed the last direct dock-pane collection check from `src/mac_dock/top_bar_pane.rs`. `render_top_bar_at_index` now validates the two collections it actually indexes (`top_bar_panes` and `monitor_backdrops`) instead of checking `self.panes`. The extracted top-bar module no longer reads or references `DockMonitorPane` storage directly; verified by Windows CI run [48799149435](https://github.com/sayon-coder/menubar/actions/runs/48799149435).

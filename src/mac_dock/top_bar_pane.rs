@@ -413,6 +413,9 @@ impl TopBarPane {
 pub(super) struct TopBarState {
     pub(super) panes: Vec<TopBarPane>,
     pub(super) popover: TopBarPopoverState,
+    pub(super) tf_top_bold: Option<IDWriteTextFormat>,
+    pub(super) tf_top_reg: Option<IDWriteTextFormat>,
+    pub(super) tf_pop_left: Option<IDWriteTextFormat>,
 }
 
 impl TopBarState {
@@ -420,6 +423,9 @@ impl TopBarState {
         Self {
             panes: Vec::new(),
             popover: TopBarPopoverState::new(),
+            tf_top_bold: None,
+            tf_top_reg: None,
+            tf_pop_left: None,
         }
     }
 }
@@ -538,8 +544,8 @@ impl super::MacDockEngine {
             .or_else(|| rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok());
         if let (Some(br), Some(tf_b), Some(tf_r)) = (
             br_opt,
-            self.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
-            self.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
+            self.top_bar.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
+            self.top_bar.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
         ) {
             draw_clean_top_bar(
                 rt,
@@ -1229,9 +1235,9 @@ impl super::MacDockEngine {
             let _guard = bind_active_dock_backdrop_full(fallback_ctx, live_hw, cfg.tint_alpha, 100);
             if let (Some(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
                 self.solid_brush.clone(),
-                self.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
-                self.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
-                self.tf_pop_left
+                self.top_bar.tf_top_bold.as_ref().or(self.tf_tip.as_ref()),
+                self.top_bar.tf_top_reg.as_ref().or(self.tf_tip.as_ref()),
+                self.top_bar.tf_pop_left
                     .as_ref()
                     .or(self.tf_left.as_ref())
                     .or(self.tf_tip.as_ref()),

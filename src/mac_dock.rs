@@ -1027,9 +1027,6 @@ pub struct MacDockEngine {
     tf_mono: Option<IDWriteTextFormat>,
     tf_tray: Option<IDWriteTextFormat>,
     tf_tray_key: (u16, u16),
-    tf_top_bold: Option<IDWriteTextFormat>,
-    tf_top_reg: Option<IDWriteTextFormat>,
-    tf_pop_left: Option<IDWriteTextFormat>,
     liquid_ctx: LiquidBackdropContext,
     icon_cache: HashMap<String, Option<ID2D1Bitmap>>,
     icon_placeholder_cache: HashMap<String, Option<ID2D1Bitmap>>,
@@ -1391,9 +1388,6 @@ impl MacDockEngine {
             tf_mono: None,
             tf_tray: None,
             tf_tray_key: (0, 0),
-            tf_top_bold: None,
-            tf_top_reg: None,
-            tf_pop_left: None,
             liquid_ctx: LiquidBackdropContext::new(),
             icon_cache: HashMap::new(),
             icon_placeholder_cache: HashMap::new(),
@@ -2340,7 +2334,7 @@ impl MacDockEngine {
                         let _ = tfb.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                         let _ = tfb.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         let _ = tfb.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        self.tf_top_bold = Some(tfb);
+                        self.top_bar.tf_top_bold = Some(tfb);
                     }
                     if let Ok(tfr) = dw.CreateTextFormat(
                         w!("Segoe UI Variable Text"),
@@ -2354,7 +2348,7 @@ impl MacDockEngine {
                         let _ = tfr.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                         let _ = tfr.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         let _ = tfr.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        self.tf_top_reg = Some(tfr);
+                        self.top_bar.tf_top_reg = Some(tfr);
                     }
                     if let Ok(tfp) = dw.CreateTextFormat(
                         w!("Segoe UI Variable Text"),
@@ -2368,7 +2362,7 @@ impl MacDockEngine {
                         let _ = tfp.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                         let _ = tfp.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         let _ = tfp.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                        self.tf_pop_left = Some(tfp);
+                        self.top_bar.tf_pop_left = Some(tfp);
                     }
                 }
             }
@@ -2537,9 +2531,9 @@ impl MacDockEngine {
         self.tf_mono = None;
         self.tf_tray = None;
         self.tf_tray_key = (0, 0);
-        self.tf_top_bold = None;
-        self.tf_top_reg = None;
-        self.tf_pop_left = None;
+        self.top_bar.tf_top_bold = None;
+        self.top_bar.tf_top_reg = None;
+        self.top_bar.tf_pop_left = None;
         self.d2d = None;
         self.dw = None;
         self.wic = None;
@@ -7444,7 +7438,7 @@ impl MacDockEngine {
                     let _ = tfb.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tfb.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfb.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_top_bold = Some(tfb);
+                    self.top_bar.tf_top_bold = Some(tfb);
                 }
                 if let Ok(tfr) = dw.CreateTextFormat(
                     w!("Segoe UI Variable Text"),
@@ -7458,7 +7452,7 @@ impl MacDockEngine {
                     let _ = tfr.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     let _ = tfr.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfr.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_top_reg = Some(tfr);
+                    self.top_bar.tf_top_reg = Some(tfr);
                 }
                 if let Ok(tfp) = dw.CreateTextFormat(
                     w!("Segoe UI Variable Text"),
@@ -7472,7 +7466,7 @@ impl MacDockEngine {
                     let _ = tfp.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                     let _ = tfp.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     let _ = tfp.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    self.tf_pop_left = Some(tfp);
+                    self.top_bar.tf_pop_left = Some(tfp);
                 }
                 self.tf_left_key = key;
             }
@@ -19194,9 +19188,9 @@ mod tests {
                 let _guard = bind_active_dock_backdrop_ex(None, false);
                 if let (Ok(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
                     rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None),
-                    eng.tf_top_bold.as_ref().or(eng.tf_tip.as_ref()),
-                    eng.tf_top_reg.as_ref().or(eng.tf_tip.as_ref()),
-                    eng.tf_pop_left
+                    eng.top_bar.tf_top_bold.as_ref().or(eng.tf_tip.as_ref()),
+                    eng.top_bar.tf_top_reg.as_ref().or(eng.tf_tip.as_ref()),
+                    eng.top_bar.tf_pop_left
                         .as_ref()
                         .or(eng.tf_left.as_ref())
                         .or(eng.tf_tip.as_ref()),
@@ -21772,7 +21766,7 @@ mod tests {
                     rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
                     let _guard = bind_active_dock_backdrop_ex(None, false);
                     if let (Some(ref br), Some(ref tfb), Some(ref tfr), Some(ref tfl)) =
-                        (&eng.solid_brush, &eng.tf_top_bold, &eng.tf_top_reg, &eng.tf_pop_left)
+                        (&eng.solid_brush, &eng.top_bar.tf_top_bold, &eng.top_bar.tf_top_reg, &eng.top_bar.tf_pop_left)
                     {
                         draw_top_bar_popover(
                             rt,
