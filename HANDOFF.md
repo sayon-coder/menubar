@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `516431773d2ee691b8aecce9c8c0f34c3dc6949e`
-- Workflow run: [48761770965](https://github.com/sayon-coder/menubar/actions/runs/48761770965)
+- Commit: `19baee2703cf8234341a01bb10cf2652c2384cb3`
+- Workflow run: [48762140039](https://github.com/sayon-coder/menubar/actions/runs/48762140039)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The preceding commit `d2aef39f538da8b1d93a974754d63055f71e97e2` initially failed because four dormant bottom-dock callers still referenced the deleted `resolve_portable_app_path` helper. Commit `51643177` removes those stale references and restores a green Windows pipeline. No final Windows desktop smoke test has yet been performed.
+This verifies compilation and automated tests, not interactive desktop behaviour. The current top-bar lifecycle ownership refactor requires a fresh Windows CI run. No final Windows desktop smoke test has yet been performed.
 
 ## Active architecture — do not delete blindly
 
@@ -70,7 +70,7 @@ The preceding commit `d2aef39f538da8b1d93a974754d63055f71e97e2` initially failed
 ## Progress in this continuation
 
 - Removed the remaining portable shortcut resolver call sites after the persisted bottom-dock pin schema and portable shortcut localization were deleted. Shell launch/icon resolution now consumes the supplied path directly; no portable pin path translation remains.
-- Extracted the top menu bar's per-monitor state into a dedicated `TopBarPane` struct nested within the existing shared monitor pane. The state now owns its HWND, DIB surface, acrylic backdrop, geometry, item slots, hover/press state and redraw signature. This is a structural-only refactor; top-bar rendering and input behaviour are unchanged. Next step is to move the top-bar window/input/render lifecycle out of the shared dock engine.
+- Extracted the top menu bar's per-monitor state into a dedicated `TopBarPane` struct nested within the existing shared monitor pane. The state owns its HWND, DIB surface, acrylic backdrop, geometry, item slots, hover/press state and redraw signature. Its window creation, hide, hit-test and cleanup methods now live on `TopBarPane` rather than on the mixed `DockMonitorPane`. Rendering and input behaviour remain unchanged. Next step is to move top-bar input/render lifecycle out of the shared dock engine.
 - Latest verified Windows CI before this structural refactor: commit `516431773d2ee691b8aecce9c8c0f34c3dc6949e`, run [48761770965](https://github.com/sayon-coder/menubar/actions/runs/48761770965). This state extraction requires a fresh Windows CI run.
 
 - Removed the legacy `dock_pin_count`/`dock_pin_N_*` config.ini schema, parser state and serializer output. Those keys are now ignored; subsequent settings saves no longer re-emit them.

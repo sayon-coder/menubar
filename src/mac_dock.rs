@@ -555,6 +555,83 @@ impl TopBarPane {
             last_sig: 0,
         }
     }
+
+    fn ensure_window(&mut self, hinst: HINSTANCE, mon_rect: RECT) -> bool {
+        if !self.hwnd.0.is_null() && unsafe { IsWindow(Some(self.hwnd)).as_bool() } {
+            return true;
+        }
+        unsafe {
+            let Ok(hw) = CreateWindowExW(
+                WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
+                MAC_DOCK_WND_CLASS,
+                w!("AutumnCleanTopBar"),
+                WS_POPUP,
+                mon_rect.left,
+                mon_rect.top,
+                64,
+                32,
+                None,
+                None,
+                Some(hinst),
+                None,
+            ) else {
+                return false;
+            };
+            if hw.0.is_null() {
+                return false;
+            }
+            self.hwnd = hw;
+            self.shown = false;
+            self.dirty = true;
+            true
+        }
+    }
+
+    fn hide(&mut self) {
+        self.backdrop.hide();
+        if self.shown && !self.hwnd.0.is_null() {
+            unsafe {
+                let _ = ShowWindow(self.hwnd, SW_HIDE);
+            }
+        }
+        self.shown = false;
+        self.last_win_rect = RECT::default();
+        self.hovered = None;
+        self.pressed = None;
+        self.tracking_leave = false;
+    }
+
+    fn hit_item(&self, lx: f32, ly: f32) -> Option<CleanTopBarItem> {
+        for slot in &self.slots {
+            if lx >= slot.rect.left
+                && lx <= slot.rect.right
+                && ly >= slot.rect.top
+                && ly <= slot.rect.bottom
+            {
+                return Some(slot.item);
+            }
+        }
+        None
+    }
+
+    fn destroy(&mut self) {
+        self.backdrop.destroy();
+        if !self.hwnd.0.is_null() {
+            unsafe {
+                let _ = DestroyWindow(self.hwnd);
+            }
+            self.hwnd = HWND::default();
+        }
+        self.surface.release();
+        self.slots.clear();
+        self.shown = false;
+        self.hovered = None;
+        self.pressed = None;
+        self.tracking_leave = false;
+        self.last_win_rect = RECT::default();
+        self.dirty = true;
+        self.last_sig = 0;
+    }
 }
 
 struct DockMonitorPane {
@@ -752,78 +829,9 @@ impl DockMonitorPane {
         }
     }
 
-    fn ensure_top_window(&mut self, hinst: HINSTANCE) -> bool {
-        if !self.top_bar.hwnd.0.is_null() && unsafe { IsWindow(Some(self.top_bar.hwnd)).as_bool() } {
-            return true;
-        }
-        unsafe {
-            let Ok(hw) = CreateWindowExW(
-                WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-                MAC_DOCK_WND_CLASS,
-                w!("AutumnCleanTopBar"),
-                WS_POPUP,
-                self.mon_rect.left,
-                self.mon_rect.top,
-                64,
-                32,
-                None,
-                None,
-                Some(hinst),
-                None,
-            ) else {
-                return false;
-            };
-            if hw.0.is_null() {
-                return false;
-            }
-            self.top_bar.hwnd = hw;
-            self.top_bar.shown = false;
-            self.top_bar.dirty = true;
-            true
-        }
-    }
-
-    fn hide_top_bar(&mut self) {
-        self.top_bar.backdrop.hide();
-        if self.top_bar.shown && !self.top_bar.hwnd.0.is_null() {
-            unsafe {
-                let _ = ShowWindow(self.top_bar.hwnd, SW_HIDE);
-            }
-        }
-        self.top_bar.shown = false;
-        self.top_bar.last_win_rect = RECT::default();
-        self.top_bar.hovered = None;
-        self.top_bar.pressed = None;
-        self.top_bar.tracking_leave = false;
-    }
-
-    fn hit_top_bar_item(&self, lx: f32, ly: f32) -> Option<CleanTopBarItem> {
-        for slot in &self.top_bar.slots {
-            if lx >= slot.rect.left
-                && lx <= slot.rect.right
-                && ly >= slot.rect.top
-                && ly <= slot.rect.bottom
-            {
-                return Some(slot.item);
-            }
-        }
-        None
-    }
-
     fn destroy(&mut self, deregister_shell: bool) {
         self.liquid_backdrop.destroy();
-        self.top_bar.backdrop.destroy();
-        if !self.top_bar.hwnd.0.is_null() {
-            unsafe {
-                let _ = DestroyWindow(self.top_bar.hwnd);
-            }
-            self.top_bar.hwnd = HWND::default();
-        }
-        self.top_bar.surface.release();
-        self.top_bar.slots.clear();
-        self.top_bar.shown = false;
-        self.top_bar.hovered = None;
-        self.top_bar.pressed = None;
+        self.top_bar.destroy();
         if !self.hwnd.0.is_null() {
             unsafe {
                 if deregister_shell {
@@ -5211,7 +5219,7 @@ impl MacDockEngine {
             if unsafe { GetCursorPos(&mut pt).is_ok() } {
                 let lx = (pt.x - self.panes[pi].top_bar.win_rect.left) as f32;
                 let ly = (pt.y - self.panes[pi].top_bar.win_rect.top) as f32;
-                let next_hov = self.panes[pi].hit_top_bar_item(lx, ly);
+                let next_hov = self.panes[pi].top_bar.hit_item(lx, ly);
                 if next_hov != self.panes[pi].top_bar.hovered {
                     self.panes[pi].top_bar.hovered = next_hov;
                     self.panes[pi].top_bar.dirty = true;
@@ -5402,7 +5410,7 @@ impl MacDockEngine {
             return;
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            let hit = self.panes[pi].hit_top_bar_item(lx, ly);
+            let hit = self.panes[pi].top_bar.hit_item(lx, ly);
             self.panes[pi].top_bar.pressed = hit;
             self.panes[pi].top_bar.hovered = hit;
             self.panes[pi].top_bar.dirty = true;
@@ -5810,7 +5818,7 @@ impl MacDockEngine {
             }
         }
         if let Some(pi) = self.pane_idx_for_top_hwnd(hwnd) {
-            let clicked = self.panes[pi].hit_top_bar_item(lx, ly);
+            let clicked = self.panes[pi].top_bar.hit_item(lx, ly);
             let pressed = self.panes[pi].top_bar.pressed.take();
             self.panes[pi].top_bar.dirty = true;
             let mut pane = self.panes.remove(pi);
@@ -6603,7 +6611,7 @@ impl MacDockEngine {
             let mon_rc = self.panes[pi].mon_rect;
             let top_rc = self.panes[pi].top_bar.win_rect;
             let bar_loc = self.panes[pi].top_bar.bar_local;
-            let hit_item = self.panes[pi].hit_top_bar_item(lx, ly);
+            let hit_item = self.panes[pi].top_bar.hit_item(lx, ly);
             self.active_menu_target = (hwnd, mon_rc);
             let at_bot = cfg.clean_top_bar_edge.is_bottom();
             let popup_pt = POINT {
@@ -8343,10 +8351,10 @@ impl MacDockEngine {
         if !cfg.is_clean_top_bar_active()
             || self.should_hide_top_bar_for_apps(pane, cfg, bar_reserve_px, pt, got_cursor)
         {
-            pane.hide_top_bar();
+            pane.top_bar.hide();
             return;
         }
-        if !pane.ensure_top_window(self.hinst) {
+        if !pane.top_bar.ensure_window(self.hinst, pane.mon_rect) {
             return;
         }
         let at_bottom = cfg.clean_top_bar_edge.is_bottom();
