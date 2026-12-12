@@ -1708,6 +1708,46 @@ impl TopBarState {
     }
 
 
+    /// Applies display projection and audio-output selection state for Control Center.
+    pub(super) fn apply_display_audio_popover_hit(
+        &mut self,
+        hit: &TopBarPopoverHit,
+    ) -> Option<TopBarPopoverClickResult> {
+        let mut result = TopBarPopoverClickResult {
+            action: MacDockAction::None,
+            render_popover: false,
+            mark_all_dirty: false,
+            focus_popover: false,
+        };
+        match hit {
+            TopBarPopoverHit::ProjectMode(mode) => {
+                let topology = match *mode {
+                    0 => ProjectTopology::PcOnly,
+                    1 => ProjectTopology::Duplicate,
+                    2 => ProjectTopology::Extend,
+                    _ => ProjectTopology::SecondOnly,
+                };
+                self.tray_project_topology = topology;
+                result.action = MacDockAction::TraySetProjectTopology(topology);
+                result.render_popover = true;
+            }
+            TopBarPopoverHit::AudioOutputRow(visible_index) => {
+                let index = self.popover.cc_scroll + *visible_index;
+                let Some(device) = self.tray_audio_outputs.get(index).cloned() else {
+                    return Some(result);
+                };
+                for output in &mut self.tray_audio_outputs {
+                    output.is_default = output.id == device.id;
+                }
+                result.action = MacDockAction::TraySetAudioOutput(device.id);
+                result.render_popover = true;
+            }
+            _ => return None,
+        }
+        Some(result)
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2430,6 +2470,12 @@ impl super::MacDockEngine {
                 }
                 return result.action;
             }
+            if let Some(result) = self.top_bar.apply_display_audio_popover_hit(&hit) {
+                if result.render_popover {
+                    self.render_top_popover(cfg);
+                }
+                return result.action;
+            }
             match hit {
                 TopBarPopoverHit::SubPageBack => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Main, cfg);
@@ -2487,16 +2533,8 @@ impl super::MacDockEngine {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Project, cfg);
                     return MacDockAction::TrayOpenProject;
                 }
-                TopBarPopoverHit::ProjectMode(m) => {
-                    let topo = match m {
-                        0 => ProjectTopology::PcOnly,
-                        1 => ProjectTopology::Duplicate,
-                        2 => ProjectTopology::Extend,
-                        _ => ProjectTopology::SecondOnly,
-                    };
-                    self.top_bar.tray_project_topology = topo;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TraySetProjectTopology(topo);
+                TopBarPopoverHit::ProjectMode(_) | TopBarPopoverHit::AudioOutputRow(_) => {
+                    unreachable!("Display/audio popover hits were handled by TopBarState");
                 }
                 TopBarPopoverHit::OpenDisplaySettings => {
                     unsafe {
@@ -2508,17 +2546,6 @@ impl super::MacDockEngine {
                 }
                 TopBarPopoverHit::OpenAudioPage => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Audio, cfg);
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::AudioOutputRow(vis_idx) => {
-                    let idx = self.top_bar.popover.cc_scroll + vis_idx;
-                    if let Some(dev) = self.top_bar.tray_audio_outputs.get(idx).cloned() {
-                        for d in &mut self.top_bar.tray_audio_outputs {
-                            d.is_default = d.id == dev.id;
-                        }
-                        self.render_top_popover(cfg);
-                        return MacDockAction::TraySetAudioOutput(dev.id);
-                    }
                     return MacDockAction::None;
                 }
                 TopBarPopoverHit::BrightnessTrack => {
