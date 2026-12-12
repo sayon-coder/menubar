@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `5d35d9d04114fd776d703fa262cfc4e0309ba272`
+Checkpoint before this commit: `f24d9c20129c493189dc1fb85f6c8d3a18dbeb32`
 
 ## Product target
 
@@ -75,6 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
+- Moved external popover hit-to-command mapping into `TopBarState` for Bluetooth, Cast scan, Display/Power/Windows/Sound/Wi-Fi Settings and Notifications. `MacDockEngine` remains the host adapter for foreground permission, popover hide, shell launch and Win+N; the original ordering of these side effects is preserved. Windows MSVC CI is pending for this slice.
 - Moved Control Center navigation-hit mapping into `TopBarState`: Back, Wi-Fi, Bluetooth, Cast, Project and Audio page selections now resolve to a page plus the same existing tray action. The engine retains only the promotion/resizing/rendering operation and returns the mapped action. Verified by Windows MSVC CI run [48950125114](https://github.com/sayon-coder/menubar/actions/runs/48950125114).
 - Moved Control Center page/input-state reset into `TopBarState::prepare_control_center_page`. The host retains page-dimension calculation, monitor-clamped resize, layered-window presentation and backdrop positioning; the existing page, scroll, Wi-Fi password, reveal, hover and opened-at resets are unchanged. Verified by Windows MSVC CI run [48949865816](https://github.com/sayon-coder/menubar/actions/runs/48949865816).
 - Moved brightness/volume click calculations, mute/preset state, media play/pause state, and calendar previous/next/today month navigation into `TopBarState`. The state returns the same existing actions and repaint/invalidation flags; media previous/next and all native settings operations remain host-dispatched. Verified by Windows MSVC CI run [48949596842](https://github.com/sayon-coder/menubar/actions/runs/48949596842).
