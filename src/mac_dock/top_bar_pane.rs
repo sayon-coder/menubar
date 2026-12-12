@@ -2281,7 +2281,7 @@ impl TopBarState {
             }
             (TopBarPopoverKind::ControlCenter, ControlCenterPage::Cast) => {
                 let cnt = self
-                    .top_bar.tray_bt_devices
+                    .tray_bt_devices
                     .iter()
                     .filter(|d| d.kind == BtDeviceKind::Audio)
                     .count();
