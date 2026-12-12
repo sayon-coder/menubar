@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `4906ef12b3f60e23887aeb637cdf552fd4015291`
+Checkpoint before this commit: `f8483828db97514917cf2a186df1591a8d0d2c16`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `8fde17136a4f85e9d048cf63b1536ce07925ead0`
-- Workflow run: [48992268427](https://github.com/sayon-coder/menubar/actions/runs/48992268427)
+- Commit: `f8483828db97514917cf2a186df1591a8d0d2c16`
+- Workflow run: [48992626883](https://github.com/sayon-coder/menubar/actions/runs/48992626883)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, MenuBarEngine per-monitor tick entry point, TopBarState layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, MenuBarEngine per-monitor tick entry point and standalone monitor loop, TopBarState layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved the standalone menu-bar monitor iteration into `MenuBarEngine::tick_standalone_monitors`. The owner now takes/restores its own pane vector, pairs each pane with the shared monitor-backdrop vector, and preserves the fallback-backdrop path when a monitor cache entry is absent. The combined dock+menu-bar loop remains in `MacDockEngine` because it coordinates `DockMonitorPane` state and shared monitor ordering. Windows MSVC CI is pending for this slice.
+- Moved the standalone menu-bar monitor iteration into `MenuBarEngine::tick_standalone_monitors`. The owner now takes/restores its own pane vector, pairs each pane with the shared monitor-backdrop vector, and preserves the fallback-backdrop path when a monitor cache entry is absent. The combined dock+menu-bar loop remains in `MacDockEngine` because it coordinates `DockMonitorPane` state and shared monitor ordering. Verified by Windows MSVC CI run [48992626883](https://github.com/sayon-coder/menubar/actions/runs/48992626883).
 
 - Added `MenuBarEngine::tick_pane` as the per-monitor top-bar tick entry point. It supplies the owner's stored `HINSTANCE` to the existing `TopBarState::tick_pane` and borrows the same shared graphics and monitor backdrop; all four standalone/combined normal/fallback tick call sites now use this entry point. `TopBarState` retains the established layout/hover/dirty-signature logic. Verified by Windows MSVC CI run [48992268427](https://github.com/sayon-coder/menubar/actions/runs/48992268427).
 
