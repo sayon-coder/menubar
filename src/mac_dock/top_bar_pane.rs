@@ -3346,7 +3346,6 @@ impl super::MacDockEngine {
         match self.menu_bar.top_bar.clear_pointer_state_for_hwnd(hwnd) {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
             Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
-                self.hinst,
                 &mut self.graphics,
                 &mut self.monitor_backdrops,
                 pi,
@@ -3366,7 +3365,6 @@ impl super::MacDockEngine {
         match self.menu_bar.top_bar.press_pointer(hwnd, lx, ly) {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
             Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
-                self.hinst,
                 &mut self.graphics,
                 &mut self.monitor_backdrops,
                 pi,
@@ -3408,7 +3406,6 @@ impl super::MacDockEngine {
                 }
                 TopBarPopoverClickRoute::Navigation(navigation) => {
                     self.menu_bar.promote_popover_to_cc_page(
-                        self.hinst,
                         &mut self.graphics,
                         &self.monitor_backdrops,
                         navigation.page,
@@ -3491,7 +3488,6 @@ impl super::MacDockEngine {
                 ..
             } = release_context;
             self.menu_bar.render_pane_at_index(
-                self.hinst,
                 &mut self.graphics,
                 &mut self.monitor_backdrops,
                 pi,
@@ -3599,7 +3595,6 @@ impl super::MacDockEngine {
                 CleanTopBarItem::Clock => {
                     let anchor = self.menu_bar.top_bar.popover_anchor_for_release(&release_context, lx);
                     self.menu_bar.open_or_toggle_popover(
-                        self.hinst,
                         &mut self.graphics,
                         &self.monitor_backdrops,
                         TopBarPopoverKind::ClockCalendar,
