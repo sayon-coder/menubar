@@ -1101,20 +1101,23 @@ unsafe fn handle_top_bar_window_message(
         0x0020 => state.mac_dock.menu_bar.handle_set_cursor(hwnd),
         0x0014 => LRESULT(1),
         0x0200 => {
-            let act = state.mac_dock.handle_top_bar_mouse_move(hwnd, &state.config);
-            handle_dock_action(state, act);
+            let result = state.mac_dock.menu_bar.handle_pointer_move(hwnd, &state.config);
+            if result.mark_all_dirty {
+                state.mac_dock.mark_dirty_paint();
+            }
+            handle_dock_action(state, result.action);
             update_dock_timer(state);
             LRESULT(0)
         }
         0x02A3 => {
-            state.mac_dock.handle_top_bar_mouse_leave(hwnd, &state.config);
+            state.mac_dock.menu_bar.handle_pointer_leave(hwnd, &state.config);
             update_dock_timer(state);
             LRESULT(0)
         }
         0x0201 => {
             let lx = (lparam.0 & 0xFFFF) as i16 as f32;
             let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-            state.mac_dock.handle_top_bar_lbutton_down(hwnd, lx, ly, &state.config);
+            state.mac_dock.menu_bar.handle_pointer_down(hwnd, lx, ly, &state.config);
             update_dock_timer(state);
             LRESULT(0)
         }
@@ -1130,10 +1133,15 @@ unsafe fn handle_top_bar_window_message(
             let delta = ((wparam.0 >> 16) & 0xFFFF) as i16;
             let sx = (lparam.0 & 0xFFFF) as i16 as i32;
             let sy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
-            let act = state
-                .mac_dock
-                .handle_top_bar_mouse_wheel(hwnd, delta, sx, sy, &mut state.config);
-            handle_dock_action(state, act);
+            let result = state.mac_dock.menu_bar.handle_mouse_wheel(
+                hwnd,
+                delta,
+                &mut state.config,
+            );
+            if result.mark_all_dirty {
+                state.mac_dock.mark_dirty_paint();
+            }
+            handle_dock_action(state, result.action);
             LRESULT(0)
         }
         0x0204 => LRESULT(0),
