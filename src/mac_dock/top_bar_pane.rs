@@ -2030,6 +2030,56 @@ impl TopBarState {
     }
 
 
+    /// Builds the screen-space anchor/shelf metrics for the native hidden-tray overflow host.
+    /// The actual Explorer tray-overflow window remains owned by the Win32 engine.
+    pub(super) fn hidden_tray_bar_spec(
+        &self,
+        release: &TopBarPaneReleaseContext,
+        lx: f32,
+        at_bottom: bool,
+        top_bar_height_px: u8,
+        corner_radius: i32,
+    ) -> TrayBarSpec {
+        let anchor_rect = release
+            .slot_rect
+            .map(|rect| RECT {
+                left: release.window_rect.left + rect.left.round() as i32,
+                top: release.window_rect.top + rect.top.round() as i32,
+                right: release.window_rect.left + rect.right.round() as i32,
+                bottom: release.window_rect.top + rect.bottom.round() as i32,
+            })
+            .unwrap_or(RECT {
+                left: release.window_rect.left + lx.round() as i32 - 12,
+                top: release.window_rect.top + release.bar_local.top.round() as i32,
+                right: release.window_rect.left + lx.round() as i32 + 12,
+                bottom: release.window_rect.top + release.bar_local.bottom.round() as i32,
+            });
+        let top_shelf_rect = RECT {
+            left: release.window_rect.left + release.bar_local.left.round() as i32,
+            top: release.window_rect.top + release.bar_local.top.round() as i32,
+            right: release.window_rect.left + release.bar_local.right.round() as i32,
+            bottom: release.window_rect.top + release.bar_local.bottom.round() as i32,
+        };
+        let u = release.dpi_u;
+        TrayBarSpec {
+            anchor_rect,
+            shelf_rect: if top_shelf_rect.right > top_shelf_rect.left {
+                top_shelf_rect
+            } else {
+                anchor_rect
+            },
+            edge: if at_bottom {
+                MacDockEdge::Bottom
+            } else {
+                MacDockEdge::Top
+            },
+            base_icon_px: (top_bar_height_px.clamp(32, 48) as f32) * u,
+            corner_radius_px: (corner_radius.clamp(10, 18) as f32) * u,
+            dpi_u: u,
+        }
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2994,44 +3044,14 @@ impl super::MacDockEngine {
                     return self.show_empty_dock_menu(popup_point, cfg);
                 }
                 CleanTopBarItem::HiddenTray => {
-                    self.top_bar.popover.hide();
-                    let anchor_rc = slot_rect_opt
-                        .map(|r| RECT {
-                            left: top_rc.left + r.left.round() as i32,
-                            top: top_rc.top + r.top.round() as i32,
-                            right: top_rc.left + r.right.round() as i32,
-                            bottom: top_rc.top + r.bottom.round() as i32,
-                        })
-                        .unwrap_or(RECT {
-                            left: top_rc.left + lx.round() as i32 - 12,
-                            top: top_rc.top + bar_loc.top.round() as i32,
-                            right: top_rc.left + lx.round() as i32 + 12,
-                            bottom: top_rc.top + bar_loc.bottom.round() as i32,
-                        });
-                    let edge_for_popup = if cfg.clean_top_bar_edge.is_bottom() {
-                        MacDockEdge::Bottom
-                    } else {
-                        MacDockEdge::Top
-                    };
-                    let top_shelf_rc = RECT {
-                        left: top_rc.left + bar_loc.left.round() as i32,
-                        top: top_rc.top + bar_loc.top.round() as i32,
-                        right: top_rc.left + bar_loc.right.round() as i32,
-                        bottom: top_rc.top + bar_loc.bottom.round() as i32,
-                    };
-                    let u = dpi_u;
-                    let bar_spec = TrayBarSpec {
-                        anchor_rect: anchor_rc,
-                        shelf_rect: if top_shelf_rc.right > top_shelf_rc.left {
-                            top_shelf_rc
-                        } else {
-                            anchor_rc
-                        },
-                        edge: edge_for_popup,
-                        base_icon_px: (cfg.top_bar_height_px.clamp(32, 48) as f32) * u,
-                        corner_radius_px: (cfg.corner_radius.clamp(10, 18) as f32) * u,
-                        dpi_u: u,
-                    };
+                    self.top_bar.hide_popover();
+                    let bar_spec = self.top_bar.hidden_tray_bar_spec(
+                        &release_context,
+                        lx,
+                        cfg.clean_top_bar_edge.is_bottom(),
+                        cfg.top_bar_height_px,
+                        cfg.corner_radius,
+                    );
                     toggle_hidden_tray_overflow(
                         self.hinst,
                         hwnd,
