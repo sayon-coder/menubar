@@ -1195,8 +1195,6 @@ impl TopBarState {
         }
         idle()
     }
-
-
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -1842,13 +1840,13 @@ impl super::MacDockEngine {
         let mut pt = POINT::default();
         let cursor = unsafe { GetCursorPos(&mut pt).ok().map(|_| pt) };
         let result = self.top_bar.update_pointer_from_cursor(hwnd, cursor);
-        if result.mark_all_dirty {
-            self.mark_dirty_paint();
-        }
         match result.render_target {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
             Some(TopBarRenderTarget::Pane(pi)) => self.render_top_bar_at_index(pi, cfg),
             None => {}
+        }
+        if result.mark_all_dirty {
+            self.mark_dirty_paint();
         }
         result.action
     }
