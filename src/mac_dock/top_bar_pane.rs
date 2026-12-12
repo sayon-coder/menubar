@@ -2600,7 +2600,7 @@ impl super::MacDockEngine {
                         right: top_rc.left + bar_loc.right.round() as i32,
                         bottom: top_rc.top + bar_loc.bottom.round() as i32,
                     };
-                    let u = self.top_bar.panes[pi].dpi_u;
+                    let u = dpi_u;
                     let bar_spec = TrayBarSpec {
                         anchor_rect: anchor_rc,
                         shelf_rect: if top_shelf_rc.right > top_shelf_rc.left {
@@ -2682,7 +2682,7 @@ impl super::MacDockEngine {
                         anchor_x,
                         bar_screen,
                         mon_rc,
-                        self.top_bar.panes[pi].dpi_u,
+                        dpi_u,
                         cfg,
                     );
                     return MacDockAction::None;
