@@ -522,7 +522,7 @@ fn pane_effective_config<'a>(
 }
 
 mod top_bar_pane;
-use self::top_bar_pane::{MenuBarEngine, TopBarPaintContext, TopBarPane};
+use self::top_bar_pane::{MenuBarEngine, TopBarPane};
 
 struct MonitorBackdropCache {
     key: String,
@@ -1469,9 +1469,7 @@ impl MacDockEngine {
             };
             let floating_top = cfg.resolved_clean_top_bar_floating();
             let reserve_dip = if floating_top { 36.0 } else { 30.0 };
-            return self
-                .top_bar
-                .panes
+            return self.menu_bar.top_bar.panes
                 .iter()
                 .map(|top_bar| {
                     (
@@ -2019,8 +2017,7 @@ impl MacDockEngine {
         let mut panes = std::mem::take(&mut self.panes);
         let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
         for (index, pane) in panes.iter_mut().enumerate() {
-            let top_bar_shown = self
-                .top_bar.panes
+            let top_bar_shown = self.menu_bar.top_bar.panes
                 .get(index)
                 .map(|top_bar| top_bar.shown)
                 .unwrap_or(false);
@@ -5411,8 +5408,7 @@ impl MacDockEngine {
             return MacDockAction::None;
         };
         let now = Instant::now();
-        let stale = self
-            .top_bar.wheel_last_at
+        let stale = self.menu_bar.top_bar.wheel_last_at
             .map(|t| now.duration_since(t) > Duration::from_millis(450))
             .unwrap_or(true);
         let d = delta as i32;
@@ -8165,8 +8161,7 @@ impl MacDockEngine {
                         );
                     }
                     DockSlotKind::TrayStatusCluster => {
-                        let show_osd = self
-                            .top_bar.vol_osd_until
+                        let show_osd = self.menu_bar.top_bar.vol_osd_until
                             .map(|t| t > Instant::now())
                             .unwrap_or(false)
                             || self.menu_bar.top_bar.tray_anim.vol_badge_ttl > 0.01;
