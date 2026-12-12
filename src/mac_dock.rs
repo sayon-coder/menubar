@@ -3030,32 +3030,13 @@ impl MacDockEngine {
 
         // The standalone product ticks only TopBarPane + its independent monitor backdrop.
         if cfg.menu_bar_only {
-            let mut top_bar_panes = std::mem::take(&mut self.menu_bar.top_bar.panes);
-            let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
-            for (index, top_bar) in top_bar_panes.iter_mut().enumerate() {
-                if let Some(monitor_backdrop) = monitor_backdrops.get_mut(index) {
-                    self.menu_bar.tick_pane(
-                        top_bar,
-                        &mut self.graphics,
-                        &mut monitor_backdrop.backdrop,
-                        cfg,
-                        pt,
-                        got_cursor,
-                    );
-                } else {
-                    let mut fallback_backdrop = MonitorBackdropCache::new();
-                    self.menu_bar.tick_pane(
-                        top_bar,
-                        &mut self.graphics,
-                        &mut fallback_backdrop,
-                        cfg,
-                        pt,
-                        got_cursor,
-                    );
-                }
-            }
-            self.menu_bar.top_bar.panes = top_bar_panes;
-            self.monitor_backdrops = monitor_backdrops;
+            self.menu_bar.tick_standalone_monitors(
+                &mut self.graphics,
+                &mut self.monitor_backdrops,
+                cfg,
+                pt,
+                got_cursor,
+            );
         } else {
             // Combined legacy dock + menu-bar path.
             let mut panes = std::mem::take(&mut self.panes);
