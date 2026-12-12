@@ -2520,6 +2520,27 @@ impl MenuBarEngine {
         monitor_backdrops.insert(pane_index, monitor_backdrop);
         self.top_bar.panes.insert(pane_index, pane);
     }
+    /// Advances one top-bar monitor pane using this owner's module handle and shared host resources.
+    pub(super) fn tick_pane(
+        &mut self,
+        pane: &mut TopBarPane,
+        graphics: &mut SharedGraphicsContext,
+        backdrop: &mut super::MonitorBackdropCache,
+        cfg: &AppConfig,
+        cursor: POINT,
+        got_cursor: bool,
+    ) {
+        self.top_bar.tick_pane(
+            pane,
+            self.hinst,
+            graphics,
+            backdrop,
+            cfg,
+            cursor,
+            got_cursor,
+        );
+    }
+
     /// Renders the active popover through the shared menu-bar presentation context.
     pub(super) fn render_popover(
         &mut self,
