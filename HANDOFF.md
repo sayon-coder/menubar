@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `ad2927a368e936c99e82b69821421632f2d00c86`
+Checkpoint before this commit: `eb3b1a75e3748d4203c42febd79cdf6907770485`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `f8483828db97514917cf2a186df1591a8d0d2c16`
-- Workflow run: [48992626883](https://github.com/sayon-coder/menubar/actions/runs/48992626883)
+- Commit: `eb3b1a75e3748d4203c42febd79cdf6907770485`
+- Workflow run: [48993477115](https://github.com/sayon-coder/menubar/actions/runs/48993477115)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, MenuBarEngine per-monitor tick entry point and standalone monitor loop, TopBarState layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop, standalone work-area reserves and topmost reassertion, TopBarState layout/hover/dirty-signature tick, input and click routing, popover keyboard/password-entry and mouse-wheel state, context-menu targeting and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,9 +75,9 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Work-area CI regression follow-up: the first Windows test run passed compilation but five existing reserve tests failed because unconditional standalone delegation skipped the legacy dock-pane fallback used by pre-reconciliation fixtures. The standalone path now delegates when its TopBarPane monitor list is populated; when that list is empty, the prior dock-pane fixture fallback remains available. Fresh Windows CI is required.
+- Work-area CI regression follow-up: the first Windows test run passed compilation but five existing reserve tests failed because unconditional standalone delegation skipped the legacy dock-pane fallback used by pre-reconciliation fixtures. The standalone path now delegates when its TopBarPane monitor list is populated; when that list is empty, the prior dock-pane fixture fallback remains available. Verified with both compile and unit tests in run [48993477115](https://github.com/sayon-coder/menubar/actions/runs/48993477115).
 
-- Moved standalone top-bar work-area reserve calculation/window readiness and visible-pane topmost reassertion into `MenuBarEngine`. `MacDockEngine` delegates standalone work-area calls and retains the combined dock+menu-bar reserve calculation; its topmost helper delegates the top-bar half after the legacy dock pane loop. Windows MSVC CI is pending for this slice.
+- Moved standalone top-bar work-area reserve calculation/window readiness and visible-pane topmost reassertion into `MenuBarEngine`. `MacDockEngine` delegates standalone work-area calls and retains the combined dock+menu-bar reserve calculation; its topmost helper delegates the top-bar half after the legacy dock pane loop. Verified by Windows MSVC CI run [48993477115](https://github.com/sayon-coder/menubar/actions/runs/48993477115).
 
 - Moved the standalone menu-bar monitor iteration into `MenuBarEngine::tick_standalone_monitors`. The owner now takes/restores its own pane vector, pairs each pane with the shared monitor-backdrop vector, and preserves the fallback-backdrop path when a monitor cache entry is absent. The combined dock+menu-bar loop remains in `MacDockEngine` because it coordinates `DockMonitorPane` state and shared monitor ordering. Verified by Windows MSVC CI run [48992626883](https://github.com/sayon-coder/menubar/actions/runs/48992626883).
 
@@ -239,7 +239,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 ## Remaining work — recommended order
 
 1. **Top-bar/monitor boundary — complete.** `TopBarPane` owns its HWND, monitor geometry, primary-display identity, DPI, slots and pointer state independently of `DockMonitorPane`. `MonitorBackdropCache` is stored in the neutral `MacDockEngine.monitor_backdrops` collection keyed by monitor bounds, not in dock panes. Top-bar painting, tick and popover fallback borrow that shared cache without reading the `DockMonitorPane` collection. Preserve this separation during the remaining engine extraction.
-2. **Finish the standalone top-bar runtime extraction.** `MenuBarEngine` owns its `HINSTANCE`, `TopBarState`, per-monitor tick entry point and standalone monitor loop, indexed pane presentation, popover open/toggle, Control Center page promotion, config refresh, popover rendering, standalone work-area reserves and topmost reassertion. The state bundle owns input/occlusion policy and nearly all click/state transitions. The combined dock+menu-bar monitor loop/reconciliation and combined work-area calculations remain in `MacDockEngine` because they coordinate `DockMonitorPane`, shared monitor ordering and backdrop cache ownership. Next, move top-bar monitor/window reconciliation behind `MenuBarEngine`; then split standalone startup so `menu_bar_only` does not construct dormant dock collections, icon workers, caches or timers. Keep one shared graphics/backdrop owner and preserve media/device integrations.
+2. **Finish the standalone top-bar runtime extraction.** `MenuBarEngine` owns its `HINSTANCE`, `TopBarState`, per-monitor tick entry point and standalone monitor loop, indexed pane presentation, popover lifecycle, standalone work-area reserves and topmost reassertion. The state bundle owns input/occlusion policy and nearly all click/state transitions. Combined dock+menu-bar monitor reconciliation still lives in `MacDockEngine` because it coordinates `DockMonitorPane`, shared monitor ordering and backdrop cache ownership. Next, move standalone monitor reconciliation into `MenuBarEngine` while borrowing the shared monitor-backdrop collection; then split startup so `menu_bar_only` does not construct dormant dock collections, icon workers, caches or timers. Keep one shared graphics/backdrop owner and preserve media/device integrations.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only art, shelf/card renderers and animation after references are severed.
 4. **Finish configuration trimming.** The old portable pin import/export, thumbnail preview, per-monitor dock-edge override, bottom-dock custom-icon override, running-indicator toggle, selectable hover/click animation modes, auto-hide modes, Explorer pin sync and Taskband discovery have been removed. The in-memory legacy dock-pin vector remains only because dormant dock handlers still compile against it. Keep top-bar theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 5. **Reduce `AppConfig` and simplify runtime support.** Remove the remaining dock-only in-memory state after engine extraction. Keep work-area reservation, emergency taskbar restoration, watchdog and clean shutdown. The native taskbar hide/peek controller has been removed; the small `TaskbarHider` recovery/work-area helper remains.
