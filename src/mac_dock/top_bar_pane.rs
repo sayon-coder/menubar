@@ -2541,6 +2541,43 @@ impl MenuBarEngine {
         );
     }
 
+    /// Ticks the standalone menu-bar monitor panes against the shared per-monitor backdrop cache.
+    pub(super) fn tick_standalone_monitors(
+        &mut self,
+        graphics: &mut SharedGraphicsContext,
+        monitor_backdrops: &mut Vec<super::MonitorBackdropPane>,
+        cfg: &AppConfig,
+        cursor: POINT,
+        got_cursor: bool,
+    ) {
+        let mut panes = std::mem::take(&mut self.top_bar.panes);
+        let mut backdrops = std::mem::take(monitor_backdrops);
+        for (index, pane) in panes.iter_mut().enumerate() {
+            if let Some(monitor_backdrop) = backdrops.get_mut(index) {
+                self.tick_pane(
+                    pane,
+                    graphics,
+                    &mut monitor_backdrop.backdrop,
+                    cfg,
+                    cursor,
+                    got_cursor,
+                );
+            } else {
+                let mut fallback_backdrop = super::MonitorBackdropCache::new();
+                self.tick_pane(
+                    pane,
+                    graphics,
+                    &mut fallback_backdrop,
+                    cfg,
+                    cursor,
+                    got_cursor,
+                );
+            }
+        }
+        self.top_bar.panes = panes;
+        *monitor_backdrops = backdrops;
+    }
+
     /// Renders the active popover through the shared menu-bar presentation context.
     pub(super) fn render_popover(
         &mut self,
