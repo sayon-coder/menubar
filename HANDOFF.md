@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `8dd98177ce0d3c1c6ec47cc253fc5f76f4e54892`
+Checkpoint before this commit: `abfe6ba3a3ae04e12989adb8086c94db3a30380e`
 
 ## Product target
 
@@ -75,6 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
+- Moved Control Center navigation-hit mapping into `TopBarState`: Back, Wi-Fi, Bluetooth, Cast, Project and Audio page selections now resolve to a page plus the same existing tray action. The engine retains only the promotion/resizing/rendering operation and returns the mapped action. Windows MSVC CI is pending for this slice.
 - Moved Control Center page/input-state reset into `TopBarState::prepare_control_center_page`. The host retains page-dimension calculation, monitor-clamped resize, layered-window presentation and backdrop positioning; the existing page, scroll, Wi-Fi password, reveal, hover and opened-at resets are unchanged. Verified by Windows MSVC CI run [48949865816](https://github.com/sayon-coder/menubar/actions/runs/48949865816).
 - Moved brightness/volume click calculations, mute/preset state, media play/pause state, and calendar previous/next/today month navigation into `TopBarState`. The state returns the same existing actions and repaint/invalidation flags; media previous/next and all native settings operations remain host-dispatched. Verified by Windows MSVC CI run [48949596842](https://github.com/sayon-coder/menubar/actions/runs/48949596842).
 - Moved display-projection mode selection and audio-output default selection into `TopBarState`. The state updates the selected topology/default flag and returns the existing system action; the engine retains rendering and action dispatch. Display/audio page navigation and opening Windows Settings remain host operations. Verified by Windows MSVC CI run [48949351622](https://github.com/sayon-coder/menubar/actions/runs/48949351622).
