@@ -2210,31 +2210,18 @@ impl MacDockEngine {
                 }
             }
         }
-        self.menu_bar.top_bar.popover.destroy();
-        for mut top_bar in self.menu_bar.top_bar.panes.drain(..) {
-            top_bar.destroy();
-        }
-        for mut monitor_backdrop in self.menu_bar.monitor_backdrops.drain(..) {
-            monitor_backdrop.clear();
-        }
+        self.menu_bar.disable();
         for mut pane in self.panes.drain(..) {
             let was_prim = pane.is_primary;
             pane.destroy(was_prim);
         }
         self.icon_cache.clear();
-        self.menu_bar.proc_cache.clear();
-        self.menu_bar.graphics.solid_brush = None;
-        if let Some(ref rt) = self.menu_bar.graphics.dc_rt {
-            crate::dock_themes::evict_luxury_hud_rt(rt);
-        }
-        self.menu_bar.graphics.dc_rt = None;
         self.slots.clear();
         self.slot_keys.clear();
         self.bounce_until.clear();
         self.pop_until.clear();
         self.last_app_click.clear();
         self.flashing_hwnds.clear();
-        self.menu_bar.top_bar.vol_osd_until = None;
         self.stable_group_order.clear();
     }
 
@@ -2243,24 +2230,7 @@ impl MacDockEngine {
         self.icon_in_flight.clear();
         self.disable();
         self.lnk_target_cache.clear();
-        self.menu_bar.graphics.tf_tip = None;
-        self.menu_bar.graphics.tf_left = None;
-        self.menu_bar.graphics.tf_left_key = (0, 0);
-        self.menu_bar.graphics.tf_clock = None;
-        self.menu_bar.graphics.tf_clock_key = (0, 0, 0);
-        self.menu_bar.graphics.tf_clock_fit = None;
-        self.menu_bar.graphics.tf_clock_fit_key = (0, 0, 0);
-        self.menu_bar.graphics.tf_input = None;
-        self.menu_bar.graphics.tf_input_sub = None;
-        self.menu_bar.graphics.tf_mono = None;
-        self.menu_bar.graphics.tf_tray = None;
-        self.menu_bar.graphics.tf_tray_key = (0, 0);
-        self.menu_bar.graphics.tf_top_bold = None;
-        self.menu_bar.graphics.tf_top_reg = None;
-        self.menu_bar.graphics.tf_pop_left = None;
-        self.menu_bar.graphics.d2d = None;
-        self.menu_bar.graphics.dw = None;
-        self.menu_bar.graphics.wic = None;
+        self.menu_bar.cleanup();
     }
 
     pub fn sync(&mut self, cfg: &AppConfig) {
