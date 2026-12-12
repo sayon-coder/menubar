@@ -2619,6 +2619,127 @@ impl MenuBarEngine {
         }
     }
 
+    /// Handles pointer release on the popover surface, including its routed host commands.
+    /// Returns None when the release HWND belongs to a top-bar pane rather than the popover.
+    pub(crate) fn handle_popover_pointer_up(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+        cfg: &AppConfig,
+    ) -> Option<MenuBarInputResult> {
+        if hwnd.0.is_null() || hwnd != self.top_bar.popover.hwnd {
+            return None;
+        }
+        if let Some(result) = self.top_bar.finish_popover_slider_drag(lx) {
+            self.render_popover(cfg);
+            return Some(MenuBarInputResult {
+                action: result.action,
+                mark_all_dirty: result.mark_all_dirty,
+            });
+        }
+        let Some(hit) = self.top_bar.popover.hit_at(lx, ly) else {
+            return Some(MenuBarInputResult {
+                action: MacDockAction::None,
+                mark_all_dirty: false,
+            });
+        };
+        let (action, mark_all_dirty) = match self.top_bar.route_popover_click(&hit, lx) {
+            TopBarPopoverClickRoute::State(result) => {
+                if result.render_popover {
+                    self.render_popover(cfg);
+                }
+                if result.focus_popover {
+                    unsafe {
+                        let _ = SetForegroundWindow(self.top_bar.popover.hwnd);
+                        let _ = windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(
+                            Some(self.top_bar.popover.hwnd),
+                        );
+                    }
+                }
+                if result.render_popover && result.mark_all_dirty {
+                    // Preserve the prior redraw-before-combined-invalidation ordering.
+                }
+                (result.action, result.mark_all_dirty)
+            }
+            TopBarPopoverClickRoute::Navigation(navigation) => {
+                self.promote_popover_to_cc_page(navigation.page, cfg);
+                (navigation.action, false)
+            }
+            TopBarPopoverClickRoute::HostCommand(command) => {
+                let action = match command {
+                    TopBarPopoverHostCommand::OpenBluetoothSettings => {
+                        unsafe {
+                            let _ = AllowSetForegroundWindow(ASFW_ANY);
+                        }
+                        self.top_bar.hide_popover();
+                        launch_app_path("ms-settings:bluetooth");
+                        MacDockAction::None
+                    }
+                    TopBarPopoverHostCommand::ScanCastSystem => {
+                        self.top_bar.hide_popover();
+                        unsafe {
+                            let _ = AllowSetForegroundWindow(ASFW_ANY);
+                        }
+                        MacDockAction::TrayOpenCast
+                    }
+                    TopBarPopoverHostCommand::OpenDisplaySettings => {
+                        unsafe {
+                            let _ = AllowSetForegroundWindow(ASFW_ANY);
+                        }
+                        self.top_bar.hide_popover();
+                        launch_app_path("ms-settings:display");
+                        MacDockAction::None
+                    }
+                    TopBarPopoverHostCommand::OpenPowerSettings => {
+                        unsafe {
+                            let _ = AllowSetForegroundWindow(ASFW_ANY);
+                        }
+                        self.top_bar.hide_popover();
+                        launch_app_path("ms-settings:powersleep");
+                        MacDockAction::None
+                    }
+                    TopBarPopoverHostCommand::OpenWindowsSettings => {
+                        unsafe {
+                            let _ = AllowSetForegroundWindow(ASFW_ANY);
+                        }
+                        self.top_bar.hide_popover();
+                        launch_app_path("ms-settings:");
+                        MacDockAction::None
+                    }
+                    TopBarPopoverHostCommand::OpenSoundSettings => {
+                        unsafe {
+                            let _ = AllowSetForegroundWindow(ASFW_ANY);
+                        }
+                        self.top_bar.hide_popover();
+                        launch_app_path("ms-settings:sound");
+                        MacDockAction::None
+                    }
+                    TopBarPopoverHostCommand::OpenWifiSettings => {
+                        unsafe {
+                            let _ = AllowSetForegroundWindow(ASFW_ANY);
+                        }
+                        self.top_bar.hide_popover();
+                        launch_app_path("ms-settings:network-wifi");
+                        MacDockAction::None
+                    }
+                    TopBarPopoverHostCommand::OpenNotifications => {
+                        self.top_bar.hide_popover();
+                        send_win_chord(0x4E);
+                        MacDockAction::None
+                    }
+                };
+                (action, false)
+            }
+            TopBarPopoverClickRoute::Action(action) => (action, false),
+            TopBarPopoverClickRoute::Unhandled => (MacDockAction::None, false),
+        };
+        Some(MenuBarInputResult {
+            action,
+            mark_all_dirty,
+        })
+    }
+
     pub(crate) fn popover_hwnd(&self) -> HWND {
         self.top_bar.popover_hwnd()
     }
@@ -3720,105 +3841,11 @@ impl super::MacDockEngine {
     }
 
     pub fn handle_top_bar_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
-        if !hwnd.0.is_null() && hwnd == self.menu_bar.top_bar.popover.hwnd {
-            if let Some(result) = self.menu_bar.top_bar.finish_popover_slider_drag(lx) {
-                self.render_top_popover(cfg);
-                if result.mark_all_dirty {
-                    self.mark_dirty_paint();
-                }
-                return result.action;
+        if let Some(result) = self.menu_bar.handle_popover_pointer_up(hwnd, lx, ly, cfg) {
+            if result.mark_all_dirty {
+                self.mark_dirty_paint();
             }
-            let Some(hit) = self.menu_bar.top_bar.popover.hit_at(lx, ly) else {
-                return MacDockAction::None;
-            };
-            return match self.menu_bar.top_bar.route_popover_click(&hit, lx) {
-                TopBarPopoverClickRoute::State(result) => {
-                    if result.render_popover {
-                        self.render_top_popover(cfg);
-                    }
-                    if result.mark_all_dirty {
-                        self.mark_dirty_paint();
-                    }
-                    if result.focus_popover {
-                        unsafe {
-                            let _ = SetForegroundWindow(self.menu_bar.top_bar.popover.hwnd);
-                            let _ = windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(
-                                Some(self.menu_bar.top_bar.popover.hwnd),
-                            );
-                        }
-                    }
-                    result.action
-                }
-                TopBarPopoverClickRoute::Navigation(navigation) => {
-                    self.menu_bar
-                        .promote_popover_to_cc_page(navigation.page, cfg);
-                    navigation.action
-                }
-                TopBarPopoverClickRoute::HostCommand(command) => match command {
-                    TopBarPopoverHostCommand::OpenBluetoothSettings => {
-                        unsafe {
-                            let _ = AllowSetForegroundWindow(ASFW_ANY);
-                        }
-                        self.menu_bar.top_bar.hide_popover();
-                        launch_app_path("ms-settings:bluetooth");
-                        MacDockAction::None
-                    }
-                    TopBarPopoverHostCommand::ScanCastSystem => {
-                        self.menu_bar.top_bar.hide_popover();
-                        unsafe {
-                            let _ = AllowSetForegroundWindow(ASFW_ANY);
-                        }
-                        MacDockAction::TrayOpenCast
-                    }
-                    TopBarPopoverHostCommand::OpenDisplaySettings => {
-                        unsafe {
-                            let _ = AllowSetForegroundWindow(ASFW_ANY);
-                        }
-                        self.menu_bar.top_bar.hide_popover();
-                        launch_app_path("ms-settings:display");
-                        MacDockAction::None
-                    }
-                    TopBarPopoverHostCommand::OpenPowerSettings => {
-                        unsafe {
-                            let _ = AllowSetForegroundWindow(ASFW_ANY);
-                        }
-                        self.menu_bar.top_bar.hide_popover();
-                        launch_app_path("ms-settings:powersleep");
-                        MacDockAction::None
-                    }
-                    TopBarPopoverHostCommand::OpenWindowsSettings => {
-                        unsafe {
-                            let _ = AllowSetForegroundWindow(ASFW_ANY);
-                        }
-                        self.menu_bar.top_bar.hide_popover();
-                        launch_app_path("ms-settings:");
-                        MacDockAction::None
-                    }
-                    TopBarPopoverHostCommand::OpenSoundSettings => {
-                        unsafe {
-                            let _ = AllowSetForegroundWindow(ASFW_ANY);
-                        }
-                        self.menu_bar.top_bar.hide_popover();
-                        launch_app_path("ms-settings:sound");
-                        MacDockAction::None
-                    }
-                    TopBarPopoverHostCommand::OpenWifiSettings => {
-                        unsafe {
-                            let _ = AllowSetForegroundWindow(ASFW_ANY);
-                        }
-                        self.menu_bar.top_bar.hide_popover();
-                        launch_app_path("ms-settings:network-wifi");
-                        MacDockAction::None
-                    }
-                    TopBarPopoverHostCommand::OpenNotifications => {
-                        self.menu_bar.top_bar.hide_popover();
-                        send_win_chord(0x4E);
-                        MacDockAction::None
-                    }
-                },
-                TopBarPopoverClickRoute::Action(action) => action,
-                TopBarPopoverClickRoute::Unhandled => MacDockAction::None,
-            };
+            return result.action;
         }
         if let Some(release) = self.menu_bar.top_bar.release_pane_pointer(hwnd, lx, ly) {
             let release_context = release;
