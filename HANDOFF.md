@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `03e138979adc60bb59443fc9bea1f6467af98859`
+Checkpoint before this commit: `1c6a8bdf0d00b50356f8f77f7d689153a8781d0a`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `d32a3296ab597fc82591c7ca76a41d3ac3f66bce`
-- Workflow run: [48945870227](https://github.com/sayon-coder/menubar/actions/runs/48945870227)
+- Commit: `1c6a8bdf0d00b50356f8f77f7d689153a8781d0a`
+- Workflow run: [48946150694](https://github.com/sayon-coder/menubar/actions/runs/48946150694)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, and TopBarState-owned hit-test/cursor policy are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, and TopBarState-owned pointer leave/down transitions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
