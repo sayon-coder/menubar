@@ -2578,6 +2578,74 @@ impl MenuBarEngine {
         *monitor_backdrops = backdrops;
     }
 
+    /// Computes work-area reserves for the standalone menu bar from its own monitor state.
+    pub(super) fn peek_work_area_reserves(
+        &self,
+        cfg: &AppConfig,
+    ) -> Vec<(RECT, crate::taskbar_hide::TaskbarEdge, i32)> {
+        let want_top_bar = cfg.is_clean_top_bar_active() && !cfg.clean_top_bar_desktop_only;
+        if !want_top_bar || self.top_bar.panes.is_empty() {
+            return Vec::new();
+        }
+        let top_edge = match cfg.clean_top_bar_edge {
+            CleanTopBarEdge::Top => crate::taskbar_hide::TaskbarEdge::Top,
+            CleanTopBarEdge::Bottom | CleanTopBarEdge::BottomStacked => {
+                crate::taskbar_hide::TaskbarEdge::Bottom
+            }
+        };
+        let reserve_dip = if cfg.resolved_clean_top_bar_floating() {
+            36.0
+        } else {
+            30.0
+        };
+        self.top_bar
+            .panes
+            .iter()
+            .map(|pane| {
+                (
+                    pane.monitor_rect,
+                    top_edge,
+                    (reserve_dip * pane.dpi_u.max(0.75)).ceil() as i32,
+                )
+            })
+            .collect()
+    }
+
+    /// Ensures standalone top-bar HWNDs are ready before the shell work area is reserved.
+    pub(super) fn desired_work_area_reserves(
+        &mut self,
+        cfg: &AppConfig,
+    ) -> Vec<(RECT, crate::taskbar_hide::TaskbarEdge, i32)> {
+        if !cfg.is_clean_top_bar_active() || cfg.clean_top_bar_desktop_only {
+            return Vec::new();
+        }
+        for pane in &mut self.top_bar.panes {
+            let _ = pane.ensure_window(self.hinst, pane.is_primary);
+            pane.update_dpi();
+        }
+        self.peek_work_area_reserves(cfg)
+    }
+
+    /// Reasserts topmost placement for visible menu-bar panes and keeps each backdrop behind its HWND.
+    pub(super) fn ensure_panes_topmost(&mut self) {
+        unsafe {
+            for pane in &mut self.top_bar.panes {
+                if pane.shown && !pane.hwnd.0.is_null() {
+                    let _ = SetWindowPos(
+                        pane.hwnd,
+                        Some(HWND_TOPMOST),
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+                    );
+                    pane.backdrop.ensure_behind(pane.hwnd);
+                }
+            }
+        }
+    }
+
     /// Renders the active popover through the shared menu-bar presentation context.
     pub(super) fn render_popover(
         &mut self,
