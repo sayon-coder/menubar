@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `3dc7e04b616509d748b47746301e556c051809d6`
+Checkpoint before this commit: `ad2927a368e936c99e82b69821421632f2d00c86`
 
 ## Product target
 
@@ -74,6 +74,8 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Work-area CI regression follow-up: the first Windows test run passed compilation but five existing reserve tests failed because unconditional standalone delegation skipped the legacy dock-pane fallback used by pre-reconciliation fixtures. The standalone path now delegates when its TopBarPane monitor list is populated; when that list is empty, the prior dock-pane fixture fallback remains available. Fresh Windows CI is required.
 
 - Moved standalone top-bar work-area reserve calculation/window readiness and visible-pane topmost reassertion into `MenuBarEngine`. `MacDockEngine` delegates standalone work-area calls and retains the combined dock+menu-bar reserve calculation; its topmost helper delegates the top-bar half after the legacy dock pane loop. Windows MSVC CI is pending for this slice.
 
