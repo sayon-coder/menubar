@@ -18354,7 +18354,7 @@ mod tests {
                 at_bottom: false,
             };
             top_bar.slots = layout_clean_top_bar(top_bar.bar_local, &top_info, 1.0);
-            let top_paint_context = TopBarPaintContext {
+            let top_paint_context = super::top_bar_pane::TopBarPaintContext {
                 monitor_rect: pane.mon_rect,
                 backdrop_bitmap: monitor_backdrop.bitmap.as_ref(),
                 backdrop_size: monitor_backdrop.size,
