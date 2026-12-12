@@ -954,6 +954,84 @@ impl TopBarState {
         self.popover.hwnd
     }
 
+    pub(super) fn ensure_popover_window(&mut self, hinst: HINSTANCE) -> bool {
+        self.popover.ensure_window(hinst)
+    }
+
+    /// Hides the popover when the requested kind is already open.
+    /// The compact Wi-Fi tile is also a toggle for its expanded Wi-Fi page.
+    pub(super) fn close_popover_if_same_kind(&mut self, kind: TopBarPopoverKind) -> bool {
+        let same_wifi_subpage = kind == TopBarPopoverKind::Wifi
+            && self.popover.kind == TopBarPopoverKind::ControlCenter
+            && self.popover.cc_page == ControlCenterPage::Wifi;
+        if self.popover.visible && (self.popover.kind == kind || same_wifi_subpage) {
+            self.popover.hide();
+            return true;
+        }
+        false
+    }
+
+    /// Prepares local popover geometry/layout/state and returns the rectangle the host presents.
+    /// HWND creation, painting and SetWindowPos remain host responsibilities.
+    pub(super) fn prepare_open_popover(
+        &mut self,
+        kind: TopBarPopoverKind,
+        anchor_x: i32,
+        bar_screen: RECT,
+        mon_rect: RECT,
+        dpi_u: f32,
+        cfg: &AppConfig,
+    ) -> RECT {
+        let qs_vis = QuickSettingsVis::from_cfg(cfg);
+        let (cw_dip, ch_dip, pad_dip) =
+            top_bar_popover_dims_cfg(kind, ControlCenterPage::Main, qs_vis);
+        let cw = (cw_dip * dpi_u).round() as i32;
+        let ch = (ch_dip * dpi_u).round() as i32;
+        let pad_px = (pad_dip * dpi_u).round() as i32;
+        let gap = (4.0 * dpi_u).round() as i32;
+        let min_l = mon_rect.left + 4;
+        let max_l = (mon_rect.right - cw - 4).max(min_l);
+        let left = (anchor_x - cw / 2).clamp(min_l, max_l);
+        let top = if cfg.clean_top_bar_edge.is_bottom() {
+            (bar_screen.top - ch + pad_px - gap).max(mon_rect.top + 4)
+        } else {
+            (bar_screen.bottom - pad_px + gap)
+                .min((mon_rect.bottom - ch - 4).max(mon_rect.top))
+        };
+        self.popover.kind = kind;
+        self.popover.cc_page = ControlCenterPage::Main;
+        self.popover.cc_scroll = 0;
+        self.popover.wifi_pass_ssid = None;
+        self.popover.wifi_pass_buf.clear();
+        self.popover.wifi_pass_reveal = false;
+        self.popover.mon_rect = mon_rect;
+        self.popover.dpi_u = dpi_u;
+        self.popover.win_rect = RECT {
+            left,
+            top,
+            right: left + cw,
+            bottom: top + ch,
+        };
+        self.popover.layout = layout_top_bar_popover_page_cfg(
+            kind,
+            ControlCenterPage::Main,
+            qs_vis,
+            false,
+            true,
+            0,
+            dpi_u,
+        );
+        self.popover.hovered = None;
+        self.popover.dragging_vol = false;
+        self.popover.dragging_bright = false;
+        if kind == TopBarPopoverKind::ClockCalendar {
+            self.popover.cal_month_offset = 0;
+        }
+        self.popover.opened_at = Instant::now();
+        self.popover.visible = true;
+        self.popover.win_rect
+    }
+
     pub(super) fn hide_popover(&mut self) {
         self.popover.hide();
     }
@@ -2620,72 +2698,24 @@ impl super::MacDockEngine {
         u: f32,
         cfg: &AppConfig,
     ) {
-        let same_wifi_subpage = kind == TopBarPopoverKind::Wifi
-            && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
-            && self.top_bar.popover.cc_page == ControlCenterPage::Wifi;
-        if self.top_bar.popover.visible && (self.top_bar.popover.kind == kind || same_wifi_subpage) {
-            self.top_bar.popover.hide();
+        if self.top_bar.close_popover_if_same_kind(kind) {
             return;
         }
-        if !self.top_bar.popover.ensure_window(self.hinst) {
+        if !self.top_bar.ensure_popover_window(self.hinst) {
             return;
         }
-        let qs_vis = QuickSettingsVis::from_cfg(cfg);
-        let (cw_dip, ch_dip, pad_dip) =
-            top_bar_popover_dims_cfg(kind, ControlCenterPage::Main, qs_vis);
-        let cw = (cw_dip * u).round() as i32;
-        let ch = (ch_dip * u).round() as i32;
-        let pad_px = (pad_dip * u).round() as i32;
-        let gap = (4.0 * u).round() as i32;
-        let at_bot = cfg.clean_top_bar_edge.is_bottom();
-        let min_l = mon_rect.left + 4;
-        let max_l = (mon_rect.right - cw - 4).max(min_l);
-        let left = (anchor_x - cw / 2).clamp(min_l, max_l);
-        let top = if at_bot {
-            (bar_screen.top - ch + pad_px - gap).max(mon_rect.top + 4)
-        } else {
-            (bar_screen.bottom - pad_px + gap).min((mon_rect.bottom - ch - 4).max(mon_rect.top))
-        };
-        self.top_bar.popover.kind = kind;
-        self.top_bar.popover.cc_page = ControlCenterPage::Main;
-        self.top_bar.popover.cc_scroll = 0;
-        self.top_bar.popover.wifi_pass_ssid = None;
-        self.top_bar.popover.wifi_pass_buf.clear();
-        self.top_bar.popover.wifi_pass_reveal = false;
-        self.top_bar.popover.mon_rect = mon_rect;
-        self.top_bar.popover.dpi_u = u;
-        self.top_bar.popover.win_rect = RECT {
-            left,
-            top,
-            right: left + cw,
-            bottom: top + ch,
-        };
-        self.top_bar.popover.layout = layout_top_bar_popover_page_cfg(
-            kind,
-            ControlCenterPage::Main,
-            qs_vis,
-            false,
-            true,
-            0,
-            u,
-        );
-        self.top_bar.popover.hovered = None;
-        self.top_bar.popover.dragging_vol = false;
-        self.top_bar.popover.dragging_bright = false;
-        if kind == TopBarPopoverKind::ClockCalendar {
-            self.top_bar.popover.cal_month_offset = 0;
-        }
-        self.top_bar.popover.opened_at = Instant::now();
-        self.top_bar.popover.visible = true;
+        let window_rect =
+            self.top_bar
+                .prepare_open_popover(kind, anchor_x, bar_screen, mon_rect, u, cfg);
         self.render_top_popover(cfg);
         unsafe {
             let _ = SetWindowPos(
                 self.top_bar.popover.hwnd,
                 Some(HWND_TOPMOST),
-                left,
-                top,
-                cw,
-                ch,
+                window_rect.left,
+                window_rect.top,
+                (window_rect.right - window_rect.left).max(16),
+                (window_rect.bottom - window_rect.top).max(16),
                 SWP_SHOWWINDOW,
             );
             let _ = SetForegroundWindow(self.top_bar.popover.hwnd);
