@@ -2519,6 +2519,115 @@ impl MenuBarEngine {
         monitor_backdrops.insert(pane_index, monitor_backdrop);
         self.top_bar.panes.insert(pane_index, pane);
     }
+    /// Renders the active popover through the shared menu-bar presentation context.
+    pub(super) fn render_popover(
+        &mut self,
+        hinst: HINSTANCE,
+        graphics: &mut SharedGraphicsContext,
+        monitor_backdrops: &[super::MonitorBackdropPane],
+        cfg: &AppConfig,
+    ) {
+        self.top_bar
+            .render_popover_surface(hinst, graphics, monitor_backdrops, cfg);
+    }
+
+    /// Opens or toggles a popover, keeping window creation and native presentation with MenuBarEngine.
+    pub(super) fn open_or_toggle_popover(
+        &mut self,
+        hinst: HINSTANCE,
+        graphics: &mut SharedGraphicsContext,
+        monitor_backdrops: &[super::MonitorBackdropPane],
+        kind: TopBarPopoverKind,
+        anchor_x: i32,
+        bar_screen: RECT,
+        monitor_rect: RECT,
+        dpi_u: f32,
+        cfg: &AppConfig,
+    ) {
+        if self.top_bar.close_popover_if_same_kind(kind) {
+            return;
+        }
+        if !self.top_bar.ensure_popover_window(hinst) {
+            return;
+        }
+        let window_rect = self.top_bar.prepare_open_popover(
+            kind,
+            anchor_x,
+            bar_screen,
+            monitor_rect,
+            dpi_u,
+            cfg,
+        );
+        self.render_popover(hinst, graphics, monitor_backdrops, cfg);
+        unsafe {
+            let _ = SetWindowPos(
+                self.top_bar.popover.hwnd,
+                Some(HWND_TOPMOST),
+                window_rect.left,
+                window_rect.top,
+                window_rect.right - window_rect.left,
+                window_rect.bottom - window_rect.top,
+                SWP_SHOWWINDOW,
+            );
+            let _ = SetForegroundWindow(self.top_bar.popover.hwnd);
+            self.top_bar.popover.backdrop.ensure_behind(self.top_bar.popover.hwnd);
+        }
+    }
+
+    /// Promotes the current popover to a Control Center page and applies its resize/backdrop update.
+    pub(super) fn promote_popover_to_cc_page(
+        &mut self,
+        hinst: HINSTANCE,
+        graphics: &mut SharedGraphicsContext,
+        monitor_backdrops: &[super::MonitorBackdropPane],
+        page: ControlCenterPage,
+        cfg: &AppConfig,
+    ) {
+        let resize = self.top_bar.prepare_control_center_promotion(page, cfg);
+        self.render_popover(hinst, graphics, monitor_backdrops, cfg);
+        if resize.needs_resize && !self.top_bar.popover.hwnd.0.is_null() {
+            let rect = resize.window_rect;
+            unsafe {
+                let _ = SetWindowPos(
+                    self.top_bar.popover.hwnd,
+                    Some(HWND_TOPMOST),
+                    rect.left,
+                    rect.top,
+                    (rect.right - rect.left).max(16),
+                    (rect.bottom - rect.top).max(16),
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
+                self.top_bar.popover.backdrop.ensure_behind(self.top_bar.popover.hwnd);
+            }
+        }
+    }
+
+    /// Refreshes the open popover after settings are applied.
+    pub(super) fn refresh_open_popover_for_config(
+        &mut self,
+        hinst: HINSTANCE,
+        graphics: &mut SharedGraphicsContext,
+        monitor_backdrops: &[super::MonitorBackdropPane],
+        cfg: &AppConfig,
+    ) {
+        if !self.top_bar.popover.visible {
+            return;
+        }
+        if cfg.dock_tray_native_quick_settings
+            && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
+        {
+            self.top_bar.popover.hide();
+            return;
+        }
+        if self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
+            let page = self.top_bar.popover.cc_page;
+            self.promote_popover_to_cc_page(hinst, graphics, monitor_backdrops, page, cfg);
+        } else {
+            self.render_popover(hinst, graphics, monitor_backdrops, cfg);
+        }
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -3196,68 +3305,17 @@ impl TopBarState {
 impl super::MacDockEngine {
             #[allow(clippy::too_many_arguments)]
 
-    pub(super) fn open_or_toggle_top_popover(
-        &mut self,
-        kind: TopBarPopoverKind,
-        anchor_x: i32,
-        bar_screen: RECT,
-        mon_rect: RECT,
-        u: f32,
-        cfg: &AppConfig,
-    ) {
-        if self.menu_bar.top_bar.close_popover_if_same_kind(kind) {
-            return;
-        }
-        if !self.menu_bar.top_bar.ensure_popover_window(self.hinst) {
-            return;
-        }
-        let window_rect =
-            self.menu_bar.top_bar
-                .prepare_open_popover(kind, anchor_x, bar_screen, mon_rect, u, cfg);
-        self.render_top_popover(cfg);
-        unsafe {
-            let _ = SetWindowPos(
-                self.menu_bar.top_bar.popover.hwnd,
-                Some(HWND_TOPMOST),
-                window_rect.left,
-                window_rect.top,
-                window_rect.right - window_rect.left,
-                window_rect.bottom - window_rect.top,
-                SWP_SHOWWINDOW,
-            );
-            let _ = SetForegroundWindow(self.menu_bar.top_bar.popover.hwnd);
-            self.menu_bar.top_bar.popover.backdrop.ensure_behind(self.menu_bar.top_bar.popover.hwnd);
-        }
-    }
+
 
     /// Seamlessly promotes a compact single-item Top Bar popover (such as `TopBarPopoverKind::Wifi`
     /// when the user clicks "Choose Network…" or the active network card) into the full interactive
     /// Control Center sub-page (`ControlCenterPage::Wifi`, `Bluetooth`, `Audio`, `Cast`, `Project`),
     /// resizing and repositioning the layered window + blur backdrop cleanly within the monitor.
-    pub(super) fn promote_top_popover_to_cc_page(&mut self, page: ControlCenterPage, cfg: &AppConfig) {
-        let resize = self.menu_bar.top_bar.prepare_control_center_promotion(page, cfg);
-        self.render_top_popover(cfg);
-        if resize.needs_resize && !self.menu_bar.top_bar.popover.hwnd.0.is_null() {
-            let r = resize.window_rect;
-            unsafe {
-                let _ = SetWindowPos(
-                    self.menu_bar.top_bar.popover.hwnd,
-                    Some(HWND_TOPMOST),
-                    r.left,
-                    r.top,
-                    (r.right - r.left).max(16),
-                    (r.bottom - r.top).max(16),
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
-                self.menu_bar.top_bar.popover.backdrop.ensure_behind(self.menu_bar.top_bar.popover.hwnd);
-            }
-        }
-    }
+
 
     pub(super) fn render_top_popover(&mut self, cfg: &AppConfig) {
-        let hinst = self.hinst;
-        self.menu_bar.top_bar.render_popover_surface(
-            hinst,
+        self.menu_bar.render_popover(
+            self.hinst,
             &mut self.graphics,
             &self.monitor_backdrops,
             cfg,
@@ -3363,7 +3421,13 @@ impl super::MacDockEngine {
                     result.action
                 }
                 TopBarPopoverClickRoute::Navigation(navigation) => {
-                    self.promote_top_popover_to_cc_page(navigation.page, cfg);
+                    self.menu_bar.promote_popover_to_cc_page(
+                    self.hinst,
+                    &mut self.graphics,
+                    &self.monitor_backdrops,
+                    navigation.page,
+                    cfg,
+                );
                     navigation.action
                 }
                 TopBarPopoverClickRoute::HostCommand(command) => match command {
@@ -3531,7 +3595,10 @@ impl super::MacDockEngine {
                         _ => TopBarPopoverKind::ControlCenter,
                     };
                     let anchor = self.menu_bar.top_bar.popover_anchor_for_release(&release_context, lx);
-                    self.open_or_toggle_top_popover(
+                    self.menu_bar.open_or_toggle_popover(
+                        self.hinst,
+                        &mut self.graphics,
+                        &self.monitor_backdrops,
                         pop_kind,
                         anchor.anchor_x,
                         anchor.bar_screen,
@@ -3546,7 +3613,10 @@ impl super::MacDockEngine {
                 }
                 CleanTopBarItem::Clock => {
                     let anchor = self.menu_bar.top_bar.popover_anchor_for_release(&release_context, lx);
-                    self.open_or_toggle_top_popover(
+                    self.menu_bar.open_or_toggle_popover(
+                        self.hinst,
+                        &mut self.graphics,
+                        &self.monitor_backdrops,
                         TopBarPopoverKind::ClockCalendar,
                         anchor.anchor_x,
                         anchor.bar_screen,
@@ -3630,21 +3700,12 @@ impl super::MacDockEngine {
     }
 
     pub fn refresh_open_popover_for_config(&mut self, cfg: &AppConfig) {
-        if !self.menu_bar.top_bar.popover.visible {
-            return;
-        }
-        if cfg.dock_tray_native_quick_settings
-            && self.menu_bar.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
-        {
-            self.menu_bar.top_bar.popover.hide();
-            return;
-        }
-        if self.menu_bar.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
-            let page = self.menu_bar.top_bar.popover.cc_page;
-            self.promote_top_popover_to_cc_page(page, cfg);
-        } else {
-            self.render_top_popover(cfg);
-        }
+        self.menu_bar.refresh_open_popover_for_config(
+            self.hinst,
+            &mut self.graphics,
+            &self.monitor_backdrops,
+            cfg,
+        );
     }
 
     pub fn handle_window_deactivate(&mut self, hwnd: HWND) {
