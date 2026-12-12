@@ -2493,6 +2493,32 @@ impl MenuBarEngine {
             top_bar: TopBarState::new(),
         }
     }
+
+    /// Presents one owned menu-bar pane using the parent's shared graphics/backdrop resources.
+    /// The legacy dock remains the owner of those shared resources during this extraction stage.
+    pub(super) fn render_pane_at_index(
+        &mut self,
+        hinst: HINSTANCE,
+        graphics: &mut SharedGraphicsContext,
+        monitor_backdrops: &mut Vec<super::MonitorBackdropPane>,
+        pane_index: usize,
+        cfg: &AppConfig,
+    ) {
+        if pane_index >= self.top_bar.panes.len() || pane_index >= monitor_backdrops.len() {
+            return;
+        }
+        let mut monitor_backdrop = monitor_backdrops.remove(pane_index);
+        let mut pane = self.top_bar.panes.remove(pane_index);
+        pane.render_and_present(
+            hinst,
+            graphics,
+            &self.top_bar,
+            &mut monitor_backdrop.backdrop,
+            cfg,
+        );
+        monitor_backdrops.insert(pane_index, monitor_backdrop);
+        self.top_bar.panes.insert(pane_index, pane);
+    }
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -3257,7 +3283,13 @@ impl super::MacDockEngine {
         let result = self.menu_bar.top_bar.update_pointer_from_cursor(hwnd, cursor);
         match result.render_target {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => self.render_top_bar_at_index(pi, cfg),
+            Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
+                self.hinst,
+                &mut self.graphics,
+                &mut self.monitor_backdrops,
+                pi,
+                cfg,
+            ),
             None => {}
         }
         if result.mark_all_dirty {
@@ -3269,7 +3301,13 @@ impl super::MacDockEngine {
     pub fn handle_top_bar_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
         match self.menu_bar.top_bar.clear_pointer_state_for_hwnd(hwnd) {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => self.render_top_bar_at_index(pi, cfg),
+            Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
+                self.hinst,
+                &mut self.graphics,
+                &mut self.monitor_backdrops,
+                pi,
+                cfg,
+            ),
             None => {}
         }
     }
@@ -3283,7 +3321,13 @@ impl super::MacDockEngine {
     ) {
         match self.menu_bar.top_bar.press_pointer(hwnd, lx, ly) {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => self.render_top_bar_at_index(pi, cfg),
+            Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
+                self.hinst,
+                &mut self.graphics,
+                &mut self.monitor_backdrops,
+                pi,
+                cfg,
+            ),
             None => {}
         }
     }
@@ -3396,7 +3440,13 @@ impl super::MacDockEngine {
                 click_accepted,
                 ..
             } = release_context;
-            self.render_top_bar_at_index(pi, cfg);
+            self.menu_bar.render_pane_at_index(
+                self.hinst,
+                &mut self.graphics,
+                &mut self.monitor_backdrops,
+                pi,
+                cfg,
+            );
 
             if !click_accepted {
                 return MacDockAction::None;
@@ -3567,23 +3617,6 @@ impl super::MacDockEngine {
 }
 
 impl super::MacDockEngine {
-    fn render_top_bar_at_index(&mut self, pi: usize, cfg: &AppConfig) {
-        if pi >= self.menu_bar.top_bar.panes.len() || pi >= self.monitor_backdrops.len() {
-            return;
-        }
-        let mut monitor_backdrop = self.monitor_backdrops.remove(pi);
-        let mut top_bar = self.menu_bar.top_bar.panes.remove(pi);
-        top_bar.render_and_present(
-            self.hinst,
-            &mut self.graphics,
-            &self.menu_bar.top_bar,
-            &mut monitor_backdrop.backdrop,
-            cfg,
-        );
-        self.monitor_backdrops.insert(pi, monitor_backdrop);
-        self.menu_bar.top_bar.panes.insert(pi, top_bar);
-    }
-
 }
 
 impl super::MacDockEngine {
