@@ -1748,6 +1748,73 @@ impl TopBarState {
     }
 
 
+    /// Applies local audio, media and calendar interactions from the popover.
+    pub(super) fn apply_audio_media_calendar_hit(
+        &mut self,
+        hit: &TopBarPopoverHit,
+        lx: f32,
+    ) -> Option<TopBarPopoverClickResult> {
+        let mut result = TopBarPopoverClickResult {
+            action: MacDockAction::None,
+            render_popover: true,
+            mark_all_dirty: false,
+            focus_popover: false,
+        };
+        match hit {
+            TopBarPopoverHit::BrightnessTrack => {
+                let track = self.popover.layout.bright_track_r;
+                let width = (track.right - track.left).max(8.0);
+                let percent = (((lx - track.left) / width).clamp(0.0, 1.0) * 100.0).round() as u8;
+                self.tray_bright_pct = percent;
+                result.action = MacDockAction::TraySetBrightness(percent);
+            }
+            TopBarPopoverHit::ToggleMute => {
+                self.tray_vol_muted = !self.tray_vol_muted;
+                result.action = MacDockAction::TrayToggleMute;
+                result.mark_all_dirty = true;
+            }
+            TopBarPopoverHit::VolumeTrack => {
+                let track = self.popover.layout.vol_track_r;
+                let width = (track.right - track.left).max(8.0);
+                let percent = (((lx - track.left) / width).clamp(0.0, 1.0) * 100.0).round() as u8;
+                self.tray_vol_pct = percent;
+                if percent > 0 {
+                    self.tray_vol_muted = false;
+                }
+                result.action = MacDockAction::TraySetVolume(percent);
+                result.mark_all_dirty = true;
+            }
+            TopBarPopoverHit::VolumePreset(percent) => {
+                self.tray_vol_pct = *percent;
+                self.tray_vol_muted = *percent == 0;
+                result.action = if *percent == 0 {
+                    MacDockAction::TrayToggleMute
+                } else {
+                    MacDockAction::TraySetVolume(*percent)
+                };
+                result.mark_all_dirty = true;
+            }
+            TopBarPopoverHit::MediaPlayPause => {
+                self.media_playing = !self.media_playing;
+                result.action = MacDockAction::MediaPlayPause;
+            }
+            TopBarPopoverHit::CalPrevMonth => {
+                self.popover.cal_month_offset =
+                    (self.popover.cal_month_offset - 1).clamp(-120, 120);
+            }
+            TopBarPopoverHit::CalNextMonth => {
+                self.popover.cal_month_offset =
+                    (self.popover.cal_month_offset + 1).clamp(-120, 120);
+            }
+            TopBarPopoverHit::CalToday => {
+                self.popover.cal_month_offset = 0;
+            }
+            _ => return None,
+        }
+        Some(result)
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2476,6 +2543,15 @@ impl super::MacDockEngine {
                 }
                 return result.action;
             }
+            if let Some(result) = self.top_bar.apply_audio_media_calendar_hit(&hit, lx) {
+                if result.render_popover {
+                    self.render_top_popover(cfg);
+                }
+                if result.mark_all_dirty {
+                    self.mark_dirty_paint();
+                }
+                return result.action;
+            }
             match hit {
                 TopBarPopoverHit::SubPageBack => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Main, cfg);
@@ -2548,50 +2624,18 @@ impl super::MacDockEngine {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Audio, cfg);
                     return MacDockAction::None;
                 }
-                TopBarPopoverHit::BrightnessTrack => {
-                    let tr = self.top_bar.popover.layout.bright_track_r;
-                    let w = (tr.right - tr.left).max(8.0);
-                    let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                    self.top_bar.tray_bright_pct = pct;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TraySetBrightness(pct);
-                }
-                TopBarPopoverHit::ToggleMute => {
-                    self.top_bar.tray_vol_muted = !self.top_bar.tray_vol_muted;
-                    self.render_top_popover(cfg);
-                    self.mark_dirty_paint();
-                    return MacDockAction::TrayToggleMute;
-                }
-                TopBarPopoverHit::VolumeTrack => {
-                    let tr = self.top_bar.popover.layout.vol_track_r;
-                    let w = (tr.right - tr.left).max(8.0);
-                    let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                    self.top_bar.tray_vol_pct = pct;
-                    if pct > 0 {
-                        self.top_bar.tray_vol_muted = false;
-                    }
-                    self.render_top_popover(cfg);
-                    self.mark_dirty_paint();
-                    return MacDockAction::TraySetVolume(pct);
-                }
-                TopBarPopoverHit::VolumePreset(pct) => {
-                    self.top_bar.tray_vol_pct = pct;
-                    self.top_bar.tray_vol_muted = pct == 0;
-                    self.render_top_popover(cfg);
-                    self.mark_dirty_paint();
-                    return if pct == 0 {
-                        MacDockAction::TrayToggleMute
-                    } else {
-                        MacDockAction::TraySetVolume(pct)
-                    };
-                }
                 TopBarPopoverHit::MediaPrev => {
                     return MacDockAction::MediaPrev;
                 }
-                TopBarPopoverHit::MediaPlayPause => {
-                    self.top_bar.media_playing = !self.top_bar.media_playing;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::MediaPlayPause;
+                TopBarPopoverHit::BrightnessTrack
+                | TopBarPopoverHit::ToggleMute
+                | TopBarPopoverHit::VolumeTrack
+                | TopBarPopoverHit::VolumePreset(_)
+                | TopBarPopoverHit::MediaPlayPause
+                | TopBarPopoverHit::CalPrevMonth
+                | TopBarPopoverHit::CalNextMonth
+                | TopBarPopoverHit::CalToday => {
+                    unreachable!("Audio/media/calendar hits were handled by TopBarState");
                 }
                 TopBarPopoverHit::MediaNext => {
                     return MacDockAction::MediaNext;
@@ -2626,23 +2670,6 @@ impl super::MacDockEngine {
                     }
                     self.top_bar.popover.hide();
                     launch_app_path("ms-settings:network-wifi");
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::CalPrevMonth => {
-                    self.top_bar.popover.cal_month_offset =
-                        (self.top_bar.popover.cal_month_offset - 1).clamp(-120, 120);
-                    self.render_top_popover(cfg);
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::CalNextMonth => {
-                    self.top_bar.popover.cal_month_offset =
-                        (self.top_bar.popover.cal_month_offset + 1).clamp(-120, 120);
-                    self.render_top_popover(cfg);
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::CalToday => {
-                    self.top_bar.popover.cal_month_offset = 0;
-                    self.render_top_popover(cfg);
                     return MacDockAction::None;
                 }
                 TopBarPopoverHit::OpenNotifications => {
