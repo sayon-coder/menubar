@@ -723,7 +723,7 @@ pub(super) struct TopBarPointerReleaseResult {
 pub(super) struct TopBarPaneReleaseContext {
     pub(super) pane_index: usize,
     pub(super) clicked: Option<CleanTopBarItem>,
-    pub(super) pressed: Option<CleanTopBarItem>,
+    pub(super) click_accepted: bool,
     pub(super) monitor_rect: RECT,
     pub(super) window_rect: RECT,
     pub(super) bar_local: D2D_RECT_F,
@@ -1523,6 +1523,19 @@ impl TopBarState {
 
 
     /// Releases a top-bar pane pointer and snapshots the geometry needed by the host action adapter.
+
+    /// A release is accepted only when it lands on an item and either no press item
+    /// was recorded or the press and release resolve to the same item.
+    pub(super) fn accepts_click_release(
+        clicked: Option<CleanTopBarItem>,
+        pressed: Option<CleanTopBarItem>,
+    ) -> bool {
+        match clicked {
+            Some(item) => pressed.map(|pressed_item| pressed_item == item).unwrap_or(true),
+            None => false,
+        }
+    }
+
     pub(super) fn release_pane_pointer(
         &mut self,
         hwnd: HWND,
@@ -1538,10 +1551,11 @@ impl TopBarState {
                 .find(|slot| slot.item == item)
                 .map(|slot| slot.rect)
         });
+        let click_accepted = Self::accepts_click_release(clicked, pressed);
         Some(TopBarPaneReleaseContext {
             pane_index,
             clicked,
-            pressed,
+            click_accepted,
             monitor_rect: pane.monitor_rect,
             window_rect: pane.win_rect,
             bar_local: pane.bar_local,
@@ -1998,9 +2012,9 @@ fn dpi_scale_from_dpi(dpi: u32) -> f32 {
 #[cfg(test)]
 mod dpi_tests {
     use super::{
-        dpi_scale_from_dpi, ControlCenterPage, MacDockAction, TopBarPane,
+        dpi_scale_from_dpi, ControlCenterPage, MacDockAction, TopBarPane, TopBarState,
         TopBarPaneHostCommand, TopBarPopoverClickRoute, TopBarPopoverHostCommand,
-        TopBarPopoverHit, TopBarState, CleanTopBarItem,
+        TopBarPopoverHit, CleanTopBarItem,
     };
     use windows::Win32::Foundation::RECT;
 
@@ -2012,6 +2026,27 @@ mod dpi_tests {
         assert_eq!(dpi_scale_from_dpi(144), 1.5);
         assert_eq!(dpi_scale_from_dpi(192), 2.0);
         assert_eq!(dpi_scale_from_dpi(384), 2.5);
+    }
+
+    #[test]
+    fn pane_click_release_requires_matching_press_or_no_recorded_press() {
+        assert!(TopBarState::accepts_click_release(
+            Some(CleanTopBarItem::StartLogo),
+            None
+        ));
+        assert!(TopBarState::accepts_click_release(
+            Some(CleanTopBarItem::StartLogo),
+            Some(CleanTopBarItem::StartLogo)
+        ));
+        assert!(!TopBarState::accepts_click_release(
+            Some(CleanTopBarItem::StartLogo),
+            Some(CleanTopBarItem::MenuFiles)
+        ));
+        assert!(!TopBarState::accepts_click_release(None, None));
+        assert!(!TopBarState::accepts_click_release(
+            None,
+            Some(CleanTopBarItem::StartLogo)
+        ));
     }
 
     #[test]
@@ -2827,7 +2862,7 @@ impl super::MacDockEngine {
             let TopBarPaneReleaseContext {
                 pane_index: pi,
                 clicked,
-                pressed,
+                click_accepted,
                 monitor_rect: mon_rc,
                 window_rect: top_rc,
                 bar_local: bar_loc,
@@ -2836,12 +2871,12 @@ impl super::MacDockEngine {
             } = release;
             self.render_top_bar_at_index(pi, cfg);
 
+            if !click_accepted {
+                return MacDockAction::None;
+            }
             let Some(item) = clicked else {
                 return MacDockAction::None;
             };
-            if pressed.is_some() && pressed != Some(item) {
-                return MacDockAction::None;
-            }
             if let Some(command) = self.top_bar.host_command_for_item(&item) {
                 return match command {
                     TopBarPaneHostCommand::ShowStartMenu => {
