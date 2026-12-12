@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `08550b4367b9af4b1edaf7fb824d1a5c104a4441`
+Checkpoint before this commit: `d71b0f1febe1abfea02cb0069a4f930b23146934`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `f559a5e95aaee6d2ddb63dc475349fa7f3b37cd2`
-- Workflow run: [48994200967](https://github.com/sayon-coder/menubar/actions/runs/48994200967)
+- Commit: `d71b0f1febe1abfea02cb0069a4f930b23146934`
+- Workflow run: [48994556314](https://github.com/sayon-coder/menubar/actions/runs/48994556314)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, standalone work-area reserves and topmost reassertion, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Simplified the remaining `MacDockEngine::reconcile_monitors` body to combined mode only after its early standalone delegation. It now always reuses/creates a `DockMonitorPane`, uses that pane's previous bounds as the monitor identity anchor, and no longer contains `Option<DockMonitorPane>`/standalone-only creation branches. Existing top-bar/backdrop pairing and stale-pane cleanup remain in the combined path. Windows MSVC CI is pending for this cleanup.
+- Simplified the remaining `MacDockEngine::reconcile_monitors` body to combined mode only after its early standalone delegation. It now always reuses/creates a `DockMonitorPane`, uses that pane's previous bounds as the monitor identity anchor, and no longer contains `Option<DockMonitorPane>`/standalone-only creation branches. Existing top-bar/backdrop pairing and stale-pane cleanup remain in the combined path. Verified by Windows MSVC CI run [48994556314](https://github.com/sayon-coder/menubar/actions/runs/48994556314).
 
 - Moved standalone monitor enumeration/reconciliation into `MenuBarEngine::reconcile_standalone_monitors`. It now owns TopBarPane reuse/create/destroy, monitor identity updates and shared-backdrop cache reuse/cleanup. When entering standalone mode the parent destroys stale dock panes and passes only a neutral `(RECT, is_primary)` snapshot for fallback reuse; it does not instantiate placeholder dock panes. Combined-mode reconciliation remains in `MacDockEngine`. Verified by Windows MSVC CI run [48994200967](https://github.com/sayon-coder/menubar/actions/runs/48994200967).
 
