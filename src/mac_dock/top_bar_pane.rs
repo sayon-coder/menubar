@@ -687,6 +687,12 @@ pub(super) struct TopBarPointerMoveResult {
     pub(super) mark_all_dirty: bool,
 }
 
+#[derive(Debug)]
+pub(super) struct TopBarPopoverInputResult {
+    pub(super) render: bool,
+    pub(super) action: MacDockAction,
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1195,6 +1201,104 @@ impl TopBarState {
         }
         idle()
     }
+    /// Processes popover keyboard input and reports whether the popover needs repainting.
+    pub(super) fn handle_popover_keydown(
+        &mut self,
+        hwnd: HWND,
+        vk: u16,
+    ) -> TopBarPopoverInputResult {
+        let mut result = TopBarPopoverInputResult {
+            render: false,
+            action: MacDockAction::None,
+        };
+        if hwnd.0.is_null() || hwnd != self.popover.hwnd || !self.popover.visible {
+            if vk == 0x1B {
+                self.hide_popover();
+            }
+            return result;
+        }
+        match vk {
+            0x1B => {
+                // Escape cancels password entry first, then returns to the Control Center main page,
+                // and only then closes the popover.
+                if self.popover.wifi_pass_ssid.is_some() {
+                    self.popover.wifi_pass_ssid = None;
+                    self.popover.wifi_pass_buf.clear();
+                    self.popover.wifi_pass_reveal = false;
+                    result.render = true;
+                } else if self.popover.kind == TopBarPopoverKind::ControlCenter
+                    && self.popover.cc_page != ControlCenterPage::Main
+                {
+                    self.popover.cc_page = ControlCenterPage::Main;
+                    self.popover.cc_scroll = 0;
+                    self.popover.hovered = None;
+                    result.render = true;
+                } else {
+                    self.hide_popover();
+                }
+            }
+            0x0D => {
+                if self.popover.wifi_pass_ssid.is_some() {
+                    let (action, render) = self.submit_wifi_password_connect();
+                    result.action = action;
+                    result.render = render;
+                }
+            }
+            0x08 => {
+                if self.popover.wifi_pass_ssid.is_some()
+                    && self.popover.wifi_pass_buf.pop().is_some()
+                {
+                    result.render = true;
+                }
+            }
+            _ => {}
+        }
+        result
+    }
+
+    /// Appends one printable character to the active Wi-Fi password field.
+    pub(super) fn handle_popover_char(&mut self, hwnd: HWND, ch_code: u32) -> bool {
+        if hwnd.0.is_null()
+            || hwnd != self.popover.hwnd
+            || !self.popover.visible
+            || self.popover.wifi_pass_ssid.is_none()
+        {
+            return false;
+        }
+        if let Some(ch) = char::from_u32(ch_code) {
+            if !ch.is_control() && self.popover.wifi_pass_buf.chars().count() < 63 {
+                self.popover.wifi_pass_buf.push(ch);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn submit_wifi_password_connect(&mut self) -> (MacDockAction, bool) {
+        let Some(ssid) = self.popover.wifi_pass_ssid.take() else {
+            return (MacDockAction::None, false);
+        };
+        let pw = std::mem::take(&mut self.popover.wifi_pass_buf);
+        let auth_kind = self.popover.wifi_pass_auth;
+        self.popover.wifi_pass_reveal = false;
+        if pw.trim().is_empty() {
+            self.tray_wifi_status_msg = "Enter a password to connect".to_string();
+            self.popover.wifi_pass_ssid = Some(ssid);
+            return (MacDockAction::None, true);
+        }
+        self.tray_wifi_status_msg = format!("Connecting to {}…", ssid);
+        (
+            MacDockAction::TrayConnectWifi {
+                ssid,
+                profile_name: String::new(),
+                password: Some(pw),
+                auth_kind,
+            },
+            true,
+        )
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2398,87 +2502,16 @@ impl super::MacDockEngine {
         vk: u16,
         cfg: &AppConfig,
     ) -> MacDockAction {
-        if hwnd.0.is_null() || hwnd != self.top_bar.popover.hwnd || !self.top_bar.popover.visible {
-            if vk == 0x1B {
-                self.hide_top_popover();
-            }
-            return MacDockAction::None;
+        let result = self.top_bar.handle_popover_keydown(hwnd, vk);
+        if result.render {
+            self.render_top_popover(cfg);
         }
-        match vk {
-            0x1B => {
-                // Esc: cancel password box first -> return to Main page -> close popover
-                if self.top_bar.popover.wifi_pass_ssid.is_some() {
-                    self.top_bar.popover.wifi_pass_ssid = None;
-                    self.top_bar.popover.wifi_pass_buf.clear();
-                    self.top_bar.popover.wifi_pass_reveal = false;
-                    self.render_top_popover(cfg);
-                } else if self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
-                    && self.top_bar.popover.cc_page != ControlCenterPage::Main
-                {
-                    self.top_bar.popover.cc_page = ControlCenterPage::Main;
-                    self.top_bar.popover.cc_scroll = 0;
-                    self.top_bar.popover.hovered = None;
-                    self.render_top_popover(cfg);
-                } else {
-                    self.hide_top_popover();
-                }
-                MacDockAction::None
-            }
-            0x0D => {
-                if self.top_bar.popover.wifi_pass_ssid.is_some() {
-                    self.submit_wifi_password_connect(cfg)
-                } else {
-                    MacDockAction::None
-                }
-            }
-            0x08 => {
-                if self.top_bar.popover.wifi_pass_ssid.is_some()
-                    && self.top_bar.popover.wifi_pass_buf.pop().is_some()
-                {
-                    self.render_top_popover(cfg);
-                }
-                MacDockAction::None
-            }
-            _ => MacDockAction::None,
-        }
+        result.action
     }
 
     pub fn handle_popover_char(&mut self, hwnd: HWND, ch_code: u32, cfg: &AppConfig) {
-        if hwnd.0.is_null()
-            || hwnd != self.top_bar.popover.hwnd
-            || !self.top_bar.popover.visible
-            || self.top_bar.popover.wifi_pass_ssid.is_none()
-        {
-            return;
-        }
-        if let Some(ch) = char::from_u32(ch_code) {
-            if !ch.is_control() && self.top_bar.popover.wifi_pass_buf.chars().count() < 63 {
-                self.top_bar.popover.wifi_pass_buf.push(ch);
-                self.render_top_popover(cfg);
-            }
-        }
-    }
-
-    fn submit_wifi_password_connect(&mut self, cfg: &AppConfig) -> MacDockAction {
-        let Some(ssid) = self.top_bar.popover.wifi_pass_ssid.take() else {
-            return MacDockAction::None;
-        };
-        let pw = std::mem::take(&mut self.top_bar.popover.wifi_pass_buf);
-        let auth_kind = self.top_bar.popover.wifi_pass_auth;
-        self.top_bar.popover.wifi_pass_reveal = false;
-        if pw.trim().is_empty() {
-            self.top_bar.tray_wifi_status_msg = "Enter a password to connect".to_string();
-            self.top_bar.popover.wifi_pass_ssid = Some(ssid);
+        if self.top_bar.handle_popover_char(hwnd, ch_code) {
             self.render_top_popover(cfg);
-            return MacDockAction::None;
-        }
-        self.top_bar.tray_wifi_status_msg = format!("Connecting to {}…", ssid);
-        self.render_top_popover(cfg);
-        MacDockAction::TrayConnectWifi {
-            ssid,
-            profile_name: String::new(),
-            password: Some(pw),
-            auth_kind,
         }
     }
 
