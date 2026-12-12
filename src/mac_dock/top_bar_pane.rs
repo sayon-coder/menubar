@@ -2142,6 +2142,55 @@ mod dpi_tests {
     }
 
     #[test]
+    fn popover_anchor_uses_slot_center_and_pointer_fallback() {
+        let state = TopBarState::new();
+        let release = TopBarPaneReleaseContext {
+            pane_index: 0,
+            clicked: Some(CleanTopBarItem::Clock),
+            click_accepted: true,
+            monitor_rect: RECT {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1080,
+            },
+            window_rect: RECT {
+                left: 100,
+                top: 0,
+                right: 2020,
+                bottom: 60,
+            },
+            bar_local: D2D_RECT_F {
+                left: 0.0,
+                top: 10.0,
+                right: 1920.0,
+                bottom: 50.0,
+            },
+            slot_rect: Some(D2D_RECT_F {
+                left: 500.0,
+                top: 10.0,
+                right: 600.0,
+                bottom: 50.0,
+            }),
+            dpi_u: 1.5,
+        };
+
+        let anchor = state.popover_anchor_for_release(&release, 555.0);
+        assert_eq!(anchor.anchor_x, 650);
+        assert_eq!(anchor.bar_screen.left, 100);
+        assert_eq!(anchor.bar_screen.top, 10);
+        assert_eq!(anchor.bar_screen.right, 2020);
+        assert_eq!(anchor.bar_screen.bottom, 50);
+        assert_eq!(anchor.monitor_rect.right, 1920);
+        assert_eq!(anchor.dpi_u, 1.5);
+
+        let mut pointer_fallback = release;
+        pointer_fallback.slot_rect = None;
+        let fallback = state.popover_anchor_for_release(&pointer_fallback, 555.0);
+        assert_eq!(fallback.anchor_x, 655);
+    }
+
+    #[test]
     fn hidden_tray_spec_preserves_slot_fallback_edge_and_dpi_metrics() {
         let state = TopBarState::new();
         let release = TopBarPaneReleaseContext {
