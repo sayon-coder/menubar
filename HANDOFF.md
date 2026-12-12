@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `43068eab5eca4ea1bb2a1b1c72417632d2beaef5`
+Checkpoint before this commit: `20734c31e0cf1e698ee15eed916bc66c22f7b9cc`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `33742760af40686a4353f9a90f8312690e56510a`
-- Workflow run: [48957874448](https://github.com/sayon-coder/menubar/actions/runs/48957874448)
+- Commit: `20734c31e0cf1e698ee15eed916bc66c22f7b9cc`
+- Workflow run: [48958381578](https://github.com/sayon-coder/menubar/actions/runs/48958381578)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, Wi-Fi/Bluetooth/quick-toggle state, display/audio selection, audio/media/calendar click state, Control Center page-state promotion, page-navigation hit routing unified popover click routing, and simple top-bar item command routing and pane click-release acceptance and MenuDock context-menu anchor geometry hidden-tray overflow geometry shared Clock/Quick Settings popover anchor geometry, popover open/toggle layout state, and Control Center page-promotion geometry are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, Wi-Fi/Bluetooth/quick-toggle state, display/audio selection, audio/media/calendar click state, Control Center page-state promotion, page-navigation hit routing unified popover click routing, and simple top-bar item command routing and pane click-release acceptance and MenuDock context-menu anchor geometry hidden-tray overflow geometry shared Clock/Quick Settings popover anchor geometry, popover open/toggle layout state, Control Center page-promotion geometry, and TopBarState-owned popover rendering/presentation are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved the complete top-bar popover layout/data preparation, Direct2D draw lifecycle, backdrop binding and `UpdateLayeredWindow` presentation into `TopBarState::render_popover_surface`. It receives the existing `SharedGraphicsContext`, `HINSTANCE` and monitor-backdrop slice explicitly; no duplicate graphics factory/cache is created. `MacDockEngine::render_top_popover` is now a thin adapter over its disjoint fields. Windows MSVC CI is pending for this slice.
+- Moved the complete top-bar popover layout/data preparation, Direct2D draw lifecycle, backdrop binding and `UpdateLayeredWindow` presentation into `TopBarState::render_popover_surface`. It receives the existing `SharedGraphicsContext`, `HINSTANCE` and monitor-backdrop slice explicitly; no duplicate graphics factory/cache is created. `MacDockEngine::render_top_popover` is now a thin adapter over its disjoint fields. Verified by Windows MSVC CI run [48958381578](https://github.com/sayon-coder/menubar/actions/runs/48958381578).
 - Moved Control Center page-promotion geometry and resize decisions into `TopBarState::prepare_control_center_promotion`. The state now returns the final rectangle and whether native resizing is required while preserving the existing monitor clamp and top/bottom anchor rule; the engine retains redraw, `SetWindowPos` and backdrop positioning. Added regression tests for upper/lower anchor preservation and repeated promotion without redundant resize. Verified by Windows MSVC CI run [48957874448](https://github.com/sayon-coder/menubar/actions/runs/48957874448).
 - Moved same-kind popover toggle/close checks, Wi-Fi compact/subpage toggle behaviour, open-state resets, Quick Settings visibility-aware layout and monitor-clamped opening geometry into `TopBarState`. The host retains HWND creation, rendering, foreground activation, layered-window positioning and backdrop ordering. Added tests for monitor bounds, state reset, bottom-edge placement, Clock calendar reset and Wi-Fi compact/subpage close behaviour. Verified by Windows MSVC CI run [48957435000](https://github.com/sayon-coder/menubar/actions/runs/48957435000).
 - Moved shared Clock and Quick Settings popover anchor calculation into `TopBarState::popover_anchor_for_release`. It returns the same slot-centred/pointer-fallback X coordinate, screen-space bar rectangle, monitor rectangle and DPI used by both callers. The engine still selects the popover kind and owns window sizing/presentation. Added regression coverage for slot and pointer fallback. Verified by Windows MSVC CI run [48952972615](https://github.com/sayon-coder/menubar/actions/runs/48952972615).
