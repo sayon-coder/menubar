@@ -3539,11 +3539,7 @@ impl TopBarState {
 
 impl super::MacDockEngine {
     pub(super) fn render_top_popover(&mut self, cfg: &AppConfig) {
-        self.menu_bar.render_popover(
-            &mut self.graphics,
-            &self.monitor_backdrops,
-            cfg,
-        );
+        self.menu_bar.render_popover(cfg);
     }
 }
 
@@ -3565,12 +3561,9 @@ impl super::MacDockEngine {
         let result = self.menu_bar.top_bar.update_pointer_from_cursor(hwnd, cursor);
         match result.render_target {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
-                &mut self.graphics,
-                &mut self.monitor_backdrops,
-                pi,
-                cfg,
-            ),
+            Some(TopBarRenderTarget::Pane(pi)) => {
+                self.menu_bar.render_pane_at_index(pi, cfg)
+            },
             None => {}
         }
         if result.mark_all_dirty {
@@ -3582,12 +3575,9 @@ impl super::MacDockEngine {
     pub fn handle_top_bar_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
         match self.menu_bar.top_bar.clear_pointer_state_for_hwnd(hwnd) {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
-                &mut self.graphics,
-                &mut self.monitor_backdrops,
-                pi,
-                cfg,
-            ),
+            Some(TopBarRenderTarget::Pane(pi)) => {
+                self.menu_bar.render_pane_at_index(pi, cfg)
+            },
             None => {}
         }
     }
@@ -3601,12 +3591,9 @@ impl super::MacDockEngine {
     ) {
         match self.menu_bar.top_bar.press_pointer(hwnd, lx, ly) {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
-                &mut self.graphics,
-                &mut self.monitor_backdrops,
-                pi,
-                cfg,
-            ),
+            Some(TopBarRenderTarget::Pane(pi)) => {
+                self.menu_bar.render_pane_at_index(pi, cfg)
+            },
             None => {}
         }
     }
@@ -3642,12 +3629,8 @@ impl super::MacDockEngine {
                     result.action
                 }
                 TopBarPopoverClickRoute::Navigation(navigation) => {
-                    self.menu_bar.promote_popover_to_cc_page(
-                        &mut self.graphics,
-                        &self.monitor_backdrops,
-                        navigation.page,
-                        cfg,
-                    );
+                    self.menu_bar
+                        .promote_popover_to_cc_page(navigation.page, cfg);
                     navigation.action
                 }
                 TopBarPopoverClickRoute::HostCommand(command) => match command {
@@ -3815,8 +3798,6 @@ impl super::MacDockEngine {
                     };
                     let anchor = self.menu_bar.top_bar.popover_anchor_for_release(&release_context, lx);
                     self.menu_bar.open_or_toggle_popover(
-                        &mut self.graphics,
-                        &self.monitor_backdrops,
                         pop_kind,
                         anchor.anchor_x,
                         anchor.bar_screen,
@@ -3832,8 +3813,6 @@ impl super::MacDockEngine {
                 CleanTopBarItem::Clock => {
                     let anchor = self.menu_bar.top_bar.popover_anchor_for_release(&release_context, lx);
                     self.menu_bar.open_or_toggle_popover(
-                        &mut self.graphics,
-                        &self.monitor_backdrops,
                         TopBarPopoverKind::ClockCalendar,
                         anchor.anchor_x,
                         anchor.bar_screen,
@@ -3917,11 +3896,7 @@ impl super::MacDockEngine {
     }
 
     pub fn refresh_open_popover_for_config(&mut self, cfg: &AppConfig) {
-        self.menu_bar.refresh_open_popover_for_config(
-            &mut self.graphics,
-            &self.monitor_backdrops,
-            cfg,
-        );
+        self.menu_bar.refresh_open_popover_for_config(cfg);
     }
 
     pub fn handle_window_deactivate(&mut self, hwnd: HWND) {
