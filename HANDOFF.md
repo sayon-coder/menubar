@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `a1406fe7745a7497c99ce0b494aa551137982ef3`
+Checkpoint before this commit: `9a07a5f90f32addfaf4b355f180a88acdc4b49ae`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `09f513a040973aabad303e2f9915a1bfc174f183`
-- Workflow run: [49000110402](https://github.com/sayon-coder/menubar/actions/runs/49000110402)
+- Commit: `9a07a5f90f32addfaf4b355f180a88acdc4b49ae`
+- Workflow run: [49000658244](https://github.com/sayon-coder/menubar/actions/runs/49000658244)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource initialization module, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, direct WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover left-button release, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The shared graphics-resource initialization module, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, direct WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource initialization module, MenuBarEngine ownership of t
 
 ## Progress in this continuation
 
-- Moved top-bar pane left-button release resolution into `MenuBarEngine`: pressed/clicked acceptance, pane repaint, Start/Task View/Explorer/Search host actions, Settings action, MenuDock anchor and hidden-tray geometry, plus Quick Settings/Clock popover opening. The legacy parent now handles only the two explicit host outcomes—opening its existing native MenuDock context menu and executing the existing hidden-tray overflow host—while retaining the old `MacDockEngine` method as a compatibility adapter. Windows MSVC CI is pending for this slice.
+- Moved top-bar pane left-button release resolution into `MenuBarEngine`: pressed/clicked acceptance, pane repaint, Start/Task View/Explorer/Search host actions, Settings action, MenuDock anchor and hidden-tray geometry, plus Quick Settings/Clock popover opening. The legacy parent now handles only the two explicit host outcomes—opening its existing native MenuDock context menu and executing the existing hidden-tray overflow host—while retaining the old `MacDockEngine` method as a compatibility adapter. Verified by Windows MSVC CI run [49000658244](https://github.com/sayon-coder/menubar/actions/runs/49000658244).
 - Moved popover-side left-button release handling into `MenuBarEngine`: slider drag release, hit routing, state/action resolution, Control Center promotion, focus, Windows Settings launch, Cast action and notification shortcut. It owns the popover repaint and returns the shared-renderer invalidation flag/action; `MacDockEngine` now only applies that invalidation before returning. Pane release remains in the parent because MenuDock context-menu and hidden-tray overflow operations still use legacy host resources. Verified by Windows MSVC CI run [49000110402](https://github.com/sayon-coder/menubar/actions/runs/49000110402).
 - Moved top-bar mouse-move, mouse-leave, left-button-down and mouse-wheel handling into `MenuBarEngine`. It now owns cursor acquisition, pointer-state transitions, surface repainting and popover wheel updates; it returns any tray action and the shared-renderer invalidation flag to the WndProc. The main WndProc calls `MenuBarEngine` directly. `MacDockEngine` keeps thin compatibility delegates for combined-mode callers; left-button release and right-click remain on the parent for the remaining host-menu integration. Verified by Windows MSVC CI run [48999676716](https://github.com/sayon-coder/menubar/actions/runs/48999676716).
 - Exposed `MenuBarEngine` as a crate-internal runtime API and routed the main WndProc directly to it for ShellHook message identity, top-bar HWND ownership, `WM_NCHITTEST`, `WM_SETCURSOR`, activation/deactivation, popover keyboard/character input, Control Center activity and settings-driven popover refresh. Pointer movement/click handlers and native menu/action dispatch remain on `MacDockEngine` while they still coordinate shared painting or legacy host commands. `AppState` still contains `MacDockEngine`; fully separating standalone startup is not complete. Verified by Windows MSVC CI run [48997820917](https://github.com/sayon-coder/menubar/actions/runs/48997820917).
