@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `776016bf01912d7ebb49402dc6cc51bcf34f7977`
-- Workflow run: [48947650377](https://github.com/sayon-coder/menubar/actions/runs/48947650377)
+- Commit: `1db02f338fc55f99ef08cd446723fd919a18a0e4`
+- Workflow run: [48947983576](https://github.com/sayon-coder/menubar/actions/runs/48947983576)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, pointer leave/down transitions, pointer-move/hover/slider state, popover keyboard/password-entry state, and Control Center/volume mouse-wheel state, right-click context-menu target/anchor selection, and popover brightness/volume drag-release state are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, pointer leave/down transitions, pointer-move/hover/slider state, popover keyboard/password-entry state, and Control Center/volume mouse-wheel state, right-click context-menu target/anchor selection, popover brightness/volume drag-release state, and pane click/pressed-state plus geometry snapshot are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -76,7 +76,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 ## Progress in this continuation
 
 - Moved top-bar pane pointer-release handling into `TopBarState`. It now resolves the clicked/pressed item and snapshots monitor/window/bar geometry, slot bounds and DPI for the host-side dispatcher. The engine uses that snapshot for the Start/Files/Clock/Control Center/hidden-tray actions and renders the pane after release; the handler no longer reads pane geometry directly. Windows MSVC CI is pending for this slice.
-- Moved top-bar pane pointer-release handling into `TopBarState`. It now resolves the clicked/pressed item and snapshots monitor/window/bar geometry, slot bounds and DPI for the host-side dispatcher. The engine still owns the menu/system action mapping and renders the pane after release. Windows MSVC CI is pending for this slice.
+- Moved top-bar pane pointer-release handling into `TopBarState`. It now resolves the clicked/pressed item and snapshots monitor/window/bar geometry, slot bounds and DPI for the host-side dispatcher. The engine still owns the menu/system action mapping and renders the pane after release. Verified by Windows MSVC CI run [48947983576](https://github.com/sayon-coder/menubar/actions/runs/48947983576).
 - Moved popover brightness/volume slider drag-release state into `TopBarState`. The state finalizes the percentages and returns the corresponding system action plus the combined-renderer invalidation requirement; the engine adapter keeps the original redraw-before-invalidation order. Windows MSVC CI is pending for this slice.
 - Moved top-bar right-click hit resolution, active-monitor menu target selection, and popup screen-coordinate calculation into `TopBarState`. The engine adapter now only routes the request to the existing native Start/Win+X or empty-area context-menu implementation. Menu contents, anchor offsets, monitor selection and existing action dispatch are preserved. Verified by Windows MSVC CI run [48947340260](https://github.com/sayon-coder/menubar/actions/runs/48947340260).
 - Moved Control Center list scrolling and top-bar volume-wheel accumulation/step calculation into `TopBarState`. The state now returns a popover repaint request, a volume action, and a combined-renderer invalidation flag; the engine adapter performs those host-side effects. The existing 450 ms wheel reset, sign-change reset, delta clamp, notch cap, configured step size and OSD animation inputs are preserved. Verified by Windows MSVC CI run [48947072559](https://github.com/sayon-coder/menubar/actions/runs/48947072559).
