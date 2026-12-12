@@ -693,6 +693,13 @@ pub(super) struct TopBarPopoverInputResult {
     pub(super) action: MacDockAction,
 }
 
+#[derive(Debug)]
+pub(super) struct TopBarWheelResult {
+    pub(super) render_popover: bool,
+    pub(super) action: MacDockAction,
+    pub(super) mark_all_dirty: bool,
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1296,6 +1303,87 @@ impl TopBarState {
             },
             true,
         )
+    }
+
+
+    /// Handles scroll gestures over the Control Center and the top-bar volume control.
+    /// Returns host-side repaint/invalidation requests separately from the state transition.
+    pub(super) fn handle_mouse_wheel(
+        &mut self,
+        hwnd: HWND,
+        delta: i16,
+        cfg: &AppConfig,
+    ) -> TopBarWheelResult {
+        let mut result = TopBarWheelResult {
+            render_popover: false,
+            action: MacDockAction::None,
+            mark_all_dirty: false,
+        };
+        if !hwnd.0.is_null() && hwnd == self.popover.hwnd && self.popover.visible {
+            if self.popover.kind == TopBarPopoverKind::ControlCenter {
+                let (total, page_cap) = match self.popover.cc_page {
+                    ControlCenterPage::Wifi => (
+                        self.tray_wifi_networks.len(),
+                        if self.popover.wifi_pass_ssid.is_some() { 4 } else { 6 },
+                    ),
+                    ControlCenterPage::Bluetooth => (self.tray_bt_devices.len(), 6),
+                    ControlCenterPage::Audio => (self.tray_audio_outputs.len(), 5),
+                    _ => (0, 6),
+                };
+                if total > page_cap {
+                    let max_scroll = total.saturating_sub(page_cap);
+                    let next = if delta < 0 {
+                        (self.popover.cc_scroll + 1).min(max_scroll)
+                    } else {
+                        self.popover.cc_scroll.saturating_sub(1)
+                    };
+                    if next != self.popover.cc_scroll {
+                        self.popover.cc_scroll = next;
+                        result.render_popover = true;
+                    }
+                }
+            }
+            return result;
+        }
+        if let Some(pi) = self.pane_idx_for_hwnd(hwnd) {
+            if !self.panes[pi].shown {
+                return result;
+            }
+            let now = Instant::now();
+            let stale = self
+                .wheel_last_at
+                .map(|t| now.duration_since(t) > Duration::from_millis(450))
+                .unwrap_or(true);
+            let d = delta as i32;
+            if stale || (self.wheel_accum != 0 && self.wheel_accum.signum() != d.signum()) {
+                self.wheel_accum = 0;
+            }
+            self.wheel_last_at = Some(now);
+            self.wheel_accum = (self.wheel_accum + d).clamp(-360, 360);
+            if self.wheel_accum.abs() < 120 {
+                return result;
+            }
+            let notches = (self.wheel_accum / 120).clamp(-2, 2);
+            self.wheel_accum %= 120;
+            let unit = cfg.w_tray.wheel_step_pct.clamp(1, 10) as i32;
+            let prev_v = self.tray_vol_pct;
+            let prev_m = self.tray_vol_muted;
+            let next_v = (self.tray_vol_pct as i32 + notches * unit).clamp(0, 100) as u8;
+            self.tray_vol_pct = next_v;
+            if next_v > 0 {
+                self.tray_vol_muted = false;
+            }
+            self.tray_anim.on_volume_change(
+                prev_v,
+                next_v,
+                prev_m,
+                self.tray_vol_muted,
+                cfg.w_tray.show_osd_on_scroll,
+            );
+            result.action = MacDockAction::TraySetVolume(next_v);
+            result.mark_all_dirty = true;
+        }
+        result
     }
 
 
@@ -2533,71 +2621,14 @@ impl super::MacDockEngine {
         _sy: i32,
         cfg: &mut AppConfig,
     ) -> MacDockAction {
-        if !hwnd.0.is_null() && hwnd == self.top_bar.popover.hwnd && self.top_bar.popover.visible {
-            if self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
-                let (total, page_cap) = match self.top_bar.popover.cc_page {
-                    ControlCenterPage::Wifi => (
-                        self.top_bar.tray_wifi_networks.len(),
-                        if self.top_bar.popover.wifi_pass_ssid.is_some() { 4 } else { 6 },
-                    ),
-                    ControlCenterPage::Bluetooth => (self.top_bar.tray_bt_devices.len(), 6),
-                    ControlCenterPage::Audio => (self.top_bar.tray_audio_outputs.len(), 5),
-                    _ => (0, 6),
-                };
-                if total > page_cap {
-                    let max_scroll = total.saturating_sub(page_cap);
-                    let next = if delta < 0 {
-                        (self.top_bar.popover.cc_scroll + 1).min(max_scroll)
-                    } else {
-                        self.top_bar.popover.cc_scroll.saturating_sub(1)
-                    };
-                    if next != self.top_bar.popover.cc_scroll {
-                        self.top_bar.popover.cc_scroll = next;
-                        self.render_top_popover(cfg);
-                    }
-                }
-            }
-            return MacDockAction::None;
+        let result = self.top_bar.handle_mouse_wheel(hwnd, delta, cfg);
+        if result.render_popover {
+            self.render_top_popover(cfg);
         }
-        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
-            if !self.top_bar.panes[pi].shown {
-                return MacDockAction::None;
-            }
-            let now = Instant::now();
-            let stale = self
-                .top_bar.wheel_last_at
-                .map(|t| now.duration_since(t) > Duration::from_millis(450))
-                .unwrap_or(true);
-            let d = delta as i32;
-            if stale || (self.top_bar.wheel_accum != 0 && self.top_bar.wheel_accum.signum() != d.signum()) {
-                self.top_bar.wheel_accum = 0;
-            }
-            self.top_bar.wheel_last_at = Some(now);
-            self.top_bar.wheel_accum = (self.top_bar.wheel_accum + d).clamp(-360, 360);
-            if self.top_bar.wheel_accum.abs() < 120 {
-                return MacDockAction::None;
-            }
-            let notches = (self.top_bar.wheel_accum / 120).clamp(-2, 2);
-            self.top_bar.wheel_accum %= 120;
-            let unit = cfg.w_tray.wheel_step_pct.clamp(1, 10) as i32;
-            let prev_v = self.top_bar.tray_vol_pct;
-            let prev_m = self.top_bar.tray_vol_muted;
-            let next_v = (self.top_bar.tray_vol_pct as i32 + notches * unit).clamp(0, 100) as u8;
-            self.top_bar.tray_vol_pct = next_v;
-            if next_v > 0 {
-                self.top_bar.tray_vol_muted = false;
-            }
-            self.top_bar.tray_anim.on_volume_change(
-                prev_v,
-                next_v,
-                prev_m,
-                self.top_bar.tray_vol_muted,
-                cfg.w_tray.show_osd_on_scroll,
-            );
+        if result.mark_all_dirty {
             self.mark_dirty_paint();
-            return MacDockAction::TraySetVolume(next_v);
         }
-        MacDockAction::None
+        result.action
     }
 
     pub fn handle_top_bar_rbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
