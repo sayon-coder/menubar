@@ -712,7 +712,6 @@ pub(super) struct TopBarPointerReleaseResult {
     pub(super) mark_all_dirty: bool,
 }
 
-#[derive(Debug)]
 pub(super) struct TopBarPaneReleaseContext {
     pub(super) pane_index: usize,
     pub(super) clicked: Option<CleanTopBarItem>,
