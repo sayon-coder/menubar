@@ -1,6 +1,6 @@
 # AutumnBar — Continuation Handoff
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
 Checkpoint before this commit: `e1672d4a7f09fb2b7d2b5e2c551194466a33b14a`
@@ -75,6 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
+- Moved the top-bar/popover `WM_NCHITTEST` policy and cursor selection (`WM_SETCURSOR`) from `MacDockEngine` onto `TopBarState`. The existing WndProc-facing engine methods remain thin delegates, so message routing, client/transparent regions, hover cursor behaviour and public call signatures are unchanged. This is an incremental ownership cut; the remaining pointer/action handlers still need a host/runtime boundary. Windows MSVC CI is pending for this slice.
 - Moved per-monitor top-bar layout, hover hit-testing, dirty-signature hashing and render scheduling from `MacDockEngine::tick_top_bar_pane` onto `TopBarState::tick_pane`. The state now uses its own app/system-status snapshot and passes explicit `HINSTANCE`, shared graphics, monitor backdrop and cursor inputs to `TopBarPane`. Updated the four standalone/combined monitor-loop call sites; the legacy dock tick remains unchanged. Verified by Windows MSVC CI run [48833941470](https://github.com/sayon-coder/menubar/actions/runs/48833941470).
 - Moved the full per-monitor top-bar render/present operation from `impl MacDockEngine` onto `TopBarPane::render_and_present`. The pane now owns surface sizing, backdrop sync, paint setup, layered-window presentation and its conditional move/show operation. It borrows `SharedGraphicsContext`, `TopBarState` and the monitor backdrop cache; resource lifetimes and the existing no-unnecessary-`SetWindowPos` invariant are preserved. Both live render paths now call the pane method. Verified by Windows MSVC CI run [48833228867](https://github.com/sayon-coder/menubar/actions/runs/48833228867).
 - Moved the top-bar surface paint operation from `SharedGraphicsContext` onto `TopBarPane`. The pane now owns its Direct2D draw lifecycle, backdrop binding and layout/slot inputs while borrowing the existing shared graphics resources. Updated the live renderer and all-theme regression test to call the pane method. No new graphics device, resource cache or rendering-path behaviour is introduced. Verified by Windows MSVC CI run [48832206306](https://github.com/sayon-coder/menubar/actions/runs/48832206306).
