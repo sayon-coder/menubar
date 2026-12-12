@@ -1815,6 +1815,19 @@ impl TopBarState {
     }
 
 
+    /// Resets local Control Center navigation/input state before the host resizes and repaints it.
+    pub(super) fn prepare_control_center_page(&mut self, page: ControlCenterPage) {
+        self.popover.kind = TopBarPopoverKind::ControlCenter;
+        self.popover.cc_page = page;
+        self.popover.cc_scroll = 0;
+        self.popover.wifi_pass_ssid = None;
+        self.popover.wifi_pass_buf.clear();
+        self.popover.wifi_pass_reveal = false;
+        self.popover.hovered = None;
+        self.popover.opened_at = Instant::now();
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2185,7 +2198,6 @@ impl super::MacDockEngine {
             } else {
                 old_rc.top.clamp(min_t, max_t)
             };
-            self.top_bar.popover.kind = TopBarPopoverKind::ControlCenter;
             self.top_bar.popover.win_rect = RECT {
                 left,
                 top,
@@ -2193,13 +2205,7 @@ impl super::MacDockEngine {
                 bottom: top + ch,
             };
         }
-        self.top_bar.popover.cc_page = page;
-        self.top_bar.popover.cc_scroll = 0;
-        self.top_bar.popover.wifi_pass_ssid = None;
-        self.top_bar.popover.wifi_pass_buf.clear();
-        self.top_bar.popover.wifi_pass_reveal = false;
-        self.top_bar.popover.hovered = None;
-        self.top_bar.popover.opened_at = Instant::now();
+        self.top_bar.prepare_control_center_page(page);
         self.render_top_popover(cfg);
         if needs_resize && !self.top_bar.popover.hwnd.0.is_null() {
             let r = self.top_bar.popover.win_rect;
