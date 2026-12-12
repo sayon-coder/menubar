@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `fff80558c06c9ef0330cda7d65b3f53086f44955`
+Checkpoint before this commit: `1dcc3df927847ca8481035c3af82e2f970cc2c60`
 
 ## Product target
 
@@ -75,6 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
+- Moved Control Center page-promotion geometry and resize decisions into `TopBarState::prepare_control_center_promotion`. The state now returns the final rectangle and whether native resizing is required while preserving the existing monitor clamp and top/bottom anchor rule; the engine retains redraw, `SetWindowPos` and backdrop positioning. Added regression tests for upper/lower anchor preservation and repeated promotion without redundant resize. Windows MSVC CI is pending for this slice.
 - Moved same-kind popover toggle/close checks, Wi-Fi compact/subpage toggle behaviour, open-state resets, Quick Settings visibility-aware layout and monitor-clamped opening geometry into `TopBarState`. The host retains HWND creation, rendering, foreground activation, layered-window positioning and backdrop ordering. Added tests for monitor bounds, state reset, bottom-edge placement, Clock calendar reset and Wi-Fi compact/subpage close behaviour. Verified by Windows MSVC CI run [48957435000](https://github.com/sayon-coder/menubar/actions/runs/48957435000).
 - Moved shared Clock and Quick Settings popover anchor calculation into `TopBarState::popover_anchor_for_release`. It returns the same slot-centred/pointer-fallback X coordinate, screen-space bar rectangle, monitor rectangle and DPI used by both callers. The engine still selects the popover kind and owns window sizing/presentation. Added regression coverage for slot and pointer fallback. Verified by Windows MSVC CI run [48952972615](https://github.com/sayon-coder/menubar/actions/runs/48952972615).
 - Moved hidden-tray overflow `TrayBarSpec` geometry into `TopBarState::hidden_tray_bar_spec`: slot/pointer fallback anchor, full-bar shelf rectangle, top/bottom edge, DPI, clamped icon size and corner radius. The engine still hides the popover and invokes the existing native tray-overflow host. Added regression coverage for slot/fallback anchors, shelf bounds, edge and DPI-scaled metrics. Verified by Windows MSVC CI run [48952540757](https://github.com/sayon-coder/menubar/actions/runs/48952540757).
