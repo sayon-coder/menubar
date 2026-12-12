@@ -1014,7 +1014,6 @@ use self::shared_graphics::SharedGraphicsContext;
 
 pub struct MacDockEngine {
     hinst: HINSTANCE,
-    shell_hook_msg: u32,
     icon_cache: HashMap<String, Option<ID2D1Bitmap>>,
     icon_placeholder_cache: HashMap<String, Option<ID2D1Bitmap>>,
     icon_in_flight: HashSet<String>,
@@ -1054,7 +1053,6 @@ pub struct MacDockEngine {
     last_clock_bucket: u32,
     telemetry_visible: bool,
     dirty_windows: bool,
-    win_event_hooks_active: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1319,7 +1317,6 @@ impl MacDockEngine {
         let now = Instant::now();
         Self {
             hinst,
-            shell_hook_msg: unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) },
             icon_cache: HashMap::new(),
             icon_placeholder_cache: HashMap::new(),
             icon_in_flight: HashSet::new(),
@@ -1354,23 +1351,18 @@ impl MacDockEngine {
             last_clock_bucket: u32::MAX,
             telemetry_visible: false,
             dirty_windows: true,
-            win_event_hooks_active: false,
         }
     }
 
     pub fn set_win_event_hooks_active(&mut self, active: bool) {
-        self.win_event_hooks_active = active;
+        self.menu_bar.set_win_event_hooks_active(active);
     }
 
     /// Fallback `EnumWindows` reconciliation interval:
     /// - `30 s` when both `SHELLHOOK` and `WinEvent` hooks are registered and healthy (event-driven sync).
     /// - `4 s` safety fallback only if OS hooks could not be registered.
     pub fn fallback_full_sync_interval(&self) -> Duration {
-        if self.shell_hook_msg != 0 && self.win_event_hooks_active {
-            Duration::from_secs(30)
-        } else {
-            Duration::from_secs(4)
-        }
+        self.menu_bar.fallback_full_sync_interval()
     }
 
     pub fn hwnd(&self) -> HWND {
@@ -1397,7 +1389,7 @@ impl MacDockEngine {
 
 
     pub fn shell_hook_msg(&self) -> u32 {
-        self.shell_hook_msg
+        self.menu_bar.shell_hook_msg()
     }
 
     pub fn is_active(&self) -> bool {
@@ -19008,7 +19000,7 @@ mod tests {
     #[test]
     fn fallback_enum_windows_sync_extends_to_30s_with_hooks() {
         let mut eng = MacDockEngine::new(HINSTANCE::default());
-        eng.shell_hook_msg = 0xC123;
+        eng.menu_bar.shell_hook_msg = 0xC123;
         eng.set_win_event_hooks_active(false);
         assert_eq!(eng.fallback_full_sync_interval(), Duration::from_secs(4));
 
@@ -19016,7 +19008,7 @@ mod tests {
         assert_eq!(eng.fallback_full_sync_interval(), Duration::from_secs(30));
 
         // If SHELLHOOK registration failed, stay on 4s safety interval even if WinEvent is active
-        eng.shell_hook_msg = 0;
+        eng.menu_bar.shell_hook_msg = 0;
         assert_eq!(eng.fallback_full_sync_interval(), Duration::from_secs(4));
 
         // Dock always enforces >= 60 FPS (<= 16ms) even if a lower Eco FPS is passed
