@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `3d2b251e53931ad371f233f4ffe706c2227a23dd`
+Checkpoint before this commit: `4631921c481af56b6718a85faee3b0e8885a78c8`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `20734c31e0cf1e698ee15eed916bc66c22f7b9cc`
-- Workflow run: [48958381578](https://github.com/sayon-coder/menubar/actions/runs/48958381578)
+- Commit: `4631921c481af56b6718a85faee3b0e8885a78c8`
+- Workflow run: [48959807783](https://github.com/sayon-coder/menubar/actions/runs/48959807783)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, Wi-Fi/Bluetooth/quick-toggle state, display/audio selection, audio/media/calendar click state, Control Center page-state promotion, page-navigation hit routing unified popover click routing, and simple top-bar item command routing and pane click-release acceptance and MenuDock context-menu anchor geometry hidden-tray overflow geometry shared Clock/Quick Settings popover anchor geometry, popover open/toggle layout state, Control Center page-promotion geometry, and TopBarState-owned popover rendering/presentation are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, Wi-Fi/Bluetooth/quick-toggle state, display/audio selection, audio/media/calendar click state, Control Center page-state promotion, page-navigation hit routing unified popover click routing, and simple top-bar item command routing and pane click-release acceptance and MenuDock context-menu anchor geometry hidden-tray overflow geometry shared Clock/Quick Settings popover anchor geometry, popover open/toggle layout state, Control Center page-promotion geometry, TopBarState-owned popover rendering/presentation, and the dedicated MenuBarEngine state owner are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,9 +75,9 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- CI follow-up for the multiline-reference fix: the Windows all-target check then caught the paint regression fixture's unqualified `TopBarPaintContext` after its production import was removed. The test now names `super::top_bar_pane::TopBarPaintContext` directly, avoiding an unused production import. The failed run did not reach the unit-test suite; fresh Windows CI is required.
-- CI follow-up for the first MenuBarEngine ownership commit: Windows MSVC compile found four multiline `.top_bar` field accesses missed by the mechanical migration (work-area reservation, monitor tick, wheel accumulation and OSD state), plus an import made unused by the extraction. Those references and the import are corrected here; the failed run did not reach unit tests, so fresh Windows CI is required.
-- Introduced a dedicated `MenuBarEngine` owner for the extracted `TopBarState` bundle and migrated the parent engine plus its tests from direct `MacDockEngine.top_bar` access to `MacDockEngine.menu_bar.top_bar`. Added a constructor regression test. This is the first explicit runtime-ownership seam only: `MacDockEngine` still supplies shared `HINSTANCE`, graphics, monitor backdrops and startup construction; moving those dependencies and bypassing the dormant dock in standalone startup remain the next stages. Windows MSVC CI is pending for this slice.
+- CI follow-up for the multiline-reference fix: Windows compilation then caught the paint regression fixture's unqualified `TopBarPaintContext` after its production import was removed. The test now names `super::top_bar_pane::TopBarPaintContext` directly. Verified with both compile and tests in run [48959807783](https://github.com/sayon-coder/menubar/actions/runs/48959807783).
+- CI follow-up for the first MenuBarEngine ownership commit: Windows MSVC compile found four multiline `.top_bar` field accesses missed by the mechanical migration (work-area reservation, monitor tick, wheel accumulation and OSD state), plus an import made unused by the extraction. Those references and the import are corrected; verified with both compile and tests in run [48959807783](https://github.com/sayon-coder/menubar/actions/runs/48959807783).
+- Introduced a dedicated `MenuBarEngine` owner for the extracted `TopBarState` bundle and migrated the parent engine plus its tests from direct `MacDockEngine.top_bar` access to `MacDockEngine.menu_bar.top_bar`. Added a constructor regression test. This is the first explicit runtime-ownership seam only: `MacDockEngine` still supplies shared `HINSTANCE`, graphics, monitor backdrops and startup construction; moving those dependencies and bypassing the dormant dock in standalone startup remain the next stages. Verified by Windows MSVC CI run [48959807783](https://github.com/sayon-coder/menubar/actions/runs/48959807783).
 - Moved the complete top-bar popover layout/data preparation, Direct2D draw lifecycle, backdrop binding and `UpdateLayeredWindow` presentation into `TopBarState::render_popover_surface`. It receives the existing `SharedGraphicsContext`, `HINSTANCE` and monitor-backdrop slice explicitly; no duplicate graphics factory/cache is created. `MacDockEngine::render_top_popover` is now a thin adapter over its disjoint fields. Verified by Windows MSVC CI run [48958381578](https://github.com/sayon-coder/menubar/actions/runs/48958381578).
 - Moved Control Center page-promotion geometry and resize decisions into `TopBarState::prepare_control_center_promotion`. The state now returns the final rectangle and whether native resizing is required while preserving the existing monitor clamp and top/bottom anchor rule; the engine retains redraw, `SetWindowPos` and backdrop positioning. Added regression tests for upper/lower anchor preservation and repeated promotion without redundant resize. Verified by Windows MSVC CI run [48957874448](https://github.com/sayon-coder/menubar/actions/runs/48957874448).
 - Moved same-kind popover toggle/close checks, Wi-Fi compact/subpage toggle behaviour, open-state resets, Quick Settings visibility-aware layout and monitor-clamped opening geometry into `TopBarState`. The host retains HWND creation, rendering, foreground activation, layered-window positioning and backdrop ordering. Added tests for monitor bounds, state reset, bottom-edge placement, Clock calendar reset and Wi-Fi compact/subpage close behaviour. Verified by Windows MSVC CI run [48957435000](https://github.com/sayon-coder/menubar/actions/runs/48957435000).
