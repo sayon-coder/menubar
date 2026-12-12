@@ -1432,21 +1432,8 @@ impl MacDockEngine {
                     pane.liquid_backdrop.ensure_behind(pane.hwnd);
                 }
             }
-            for top_bar in &mut self.menu_bar.top_bar.panes {
-                if top_bar.shown && !top_bar.hwnd.0.is_null() {
-                    let _ = SetWindowPos(
-                        top_bar.hwnd,
-                        Some(HWND_TOPMOST),
-                        0,
-                        0,
-                        0,
-                        0,
-                        SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
-                    );
-                    top_bar.backdrop.ensure_behind(top_bar.hwnd);
-                }
-            }
         }
+        self.menu_bar.ensure_panes_topmost();
     }
 
     pub fn peek_work_area_reserves(
@@ -1457,28 +1444,8 @@ impl MacDockEngine {
         let want_dock = cfg.mac_dock_enabled
             && !cfg.menu_bar_only
             && !cfg.is_dock_all_elements_off();
-        if cfg.menu_bar_only && !self.menu_bar.top_bar.panes.is_empty() {
-            if !want_top_bar {
-                return Vec::new();
-            }
-            let top_edge = match cfg.clean_top_bar_edge {
-                CleanTopBarEdge::Top => crate::taskbar_hide::TaskbarEdge::Top,
-                CleanTopBarEdge::Bottom | CleanTopBarEdge::BottomStacked => {
-                    crate::taskbar_hide::TaskbarEdge::Bottom
-                }
-            };
-            let floating_top = cfg.resolved_clean_top_bar_floating();
-            let reserve_dip = if floating_top { 36.0 } else { 30.0 };
-            return self.menu_bar.top_bar.panes
-                .iter()
-                .map(|top_bar| {
-                    (
-                        top_bar.monitor_rect,
-                        top_edge,
-                        (reserve_dip * top_bar.dpi_u.max(0.75)).ceil() as i32,
-                    )
-                })
-                .collect();
+        if cfg.menu_bar_only {
+            return self.menu_bar.peek_work_area_reserves(cfg);
         }
         if (!want_top_bar && !want_dock) || self.panes.is_empty() {
             return Vec::new();
@@ -1575,11 +1542,7 @@ impl MacDockEngine {
         }
         self.reconcile_monitors(true, cfg.secondary_display_enabled, cfg.menu_bar_only);
         if cfg.menu_bar_only {
-            for top_bar in &mut self.menu_bar.top_bar.panes {
-                let _ = top_bar.ensure_window(self.hinst, top_bar.is_primary);
-                top_bar.update_dpi();
-            }
-            return self.peek_work_area_reserves(cfg);
+            return self.menu_bar.desired_work_area_reserves(cfg);
         }
         for (index, pane) in self.panes.iter_mut().enumerate() {
             if cfg.is_clean_top_bar_active() {
