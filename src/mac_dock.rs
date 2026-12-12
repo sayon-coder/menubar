@@ -1338,7 +1338,7 @@ impl MacDockEngine {
             slots: Vec::new(),
             slot_keys: Vec::new(),
             panes: Vec::new(),
-            menu_bar: MenuBarEngine::new(),
+            menu_bar: MenuBarEngine::new(hinst),
             monitor_backdrops: Vec::new(),
             bounce_until: HashMap::new(),
             pop_until: HashMap::new(),
