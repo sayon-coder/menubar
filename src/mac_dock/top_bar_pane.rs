@@ -2802,6 +2802,348 @@ impl MenuBarEngine {
         })
     }
 
+    fn menu_hwnd(&self) -> HWND {
+        let fallback = self
+            .top_bar
+            .panes
+            .first()
+            .map(|pane| pane.hwnd)
+            .unwrap_or_default();
+        self.top_bar.menu_hwnd(fallback)
+    }
+
+    fn menu_mon_rect(&self) -> RECT {
+        let fallback = self
+            .top_bar
+            .panes
+            .first()
+            .map(|pane| pane.monitor_rect)
+            .unwrap_or(RECT {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1200,
+            });
+        self.top_bar.menu_mon_rect(fallback)
+    }
+
+    unsafe fn track_glass_hmenu(
+        &self,
+        menu_hw: HWND,
+        hmenu: HMENU,
+        point: POINT,
+        cfg: &AppConfig,
+        menu_monitor: RECT,
+    ) -> usize {
+        crate::glass_menu::track_hmenu_as_glass(
+            self.hinst,
+            menu_hw,
+            hmenu,
+            point,
+            cfg.mac_dock_edge,
+            menu_monitor,
+            super::compute_dock_glass_menu_theme(cfg),
+        )
+    }
+
+    /// Opens the macOS-style Start/Win+X menu using only menu-bar-owned HWND/monitor state.
+    /// Bottom-dock widget and icon-size customizers are deliberately not included.
+    pub(crate) fn show_start_winx_menu(
+        &mut self,
+        point: POINT,
+        cfg: &mut AppConfig,
+    ) -> MacDockAction {
+        self.top_bar.menu_open = true;
+        let menu_hw = self.menu_hwnd();
+        let menu_monitor = self.menu_mon_rect();
+        let mut action = MacDockAction::None;
+        let mut keep_focus = false;
+        unsafe {
+            let previous_foreground = super::force_foreground_for_menu(menu_hw);
+            if let Ok(menu) = CreatePopupMenu() {
+                add_menu_item(menu, IDM_WINX_APPS, "Installed Apps");
+                add_menu_item(menu, IDM_WINX_POWER, "Power Options");
+                add_menu_item(menu, IDM_WINX_EVENTVWR, "Event Viewer");
+                add_menu_item(menu, IDM_WINX_SYSTEM, "System");
+                add_menu_item(menu, IDM_WINX_DEVMGMT, "Device Manager");
+                add_menu_item(menu, IDM_WINX_NETWORK, "Network Connections");
+                add_menu_item(menu, IDM_WINX_DISKMGMT, "Disk Management");
+                add_menu_item(menu, IDM_WINX_COMPMGMT, "Computer Management");
+                let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+                add_menu_item(menu, IDM_WINX_TERMINAL, "Terminal");
+                add_menu_item(menu, IDM_WINX_TERMINAL_ADMIN, "Terminal (Admin)");
+                add_menu_item(menu, IDM_DOCK_TASKMGR, "Task Manager");
+                add_menu_item(menu, IDM_WINX_SETTINGS, "Settings");
+                add_menu_item(menu, IDM_DOCK_EXPLORER, "File Explorer");
+                add_menu_item(menu, IDM_WINX_SEARCH, "Search");
+                add_menu_item(menu, IDM_WINX_RUN, "Run...");
+                let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+                add_menu_item(menu, IDM_DOCK_SHOW_DESKTOP, "Desktop");
+                add_menu_item(menu, IDM_WINX_LOCK, "Lock Screen");
+                let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+                append_clean_top_bar_quick_toggle(menu, cfg);
+                add_menu_item(menu, IDM_DOCK_SETTINGS, "Menu Bar Settings...");
+
+                let command =
+                    self.track_glass_hmenu(menu_hw, menu, point, cfg, menu_monitor);
+                let _ = DestroyMenu(menu);
+                match command {
+                    IDM_WINX_APPS => {
+                        keep_focus = true;
+                        launch_app_path("ms-settings:appsfeatures");
+                    }
+                    IDM_WINX_POWER => {
+                        keep_focus = true;
+                        launch_app_path("ms-settings:powersleep");
+                    }
+                    IDM_WINX_EVENTVWR => {
+                        keep_focus = true;
+                        launch_app_path("eventvwr.msc");
+                    }
+                    IDM_WINX_SYSTEM => {
+                        keep_focus = true;
+                        launch_app_path("ms-settings:about");
+                    }
+                    IDM_WINX_DEVMGMT => {
+                        keep_focus = true;
+                        launch_app_path("devmgmt.msc");
+                    }
+                    IDM_WINX_NETWORK => {
+                        keep_focus = true;
+                        launch_app_path("ms-settings:network");
+                    }
+                    IDM_WINX_DISKMGMT => {
+                        keep_focus = true;
+                        launch_app_path("diskmgmt.msc");
+                    }
+                    IDM_WINX_COMPMGMT => {
+                        keep_focus = true;
+                        launch_app_path("compmgmt.msc");
+                    }
+                    IDM_WINX_TERMINAL => {
+                        keep_focus = true;
+                        launch_app_path("wt.exe");
+                    }
+                    IDM_WINX_TERMINAL_ADMIN => {
+                        keep_focus = true;
+                        run_as_admin("wt.exe");
+                    }
+                    IDM_DOCK_TASKMGR => {
+                        keep_focus = true;
+                        launch_app_path("taskmgr.exe");
+                    }
+                    IDM_WINX_SETTINGS => {
+                        keep_focus = true;
+                        launch_app_path("ms-settings:");
+                    }
+                    IDM_DOCK_EXPLORER => {
+                        keep_focus = true;
+                        launch_app_path("explorer.exe");
+                    }
+                    IDM_WINX_SEARCH => {
+                        keep_focus = true;
+                        send_win_chord(0x53);
+                    }
+                    IDM_WINX_RUN => {
+                        keep_focus = true;
+                        send_win_chord(0x52);
+                    }
+                    IDM_DOCK_SHOW_DESKTOP => {
+                        keep_focus = true;
+                        send_win_chord(0x44);
+                    }
+                    IDM_WINX_LOCK => {
+                        let verb = to_wide("open");
+                        let file = to_wide("rundll32.exe");
+                        let args = to_wide("user32.dll,LockWorkStation");
+                        let _ = ShellExecuteW(
+                            None,
+                            PCWSTR(verb.as_ptr()),
+                            PCWSTR(file.as_ptr()),
+                            PCWSTR(args.as_ptr()),
+                            PCWSTR::null(),
+                            SW_SHOWNORMAL,
+                        );
+                    }
+                    IDM_CLEAN_TOPBAR_TOGGLE => {
+                        if cfg.is_dock_bar_on() {
+                            cfg.clean_top_bar_enabled = !cfg.clean_top_bar_enabled;
+                            if cfg.clean_top_bar_enabled {
+                                cfg.set_clean_top_bar_edge(cfg.clean_top_bar_edge);
+                            }
+                            save_config(cfg);
+                            action = MacDockAction::ConfigUpdated;
+                        }
+                    }
+                    IDM_DOCK_SETTINGS => {
+                        keep_focus = true;
+                        action = MacDockAction::OpenSettingsDock;
+                    }
+                    _ => {}
+                }
+            }
+            if !keep_focus {
+                super::restore_prev_fg(menu_hw, previous_foreground);
+            }
+        }
+        self.top_bar.menu_open = false;
+        self.top_bar.mark_dirty_paint();
+        action
+    }
+
+    /// Opens the menu-bar background context menu. This contains menu-bar settings only,
+    /// not legacy bottom-dock theme/widget controls.
+    pub(crate) fn show_empty_dock_menu(
+        &mut self,
+        point: POINT,
+        cfg: &mut AppConfig,
+    ) -> MacDockAction {
+        self.top_bar.menu_open = true;
+        let menu_hw = self.menu_hwnd();
+        let menu_monitor = self.menu_mon_rect();
+        let mut action = MacDockAction::None;
+        let mut keep_focus = false;
+        unsafe {
+            let previous_foreground = super::force_foreground_for_menu(menu_hw);
+            if let Ok(menu) = CreatePopupMenu() {
+                add_menu_item(menu, IDM_DOCK_TASKMGR, "Task Manager");
+                add_menu_item(menu, IDM_DOCK_SHOW_DESKTOP, "Show Desktop");
+                add_menu_item(menu, IDM_DOCK_EXPLORER, "File Explorer");
+                let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+
+                if cfg.is_dock_bar_on() {
+                    add_checked_item(
+                        menu,
+                        IDM_CLEAN_TOPBAR_DESK_ONLY,
+                        "Top Bar: Desktop Only (Hide in Apps)",
+                        cfg.clean_top_bar_desktop_only,
+                    );
+                    if let Ok(top_bar_submenu) = CreatePopupMenu() {
+                        add_checked_item(
+                            top_bar_submenu,
+                            IDM_CLEAN_TOPBAR_TOP,
+                            "Position: Top of Screen (Up)",
+                            cfg.clean_top_bar_edge == CleanTopBarEdge::Top,
+                        );
+                        add_checked_item(
+                            top_bar_submenu,
+                            IDM_CLEAN_TOPBAR_BOT,
+                            "Position: Bottom of Screen",
+                            cfg.clean_top_bar_edge == CleanTopBarEdge::Bottom,
+                        );
+                        add_checked_item(
+                            top_bar_submenu,
+                            IDM_CLEAN_TOPBAR_STACKED,
+                            "Position: Locked Below Bottom Dock",
+                            cfg.clean_top_bar_edge == CleanTopBarEdge::BottomStacked,
+                        );
+                        let _ = AppendMenuW(
+                            top_bar_submenu,
+                            MF_SEPARATOR,
+                            0,
+                            PCWSTR::null(),
+                        );
+                        add_checked_item(
+                            top_bar_submenu,
+                            IDM_CLEAN_TOPBAR_AUTO,
+                            "Style: Auto (Match Theme)",
+                            cfg.clean_top_bar_style == CleanTopBarStyle::Auto,
+                        );
+                        add_checked_item(
+                            top_bar_submenu,
+                            IDM_CLEAN_TOPBAR_FULL,
+                            "Style: Full-Width macOS Bar",
+                            cfg.clean_top_bar_style == CleanTopBarStyle::FullWidth,
+                        );
+                        add_checked_item(
+                            top_bar_submenu,
+                            IDM_CLEAN_TOPBAR_FLOAT,
+                            "Style: Floating Glass Pill",
+                            cfg.clean_top_bar_style == CleanTopBarStyle::Floating,
+                        );
+                        let label = to_wide("Menu Bar Position & Style");
+                        let _ = AppendMenuW(
+                            menu,
+                            MF_POPUP,
+                            top_bar_submenu.0 as usize,
+                            PCWSTR(label.as_ptr()),
+                        );
+                    }
+                    let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+                }
+                add_menu_item(menu, IDM_DOCK_SETTINGS, "Menu Bar Settings...");
+
+                let command =
+                    self.track_glass_hmenu(menu_hw, menu, point, cfg, menu_monitor);
+                let _ = DestroyMenu(menu);
+                match command {
+                    IDM_DOCK_TASKMGR => {
+                        keep_focus = true;
+                        launch_app_path("taskmgr.exe");
+                    }
+                    IDM_DOCK_SHOW_DESKTOP => {
+                        keep_focus = true;
+                        send_win_chord(0x44);
+                    }
+                    IDM_DOCK_EXPLORER => {
+                        keep_focus = true;
+                        launch_app_path("explorer.exe");
+                    }
+                    IDM_CLEAN_TOPBAR_DESK_ONLY => {
+                        cfg.clean_top_bar_desktop_only =
+                            !cfg.clean_top_bar_desktop_only;
+                        save_config(cfg);
+                        action = MacDockAction::ConfigUpdated;
+                    }
+                    IDM_CLEAN_TOPBAR_TOP => {
+                        cfg.clean_top_bar_enabled = true;
+                        cfg.set_clean_top_bar_edge(CleanTopBarEdge::Top);
+                        save_config(cfg);
+                        action = MacDockAction::ConfigUpdated;
+                    }
+                    IDM_CLEAN_TOPBAR_BOT => {
+                        cfg.clean_top_bar_enabled = true;
+                        cfg.set_clean_top_bar_edge(CleanTopBarEdge::Bottom);
+                        save_config(cfg);
+                        action = MacDockAction::ConfigUpdated;
+                    }
+                    IDM_CLEAN_TOPBAR_STACKED => {
+                        cfg.clean_top_bar_enabled = true;
+                        cfg.set_clean_top_bar_edge(CleanTopBarEdge::BottomStacked);
+                        save_config(cfg);
+                        action = MacDockAction::ConfigUpdated;
+                    }
+                    IDM_CLEAN_TOPBAR_AUTO => {
+                        cfg.clean_top_bar_style = CleanTopBarStyle::Auto;
+                        save_config(cfg);
+                        action = MacDockAction::ConfigUpdated;
+                    }
+                    IDM_CLEAN_TOPBAR_FULL => {
+                        cfg.clean_top_bar_style = CleanTopBarStyle::FullWidth;
+                        save_config(cfg);
+                        action = MacDockAction::ConfigUpdated;
+                    }
+                    IDM_CLEAN_TOPBAR_FLOAT => {
+                        cfg.clean_top_bar_style = CleanTopBarStyle::Floating;
+                        save_config(cfg);
+                        action = MacDockAction::ConfigUpdated;
+                    }
+                    IDM_DOCK_SETTINGS => {
+                        keep_focus = true;
+                        action = MacDockAction::OpenSettingsDock;
+                    }
+                    _ => {}
+                }
+            }
+            if !keep_focus {
+                super::restore_prev_fg(menu_hw, previous_foreground);
+            }
+        }
+        self.top_bar.menu_open = false;
+        self.top_bar.mark_dirty_paint();
+        action
+    }
+
     pub(crate) fn popover_hwnd(&self) -> HWND {
         self.top_bar.popover_hwnd()
     }
