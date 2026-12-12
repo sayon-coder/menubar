@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `1c6a8bdf0d00b50356f8f77f7d689153a8781d0a`
+Checkpoint before this commit: `2000dd78154d01ecb4767e816b605121c4522351`
 
 ## Product target
 
@@ -75,6 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
+- Moved top-bar mouse-move state transitions into `TopBarState`. Cursor acquisition remains with the Win32 host; the state object now owns mouse-leave registration, hover updates, brightness/volume drag calculations and the resulting repaint/action request. The host still performs rendering and dispatches the action, and combined-mode invalidation remains intact for shared tray rendering. Existing redraw-before-invalidation order is preserved. Windows MSVC CI is pending for this slice.
 - Moved top-bar pointer-leave and pointer-down state transitions from `MacDockEngine` into `TopBarState`. A small `TopBarRenderTarget` reports whether its popover or a specific pane needs repainting; the engine remains the rendering adapter and the WndProc method signatures are unchanged. Existing brightness/volume slider updates and redraw conditions are preserved. Windows MSVC CI is pending for this slice.
 - Moved the top-bar/popover `WM_NCHITTEST` policy and cursor selection (`WM_SETCURSOR`) from `MacDockEngine` onto `TopBarState`. The existing WndProc-facing engine methods remain thin delegates, so message routing, client/transparent regions, hover cursor behaviour and public call signatures are unchanged. This is an incremental ownership cut; the remaining pointer/action handlers still need a host/runtime boundary. Verified by Windows MSVC CI run [48945870227](https://github.com/sayon-coder/menubar/actions/runs/48945870227).
 - Moved per-monitor top-bar layout, hover hit-testing, dirty-signature hashing and render scheduling from `MacDockEngine::tick_top_bar_pane` onto `TopBarState::tick_pane`. The state now uses its own app/system-status snapshot and passes explicit `HINSTANCE`, shared graphics, monitor backdrop and cursor inputs to `TopBarPane`. Updated the four standalone/combined monitor-loop call sites; the legacy dock tick remains unchanged. Verified by Windows MSVC CI run [48833941470](https://github.com/sayon-coder/menubar/actions/runs/48833941470).
