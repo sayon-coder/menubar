@@ -2657,9 +2657,6 @@ impl MenuBarEngine {
                         );
                     }
                 }
-                if result.render_popover && result.mark_all_dirty {
-                    // Preserve the prior redraw-before-combined-invalidation ordering.
-                }
                 (result.action, result.mark_all_dirty)
             }
             TopBarPopoverClickRoute::Navigation(navigation) => {
