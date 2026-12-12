@@ -2822,7 +2822,7 @@ impl MenuBarEngine {
         cfg: &AppConfig,
     ) {
         let resize = self.top_bar.prepare_control_center_promotion(page, cfg);
-        self.render_popover(graphics, monitor_backdrops, cfg);
+        self.render_popover(cfg);
         if resize.needs_resize && !self.top_bar.popover.hwnd.0.is_null() {
             let rect = resize.window_rect;
             unsafe {
@@ -2856,7 +2856,7 @@ impl MenuBarEngine {
         }
         if self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
             let page = self.top_bar.popover.cc_page;
-            self.promote_popover_to_cc_page(graphics, monitor_backdrops, page, cfg);
+            self.promote_popover_to_cc_page(page, cfg);
         } else {
             self.render_popover(graphics, monitor_backdrops, cfg);
         }
@@ -3707,12 +3707,7 @@ impl super::MacDockEngine {
                 click_accepted,
                 ..
             } = release_context;
-            self.menu_bar.render_pane_at_index(
-                &mut self.graphics,
-                &mut self.monitor_backdrops,
-                pi,
-                cfg,
-            );
+            self.menu_bar.render_pane_at_index(pi, cfg);
 
             if !click_accepted {
                 return MacDockAction::None;
