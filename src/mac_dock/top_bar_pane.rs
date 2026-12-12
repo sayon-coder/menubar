@@ -2858,7 +2858,7 @@ impl MenuBarEngine {
             let page = self.top_bar.popover.cc_page;
             self.promote_popover_to_cc_page(page, cfg);
         } else {
-            self.render_popover(graphics, monitor_backdrops, cfg);
+            self.render_popover(cfg);
         }
     }
 
