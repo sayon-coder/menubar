@@ -1049,7 +1049,7 @@ unsafe fn handle_top_bar_window_message(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if msg == state.mac_dock.shell_hook_msg() && state.mac_dock.shell_hook_msg() != 0 {
+    if msg == state.mac_dock.menu_bar.shell_hook_msg() && state.mac_dock.menu_bar.shell_hook_msg() != 0 {
         let needs_debounce = state.mac_dock.handle_shell_hook(
             wparam.0 as u32,
             HWND(lparam.0 as *mut std::ffi::c_void),
@@ -1065,17 +1065,17 @@ unsafe fn handle_top_bar_window_message(
         0x0084 => {
             let sx = (lparam.0 & 0xFFFF) as i16 as i32;
             let sy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
-            state.mac_dock.handle_top_bar_nchittest(hwnd, sx, sy)
+            state.mac_dock.menu_bar.handle_nchittest(hwnd, sx, sy)
         }
         0x0006 => {
             // WM_ACTIVATE: dismiss the Control Center / clock popover on outside activation.
             if (wparam.0 & 0xFFFF) == 0 {
-                state.mac_dock.handle_window_deactivate(hwnd);
+                state.mac_dock.menu_bar.handle_window_deactivate(hwnd);
             }
             LRESULT(0)
         }
         0x0100 => {
-            let act = state.mac_dock.handle_popover_keydown(
+            let act = state.mac_dock.menu_bar.handle_popover_keydown(
                 hwnd,
                 wparam.0 as u16,
                 &state.config,
@@ -1084,21 +1084,21 @@ unsafe fn handle_top_bar_window_message(
             LRESULT(0)
         }
         0x0102 => {
-            state.mac_dock.handle_popover_char(hwnd, wparam.0 as u32, &state.config);
+            state.mac_dock.menu_bar.handle_popover_char(hwnd, wparam.0 as u32, &state.config);
             LRESULT(0)
         }
         0x0021 => {
             let mouse_msg = ((lparam.0 >> 16) & 0xFFFF) as u32;
             if mouse_msg == 0x0204
                 || mouse_msg == 0x0205
-                || hwnd == state.mac_dock.popover_hwnd()
+                || hwnd == state.mac_dock.menu_bar.popover_hwnd()
             {
                 LRESULT(1) // MA_ACTIVATE for menus and the Top Bar sub-UI popover.
             } else {
                 LRESULT(3) // MA_NOACTIVATE for the non-activating top bar.
             }
         }
-        0x0020 => state.mac_dock.handle_top_bar_set_cursor(hwnd),
+        0x0020 => state.mac_dock.menu_bar.handle_set_cursor(hwnd),
         0x0014 => LRESULT(1),
         0x0200 => {
             let act = state.mac_dock.handle_top_bar_mouse_move(hwnd, &state.config);
@@ -1182,11 +1182,11 @@ unsafe extern "system" fn global_wnd_proc(
     }
 
     if hwnd != state.hidden_hwnd {
-        if state.mac_dock.owns_top_bar_hwnd(hwnd) {
+        if state.mac_dock.menu_bar.owns_hwnd(hwnd) {
             return handle_top_bar_window_message(state, hwnd, msg, wparam, lparam);
         }
         if state.mac_dock.owns_dock_hwnd(hwnd) {
-            if msg == state.mac_dock.shell_hook_msg() && state.mac_dock.shell_hook_msg() != 0 {
+            if msg == state.mac_dock.menu_bar.shell_hook_msg() && state.mac_dock.menu_bar.shell_hook_msg() != 0 {
                 let needs_debounce = state.mac_dock.handle_shell_hook(
                     wparam.0 as u32,
                     HWND(lparam.0 as *mut std::ffi::c_void),
@@ -1207,12 +1207,12 @@ unsafe extern "system" fn global_wnd_proc(
                 0x0006 => {
                     // WM_ACTIVATE: dismiss Top Bar Control Center / Clock Popover when clicking outside
                     if (wparam.0 & 0xFFFF) == 0 {
-                        state.mac_dock.handle_window_deactivate(hwnd);
+                        state.mac_dock.menu_bar.handle_window_deactivate(hwnd);
                     }
                     return LRESULT(0);
                 }
                 0x0100 => {
-                    let act = state.mac_dock.handle_popover_keydown(
+                    let act = state.mac_dock.menu_bar.handle_popover_keydown(
                         hwnd,
                         wparam.0 as u16,
                         &state.config,
@@ -1230,7 +1230,7 @@ unsafe extern "system" fn global_wnd_proc(
                     let m_msg = ((lparam.0 >> 16) & 0xFFFF) as u32;
                     if m_msg == 0x0204
                         || m_msg == 0x0205
-                        || hwnd == state.mac_dock.popover_hwnd()
+                        || hwnd == state.mac_dock.menu_bar.popover_hwnd()
                     {
                         return LRESULT(1); // MA_ACTIVATE for menus & Top Bar Sub-UI Popover
                     }
@@ -1424,7 +1424,7 @@ unsafe extern "system" fn global_wnd_proc(
                 );
                 state.hooks = [hook_show, hook_loc, hook_fg, hook_min];
                 let win_events_ok = !hook_show.0.is_null() && !hook_fg.0.is_null();
-                state.mac_dock.set_win_event_hooks_active(win_events_ok);
+                state.mac_dock.menu_bar.set_win_event_hooks_active(win_events_ok);
                 state.wts_registered = register_wts_session_notification(state.hidden_hwnd);
 
                 if state.hider.main_taskbar_exists() {
@@ -1838,7 +1838,7 @@ fn sync_dock_snapshots(state: &mut AppState) {
 }
 
 fn sync_media_cc_activity(state: &AppState) {
-    let active = state.mac_dock.is_control_center_popover_open();
+    let active = state.mac_dock.menu_bar.is_control_center_popover_open();
     state.media_engine.set_cc_active(active);
     state.media_engine.set_audio_outputs_active(active);
 }
@@ -1873,7 +1873,7 @@ fn handle_menu_bar_ui_command(state: &mut AppState, cmd: MenuBarUiCommand) {
             sync_clock_24h_if_changed(state);
             schedule_config_save(state);
             evaluate_mode_and_apply(state, true);
-            state.mac_dock.refresh_open_popover_for_config(&state.config);
+            state.mac_dock.menu_bar.refresh_open_popover_for_config(&state.config);
             write_status_snapshot("MENU_BAR", state);
         }
         MenuBarUiCommand::StartupChanged(on) => {
