@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `354b2ba3aa376a08295ffdc027532bc6c7544491`
+Checkpoint before this commit: `31912e037c5b2ecaef4b9d9d1a7adfb0566381d7`
 
 ## Product target
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved top-bar pane pointer-release handling into `TopBarState`. It now resolves the clicked/pressed item and snapshots monitor/window/bar geometry, slot bounds and DPI for the host-side dispatcher. The engine uses that snapshot for the Start/Files/Clock/Control Center/hidden-tray actions and renders the pane after release; the handler no longer reads pane geometry directly. Windows MSVC CI is pending for this slice.
+- Moved Wi-Fi popover click-state transitions into `TopBarState`: toggle/refresh, network disconnect/connect selection, password prompt setup, reveal/cancel and submit. The state returns repaint, shared invalidation, focus and system-action requests; the engine retains only rendering, Win32 focus and action dispatch. The separate Wi-Fi page-navigation transition remains with the host because it also runs the existing popover promotion/layout path. Windows MSVC CI is pending for this slice.
 - Moved top-bar pane pointer-release handling into `TopBarState`. It now resolves the clicked/pressed item and snapshots monitor/window/bar geometry, slot bounds and DPI for the host-side dispatcher. The engine still owns the menu/system action mapping and renders the pane after release. Verified by Windows MSVC CI run [48947983576](https://github.com/sayon-coder/menubar/actions/runs/48947983576).
 - Moved popover brightness/volume slider drag-release state into `TopBarState`. The state finalizes the percentages and returns the corresponding system action plus the combined-renderer invalidation requirement; the engine adapter keeps the original redraw-before-invalidation order. Windows MSVC CI is pending for this slice.
 - Moved top-bar right-click hit resolution, active-monitor menu target selection, and popup screen-coordinate calculation into `TopBarState`. The engine adapter now only routes the request to the existing native Start/Win+X or empty-area context-menu implementation. Menu contents, anchor offsets, monitor selection and existing action dispatch are preserved. Verified by Windows MSVC CI run [48947340260](https://github.com/sayon-coder/menubar/actions/runs/48947340260).
