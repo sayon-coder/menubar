@@ -720,6 +720,7 @@ pub(super) struct TopBarPointerReleaseResult {
     pub(super) mark_all_dirty: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
 pub(super) struct TopBarPaneReleaseContext {
     pub(super) pane_index: usize,
     pub(super) clicked: Option<CleanTopBarItem>,
@@ -2001,6 +2002,33 @@ impl TopBarState {
         }
     }
 
+    /// Resolves the MenuDock click anchor and stores the active monitor target.
+    /// The host remains responsible for opening the existing native context menu.
+    pub(super) fn menu_dock_context_request(
+        &mut self,
+        hwnd: HWND,
+        release: &TopBarPaneReleaseContext,
+        lx: f32,
+        at_bottom: bool,
+    ) -> POINT {
+        self.active_menu_target = (hwnd, release.monitor_rect);
+        let anchor_x = release
+            .slot_rect
+            .map(|rect| {
+                release.window_rect.left + ((rect.left + rect.right) * 0.5).round() as i32
+            })
+            .unwrap_or(release.window_rect.left + lx.round() as i32);
+        let anchor_y = if at_bottom {
+            release.window_rect.top + release.bar_local.top.round() as i32 - 4
+        } else {
+            release.window_rect.top + release.bar_local.bottom.round() as i32 + 4
+        };
+        POINT {
+            x: anchor_x,
+            y: anchor_y,
+        }
+    }
+
 
 }
 
@@ -2858,6 +2886,7 @@ impl super::MacDockEngine {
             };
         }
         if let Some(release) = self.top_bar.release_pane_pointer(hwnd, lx, ly) {
+            let release_context = release;
             let TopBarPaneReleaseContext {
                 pane_index: pi,
                 clicked,
@@ -2867,7 +2896,7 @@ impl super::MacDockEngine {
                 bar_local: bar_loc,
                 slot_rect: slot_rect_opt,
                 dpi_u,
-            } = release;
+            } = release_context;
             self.render_top_bar_at_index(pi, cfg);
 
             if !click_accepted {
@@ -2908,17 +2937,13 @@ impl super::MacDockEngine {
                     unreachable!("simple top-bar commands were handled by TopBarState");
                 }
                 CleanTopBarItem::MenuDock => {
-                    self.top_bar.active_menu_target = (hwnd, mon_rc);
-                    let at_bot = cfg.clean_top_bar_edge.is_bottom();
-                    let anchor_x = slot_rect_opt
-                        .map(|r| top_rc.left + ((r.left + r.right) * 0.5).round() as i32)
-                        .unwrap_or(top_rc.left + lx.round() as i32);
-                    let anchor_y = if at_bot {
-                        top_rc.top + bar_loc.top.round() as i32 - 4
-                    } else {
-                        top_rc.top + bar_loc.bottom.round() as i32 + 4
-                    };
-                    return self.show_empty_dock_menu(POINT { x: anchor_x, y: anchor_y }, cfg);
+                    let popup_point = self.top_bar.menu_dock_context_request(
+                        hwnd,
+                        &release_context,
+                        lx,
+                        cfg.clean_top_bar_edge.is_bottom(),
+                    );
+                    return self.show_empty_dock_menu(popup_point, cfg);
                 }
                 CleanTopBarItem::HiddenTray => {
                     self.top_bar.popover.hide();
