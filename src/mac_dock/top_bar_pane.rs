@@ -2522,6 +2522,49 @@ impl MenuBarEngine {
         self.shell_hook_msg
     }
 
+    /// Destroys menu-bar HWNDs and per-monitor backdrop surfaces while keeping
+    /// reusable factory/resource owners available for a later enable.
+    pub(crate) fn disable(&mut self) {
+        self.top_bar.popover.destroy();
+        for mut pane in self.top_bar.panes.drain(..) {
+            pane.destroy();
+        }
+        for mut backdrop in self.monitor_backdrops.drain(..) {
+            backdrop.clear();
+        }
+        self.proc_cache.clear();
+        self.graphics.solid_brush = None;
+        if let Some(ref target) = self.graphics.dc_rt {
+            crate::dock_themes::evict_luxury_hud_rt(target);
+        }
+        self.graphics.dc_rt = None;
+        self.top_bar.vol_osd_until = None;
+    }
+
+    /// Releases the menu bar's reusable Direct2D/DirectWrite/WIC resources after windows
+    /// and monitor surfaces have been torn down.
+    pub(crate) fn cleanup(&mut self) {
+        self.disable();
+        self.graphics.tf_tip = None;
+        self.graphics.tf_left = None;
+        self.graphics.tf_left_key = (0, 0);
+        self.graphics.tf_clock = None;
+        self.graphics.tf_clock_key = (0, 0, 0);
+        self.graphics.tf_clock_fit = None;
+        self.graphics.tf_clock_fit_key = (0, 0, 0);
+        self.graphics.tf_input = None;
+        self.graphics.tf_input_sub = None;
+        self.graphics.tf_mono = None;
+        self.graphics.tf_tray = None;
+        self.graphics.tf_tray_key = (0, 0);
+        self.graphics.tf_top_bold = None;
+        self.graphics.tf_top_reg = None;
+        self.graphics.tf_pop_left = None;
+        self.graphics.d2d = None;
+        self.graphics.dw = None;
+        self.graphics.wic = None;
+    }
+
     /// Fallback full-enumeration interval: event-driven when ShellHook and WinEvent hooks are healthy.
     pub(super) fn fallback_full_sync_interval(&self) -> Duration {
         if self.shell_hook_msg != 0 && self.win_event_hooks_active {
