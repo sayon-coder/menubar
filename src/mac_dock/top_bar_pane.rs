@@ -1671,13 +1671,9 @@ impl super::MacDockEngine {
     pub fn handle_top_bar_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
         self.top_bar.handle_nchittest(hwnd, sx, sy)
     }
-        LRESULT(-1)
-    }
 
     pub fn handle_top_bar_set_cursor(&self, hwnd: HWND) -> LRESULT {
         self.top_bar.handle_set_cursor(hwnd)
-    }
-        LRESULT(1)
     }
 
     pub fn handle_top_bar_mouse_move(&mut self, hwnd: HWND, cfg: &AppConfig) -> MacDockAction {
