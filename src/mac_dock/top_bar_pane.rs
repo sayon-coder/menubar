@@ -2484,12 +2484,14 @@ impl TopBarState {
 /// Owns the top-menu-bar state bundle independently of the legacy dock fields.
 /// The parent engine still supplies shared Win32 and graphics resources during this stage.
 pub(super) struct MenuBarEngine {
+    pub(super) hinst: HINSTANCE,
     pub(super) top_bar: TopBarState,
 }
 
 impl MenuBarEngine {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(hinst: HINSTANCE) -> Self {
         Self {
+            hinst,
             top_bar: TopBarState::new(),
         }
     }
@@ -2498,7 +2500,6 @@ impl MenuBarEngine {
     /// The legacy dock remains the owner of those shared resources during this extraction stage.
     pub(super) fn render_pane_at_index(
         &mut self,
-        hinst: HINSTANCE,
         graphics: &mut SharedGraphicsContext,
         monitor_backdrops: &mut Vec<super::MonitorBackdropPane>,
         pane_index: usize,
@@ -2510,7 +2511,7 @@ impl MenuBarEngine {
         let mut monitor_backdrop = monitor_backdrops.remove(pane_index);
         let mut pane = self.top_bar.panes.remove(pane_index);
         pane.render_and_present(
-            hinst,
+            self.hinst,
             graphics,
             &self.top_bar,
             &mut monitor_backdrop.backdrop,
@@ -2522,20 +2523,18 @@ impl MenuBarEngine {
     /// Renders the active popover through the shared menu-bar presentation context.
     pub(super) fn render_popover(
         &mut self,
-        hinst: HINSTANCE,
         graphics: &mut SharedGraphicsContext,
         monitor_backdrops: &[super::MonitorBackdropPane],
         cfg: &AppConfig,
     ) {
         self.top_bar
-            .render_popover_surface(hinst, graphics, monitor_backdrops, cfg);
+            .render_popover_surface(self.hinst, graphics, monitor_backdrops, cfg);
     }
 
     /// Opens or toggles a popover, keeping window creation and native presentation with MenuBarEngine.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn open_or_toggle_popover(
         &mut self,
-        hinst: HINSTANCE,
         graphics: &mut SharedGraphicsContext,
         monitor_backdrops: &[super::MonitorBackdropPane],
         kind: TopBarPopoverKind,
@@ -2548,7 +2547,7 @@ impl MenuBarEngine {
         if self.top_bar.close_popover_if_same_kind(kind) {
             return;
         }
-        if !self.top_bar.ensure_popover_window(hinst) {
+        if !self.top_bar.ensure_popover_window(self.hinst) {
             return;
         }
         let window_rect = self.top_bar.prepare_open_popover(
@@ -2559,7 +2558,7 @@ impl MenuBarEngine {
             dpi_u,
             cfg,
         );
-        self.render_popover(hinst, graphics, monitor_backdrops, cfg);
+        self.render_popover(graphics, monitor_backdrops, cfg);
         unsafe {
             let _ = SetWindowPos(
                 self.top_bar.popover.hwnd,
@@ -2578,14 +2577,13 @@ impl MenuBarEngine {
     /// Promotes the current popover to a Control Center page and applies its resize/backdrop update.
     pub(super) fn promote_popover_to_cc_page(
         &mut self,
-        hinst: HINSTANCE,
         graphics: &mut SharedGraphicsContext,
         monitor_backdrops: &[super::MonitorBackdropPane],
         page: ControlCenterPage,
         cfg: &AppConfig,
     ) {
         let resize = self.top_bar.prepare_control_center_promotion(page, cfg);
-        self.render_popover(hinst, graphics, monitor_backdrops, cfg);
+        self.render_popover(graphics, monitor_backdrops, cfg);
         if resize.needs_resize && !self.top_bar.popover.hwnd.0.is_null() {
             let rect = resize.window_rect;
             unsafe {
@@ -2606,7 +2604,6 @@ impl MenuBarEngine {
     /// Refreshes the open popover after settings are applied.
     pub(super) fn refresh_open_popover_for_config(
         &mut self,
-        hinst: HINSTANCE,
         graphics: &mut SharedGraphicsContext,
         monitor_backdrops: &[super::MonitorBackdropPane],
         cfg: &AppConfig,
@@ -2622,9 +2619,9 @@ impl MenuBarEngine {
         }
         if self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter {
             let page = self.top_bar.popover.cc_page;
-            self.promote_popover_to_cc_page(hinst, graphics, monitor_backdrops, page, cfg);
+            self.promote_popover_to_cc_page(graphics, monitor_backdrops, page, cfg);
         } else {
-            self.render_popover(hinst, graphics, monitor_backdrops, cfg);
+            self.render_popover(graphics, monitor_backdrops, cfg);
         }
     }
 
@@ -2643,11 +2640,11 @@ mod dpi_tests {
         TopBarPopoverClickRoute, TopBarPopoverHostCommand, TopBarPopoverHit, TopBarPopoverKind,
         CleanTopBarItem,
     };
-    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Foundation::{HINSTANCE, HWND, RECT};
 
     #[test]
     fn menu_bar_engine_initializes_owned_top_bar_state() {
-        let engine = MenuBarEngine::new();
+        let engine = MenuBarEngine::new(HINSTANCE::default());
         assert!(engine.top_bar.panes.is_empty());
         assert!(!engine.top_bar.popover.visible);
         assert!(engine.top_bar.popover.hwnd.0.is_null());
@@ -3306,7 +3303,6 @@ impl TopBarState {
 impl super::MacDockEngine {
     pub(super) fn render_top_popover(&mut self, cfg: &AppConfig) {
         self.menu_bar.render_popover(
-            self.hinst,
             &mut self.graphics,
             &self.monitor_backdrops,
             cfg,
@@ -3333,7 +3329,6 @@ impl super::MacDockEngine {
         match result.render_target {
             Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
             Some(TopBarRenderTarget::Pane(pi)) => self.menu_bar.render_pane_at_index(
-                self.hinst,
                 &mut self.graphics,
                 &mut self.monitor_backdrops,
                 pi,
@@ -3587,7 +3582,6 @@ impl super::MacDockEngine {
                     };
                     let anchor = self.menu_bar.top_bar.popover_anchor_for_release(&release_context, lx);
                     self.menu_bar.open_or_toggle_popover(
-                        self.hinst,
                         &mut self.graphics,
                         &self.monitor_backdrops,
                         pop_kind,
@@ -3692,7 +3686,6 @@ impl super::MacDockEngine {
 
     pub fn refresh_open_popover_for_config(&mut self, cfg: &AppConfig) {
         self.menu_bar.refresh_open_popover_for_config(
-            self.hinst,
             &mut self.graphics,
             &self.monitor_backdrops,
             cfg,
