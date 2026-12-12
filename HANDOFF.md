@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `eb3b1a75e3748d4203c42febd79cdf6907770485`
+Checkpoint before this commit: `36dd2ee0adfb0fed486bb452d68751e57ca3723d`
 
 ## Product target
 
@@ -74,6 +74,8 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Moved standalone monitor enumeration/reconciliation into `MenuBarEngine::reconcile_standalone_monitors`. It now owns TopBarPane reuse/create/destroy, monitor identity updates and shared-backdrop cache reuse/cleanup. When entering standalone mode the parent destroys stale dock panes and passes only a neutral `(RECT, is_primary)` snapshot for fallback reuse; it does not instantiate placeholder dock panes. Combined-mode reconciliation remains in `MacDockEngine`. Windows MSVC CI is pending for this slice.
 
 - Work-area CI regression follow-up: the first Windows test run passed compilation but five existing reserve tests failed because unconditional standalone delegation skipped the legacy dock-pane fallback used by pre-reconciliation fixtures. The standalone path now delegates when its TopBarPane monitor list is populated; when that list is empty, the prior dock-pane fixture fallback remains available. Verified with both compile and unit tests in run [48993477115](https://github.com/sayon-coder/menubar/actions/runs/48993477115).
 
@@ -239,7 +241,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 ## Remaining work — recommended order
 
 1. **Top-bar/monitor boundary — complete.** `TopBarPane` owns its HWND, monitor geometry, primary-display identity, DPI, slots and pointer state independently of `DockMonitorPane`. `MonitorBackdropCache` is stored in the neutral `MacDockEngine.monitor_backdrops` collection keyed by monitor bounds, not in dock panes. Top-bar painting, tick and popover fallback borrow that shared cache without reading the `DockMonitorPane` collection. Preserve this separation during the remaining engine extraction.
-2. **Finish the standalone top-bar runtime extraction.** `MenuBarEngine` owns its `HINSTANCE`, `TopBarState`, per-monitor tick entry point and standalone monitor loop, indexed pane presentation, popover lifecycle, standalone work-area reserves and topmost reassertion. The state bundle owns input/occlusion policy and nearly all click/state transitions. Combined dock+menu-bar monitor reconciliation still lives in `MacDockEngine` because it coordinates `DockMonitorPane`, shared monitor ordering and backdrop cache ownership. Next, move standalone monitor reconciliation into `MenuBarEngine` while borrowing the shared monitor-backdrop collection; then split startup so `menu_bar_only` does not construct dormant dock collections, icon workers, caches or timers. Keep one shared graphics/backdrop owner and preserve media/device integrations.
+2. **Finish the standalone top-bar runtime extraction.** `MenuBarEngine` owns its `HINSTANCE`, `TopBarState`, per-monitor tick entry point and standalone monitor loop, standalone monitor reconciliation, indexed pane presentation, popover lifecycle, standalone work-area reserves and topmost reassertion. The state bundle owns input/occlusion policy and nearly all click/state transitions. Combined dock+menu-bar reconciliation and work-area calculation remain in `MacDockEngine` because they coordinate `DockMonitorPane`, shared monitor ordering and the backdrop cache. Next, remove redundant standalone-only branches from the combined parent path, then split startup so `menu_bar_only` does not construct dormant dock collections, icon workers, caches or timers. Keep one shared graphics/backdrop owner and preserve media/device integrations.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only art, shelf/card renderers and animation after references are severed.
 4. **Finish configuration trimming.** The old portable pin import/export, thumbnail preview, per-monitor dock-edge override, bottom-dock custom-icon override, running-indicator toggle, selectable hover/click animation modes, auto-hide modes, Explorer pin sync and Taskband discovery have been removed. The in-memory legacy dock-pin vector remains only because dormant dock handlers still compile against it. Keep top-bar theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 5. **Reduce `AppConfig` and simplify runtime support.** Remove the remaining dock-only in-memory state after engine extraction. Keep work-area reservation, emergency taskbar restoration, watchdog and clean shutdown. The native taskbar hide/peek controller has been removed; the small `TaskbarHider` recovery/work-area helper remains.
