@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `e1672d4a7f09fb2b7d2b5e2c551194466a33b14a`
+Checkpoint before this commit: `d32a3296ab597fc82591c7ca76a41d3ac3f66bce`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `e1672d4a7f09fb2b7d2b5e2c551194466a33b14a`
-- Workflow run: [48833941470](https://github.com/sayon-coder/menubar/actions/runs/48833941470)
+- Commit: `d32a3296ab597fc82591c7ca76a41d3ac3f66bce`
+- Workflow run: [48945870227](https://github.com/sayon-coder/menubar/actions/runs/48945870227)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, and TopBarState-owned layout/hover/dirty-signature tick are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, and TopBarState-owned hit-test/cursor policy are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved the top-bar/popover `WM_NCHITTEST` policy and cursor selection (`WM_SETCURSOR`) from `MacDockEngine` onto `TopBarState`. The existing WndProc-facing engine methods remain thin delegates, so message routing, client/transparent regions, hover cursor behaviour and public call signatures are unchanged. This is an incremental ownership cut; the remaining pointer/action handlers still need a host/runtime boundary. Windows MSVC CI is pending for this slice.
+- Moved the top-bar/popover `WM_NCHITTEST` policy and cursor selection (`WM_SETCURSOR`) from `MacDockEngine` onto `TopBarState`. The existing WndProc-facing engine methods remain thin delegates, so message routing, client/transparent regions, hover cursor behaviour and public call signatures are unchanged. This is an incremental ownership cut; the remaining pointer/action handlers still need a host/runtime boundary. Verified by Windows MSVC CI run [48945870227](https://github.com/sayon-coder/menubar/actions/runs/48945870227).
 - Moved per-monitor top-bar layout, hover hit-testing, dirty-signature hashing and render scheduling from `MacDockEngine::tick_top_bar_pane` onto `TopBarState::tick_pane`. The state now uses its own app/system-status snapshot and passes explicit `HINSTANCE`, shared graphics, monitor backdrop and cursor inputs to `TopBarPane`. Updated the four standalone/combined monitor-loop call sites; the legacy dock tick remains unchanged. Verified by Windows MSVC CI run [48833941470](https://github.com/sayon-coder/menubar/actions/runs/48833941470).
 - Moved the full per-monitor top-bar render/present operation from `impl MacDockEngine` onto `TopBarPane::render_and_present`. The pane now owns surface sizing, backdrop sync, paint setup, layered-window presentation and its conditional move/show operation. It borrows `SharedGraphicsContext`, `TopBarState` and the monitor backdrop cache; resource lifetimes and the existing no-unnecessary-`SetWindowPos` invariant are preserved. Both live render paths now call the pane method. Verified by Windows MSVC CI run [48833228867](https://github.com/sayon-coder/menubar/actions/runs/48833228867).
 - Moved the top-bar surface paint operation from `SharedGraphicsContext` onto `TopBarPane`. The pane now owns its Direct2D draw lifecycle, backdrop binding and layout/slot inputs while borrowing the existing shared graphics resources. Updated the live renderer and all-theme regression test to call the pane method. No new graphics device, resource cache or rendering-path behaviour is introduced. Verified by Windows MSVC CI run [48832206306](https://github.com/sayon-coder/menubar/actions/runs/48832206306).
