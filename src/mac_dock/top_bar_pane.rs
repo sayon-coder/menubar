@@ -2277,17 +2277,23 @@ mod dpi_tests {
 
         state.popover.cal_month_offset = 12;
         cfg.clean_top_bar_edge = crate::config::CleanTopBarEdge::Bottom;
+        let bottom_bar = RECT {
+            left: 100,
+            top: 900,
+            right: 1420,
+            bottom: 940,
+        };
         let bottom_rect = state.prepare_open_popover(
             TopBarPopoverKind::ClockCalendar,
             120,
-            bar,
+            bottom_bar,
             monitor,
             1.5,
             &cfg,
         );
         assert!(bottom_rect.left >= monitor.left + 4);
         assert!(bottom_rect.right <= monitor.right - 4);
-        assert!(bottom_rect.bottom < bar.bottom);
+        assert!(bottom_rect.bottom < bottom_bar.bottom);
         assert_eq!(state.popover.cal_month_offset, 0);
         assert_eq!(state.popover.kind, TopBarPopoverKind::ClockCalendar);
     }
