@@ -2578,6 +2578,28 @@ impl MenuBarEngine {
         *monitor_backdrops = backdrops;
     }
 
+    /// Refreshes the active-application label used by the standalone menu bar.
+    /// Process/AUMID caches remain shared with the host to avoid duplicate shell lookups.
+    pub(super) fn refresh_foreground_app_label(
+        &mut self,
+        foreground_hwnd: HWND,
+        proc_cache: &mut std::collections::HashMap<u32, (String, String)>,
+        hwnd_aumid_cache: &mut std::collections::HashMap<isize, String>,
+    ) -> bool {
+        let foreground = super::collect_foreground_window(
+            foreground_hwnd,
+            proc_cache,
+            hwnd_aumid_cache,
+        );
+        let full_title = super::foreground_app_full_title(foreground.as_ref());
+        let app_title = super::truncate_title(&full_title, 22);
+        let changed = self.top_bar.fg_full_title != full_title
+            || self.top_bar.fg_app_title != app_title;
+        self.top_bar.fg_full_title = full_title;
+        self.top_bar.fg_app_title = app_title;
+        changed
+    }
+
     /// Reconciles standalone menu-bar panes and the shared backdrop cache without creating dock panes.
     /// The optional previous dock monitor identities are plain geometry snapshots used only when
     /// transitioning from combined mode and no prior TopBarPane exists for a display.
