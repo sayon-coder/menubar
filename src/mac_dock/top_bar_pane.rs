@@ -2487,6 +2487,16 @@ pub(crate) struct MenuBarInputResult {
     pub(crate) mark_all_dirty: bool,
 }
 
+/// Host operations that still require legacy dock-owned menu/tray resources.
+pub(crate) enum MenuBarPaneReleaseOutcome {
+    Action(MacDockAction),
+    ShowEmptyDockMenu(POINT),
+    ToggleHiddenTrayOverflow {
+        pane_hwnd: HWND,
+        bar_spec: super::TrayBarSpec,
+    },
+}
+
 /// Owns the top-menu-bar state and its shared graphics/backdrop resources independently
 /// of the legacy dock state. The combined renderer borrows these same instances when needed.
 pub(crate) struct MenuBarEngine {
@@ -3020,6 +3030,129 @@ impl MenuBarEngine {
                     );
                     pane.backdrop.ensure_behind(pane.hwnd);
                 }
+            }
+        }
+    }
+
+    /// Resolves and presents a top-bar pane release. Only the two legacy native menu/tray
+    /// operations are returned to the parent engine as explicit host requests.
+    pub(crate) fn handle_pane_pointer_up(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+        cfg: &AppConfig,
+    ) -> Option<MenuBarPaneReleaseOutcome> {
+        let release = self.top_bar.release_pane_pointer(hwnd, lx, ly)?;
+        self.render_pane_at_index(release.pane_index, cfg);
+        if !release.click_accepted {
+            return Some(MenuBarPaneReleaseOutcome::Action(MacDockAction::None));
+        }
+        let Some(item) = release.clicked else {
+            return Some(MenuBarPaneReleaseOutcome::Action(MacDockAction::None));
+        };
+
+        if let Some(command) = self.top_bar.host_command_for_item(&item) {
+            let action = match command {
+                TopBarPaneHostCommand::ShowStartMenu => {
+                    send_win_chord(0);
+                    MacDockAction::None
+                }
+                TopBarPaneHostCommand::SwitchTaskView => {
+                    send_win_chord(0x09);
+                    MacDockAction::None
+                }
+                TopBarPaneHostCommand::OpenExplorer => {
+                    launch_app_path("explorer.exe");
+                    MacDockAction::None
+                }
+                TopBarPaneHostCommand::OpenSettingsDock => MacDockAction::OpenSettingsDock,
+                TopBarPaneHostCommand::Search => {
+                    self.top_bar.hide_popover();
+                    send_win_chord(0x53);
+                    MacDockAction::None
+                }
+            };
+            return Some(MenuBarPaneReleaseOutcome::Action(action));
+        }
+
+        match item {
+            CleanTopBarItem::StartLogo
+            | CleanTopBarItem::ActiveApp
+            | CleanTopBarItem::MenuFiles
+            | CleanTopBarItem::MenuWindows
+            | CleanTopBarItem::MenuStudio
+            | CleanTopBarItem::Search => {
+                unreachable!("simple top-bar commands were handled by TopBarState");
+            }
+            CleanTopBarItem::MenuDock => {
+                let point = self.top_bar.menu_dock_context_request(
+                    hwnd,
+                    &release,
+                    lx,
+                    cfg.clean_top_bar_edge.is_bottom(),
+                );
+                Some(MenuBarPaneReleaseOutcome::ShowEmptyDockMenu(point))
+            }
+            CleanTopBarItem::HiddenTray => {
+                self.top_bar.hide_popover();
+                let bar_spec = self.top_bar.hidden_tray_bar_spec(
+                    &release,
+                    lx,
+                    cfg.clean_top_bar_edge.is_bottom(),
+                    cfg.top_bar_height_px,
+                    cfg.corner_radius,
+                );
+                Some(MenuBarPaneReleaseOutcome::ToggleHiddenTrayOverflow {
+                    pane_hwnd: hwnd,
+                    bar_spec,
+                })
+            }
+            CleanTopBarItem::Volume
+            | CleanTopBarItem::Wifi
+            | CleanTopBarItem::Battery
+            | CleanTopBarItem::ControlCenter => {
+                if cfg.dock_tray_native_quick_settings {
+                    self.top_bar.hide_popover();
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    send_win_chord(0x41);
+                    return Some(MenuBarPaneReleaseOutcome::Action(MacDockAction::None));
+                }
+                let popover_kind = match item {
+                    CleanTopBarItem::Volume => TopBarPopoverKind::Volume,
+                    CleanTopBarItem::Wifi => TopBarPopoverKind::Wifi,
+                    CleanTopBarItem::Battery => TopBarPopoverKind::Battery,
+                    _ => TopBarPopoverKind::ControlCenter,
+                };
+                let anchor = self.top_bar.popover_anchor_for_release(&release, lx);
+                self.open_or_toggle_popover(
+                    popover_kind,
+                    anchor.anchor_x,
+                    anchor.bar_screen,
+                    anchor.monitor_rect,
+                    anchor.dpi_u,
+                    cfg,
+                );
+                let action = if item == CleanTopBarItem::Wifi && self.top_bar.popover.visible {
+                    MacDockAction::TrayRefreshWifi
+                } else {
+                    MacDockAction::None
+                };
+                Some(MenuBarPaneReleaseOutcome::Action(action))
+            }
+            CleanTopBarItem::Clock => {
+                let anchor = self.top_bar.popover_anchor_for_release(&release, lx);
+                self.open_or_toggle_popover(
+                    TopBarPopoverKind::ClockCalendar,
+                    anchor.anchor_x,
+                    anchor.bar_screen,
+                    anchor.monitor_rect,
+                    anchor.dpi_u,
+                    cfg,
+                );
+                Some(MenuBarPaneReleaseOutcome::Action(MacDockAction::None))
             }
         }
     }
@@ -3844,127 +3977,25 @@ impl super::MacDockEngine {
             }
             return result.action;
         }
-        if let Some(release) = self.menu_bar.top_bar.release_pane_pointer(hwnd, lx, ly) {
-            let release_context = release;
-            let TopBarPaneReleaseContext {
-                pane_index: pi,
-                clicked,
-                click_accepted,
-                ..
-            } = release_context;
-            self.menu_bar.render_pane_at_index(pi, cfg);
-
-            if !click_accepted {
-                return MacDockAction::None;
+        let Some(outcome) = self.menu_bar.handle_pane_pointer_up(hwnd, lx, ly, cfg) else {
+            return MacDockAction::None;
+        };
+        match outcome {
+            MenuBarPaneReleaseOutcome::Action(action) => action,
+            MenuBarPaneReleaseOutcome::ShowEmptyDockMenu(point) => {
+                self.show_empty_dock_menu(point, cfg)
             }
-            let Some(item) = clicked else {
-                return MacDockAction::None;
-            };
-            if let Some(command) = self.menu_bar.top_bar.host_command_for_item(&item) {
-                return match command {
-                    TopBarPaneHostCommand::ShowStartMenu => {
-                        send_win_chord(0);
-                        MacDockAction::None
-                    }
-                    TopBarPaneHostCommand::SwitchTaskView => {
-                        send_win_chord(0x09);
-                        MacDockAction::None
-                    }
-                    TopBarPaneHostCommand::OpenExplorer => {
-                        launch_app_path("explorer.exe");
-                        MacDockAction::None
-                    }
-                    TopBarPaneHostCommand::OpenSettingsDock => MacDockAction::OpenSettingsDock,
-                    TopBarPaneHostCommand::Search => {
-                        self.menu_bar.top_bar.hide_popover();
-                        send_win_chord(0x53);
-                        MacDockAction::None
-                    }
-                };
-            }
-            match item {
-                CleanTopBarItem::StartLogo
-                | CleanTopBarItem::ActiveApp
-                | CleanTopBarItem::MenuFiles
-                | CleanTopBarItem::MenuWindows
-                | CleanTopBarItem::MenuStudio
-                | CleanTopBarItem::Search => {
-                    unreachable!("simple top-bar commands were handled by TopBarState");
-                }
-                CleanTopBarItem::MenuDock => {
-                    let popup_point = self.menu_bar.top_bar.menu_dock_context_request(
-                        hwnd,
-                        &release_context,
-                        lx,
-                        cfg.clean_top_bar_edge.is_bottom(),
-                    );
-                    return self.show_empty_dock_menu(popup_point, cfg);
-                }
-                CleanTopBarItem::HiddenTray => {
-                    self.menu_bar.top_bar.hide_popover();
-                    let bar_spec = self.menu_bar.top_bar.hidden_tray_bar_spec(
-                        &release_context,
-                        lx,
-                        cfg.clean_top_bar_edge.is_bottom(),
-                        cfg.top_bar_height_px,
-                        cfg.corner_radius,
-                    );
-                    toggle_hidden_tray_overflow(
-                        self.hinst,
-                        hwnd,
-                        self.icon_notify_hwnd,
-                        bar_spec,
-                        self.glass_menu_theme(cfg),
-                    );
-                    return MacDockAction::None;
-                }
-                CleanTopBarItem::Volume
-                | CleanTopBarItem::Wifi
-                | CleanTopBarItem::Battery
-                | CleanTopBarItem::ControlCenter => {
-                    if cfg.dock_tray_native_quick_settings {
-                        self.menu_bar.top_bar.popover.hide();
-                        unsafe {
-                            let _ = AllowSetForegroundWindow(ASFW_ANY);
-                        }
-                        send_win_chord(0x41);
-                        return MacDockAction::None;
-                    }
-                    let pop_kind = match item {
-                        CleanTopBarItem::Volume => TopBarPopoverKind::Volume,
-                        CleanTopBarItem::Wifi => TopBarPopoverKind::Wifi,
-                        CleanTopBarItem::Battery => TopBarPopoverKind::Battery,
-                        _ => TopBarPopoverKind::ControlCenter,
-                    };
-                    let anchor = self.menu_bar.top_bar.popover_anchor_for_release(&release_context, lx);
-                    self.menu_bar.open_or_toggle_popover(
-                        pop_kind,
-                        anchor.anchor_x,
-                        anchor.bar_screen,
-                        anchor.monitor_rect,
-                        anchor.dpi_u,
-                        cfg,
-                    );
-                    if item == CleanTopBarItem::Wifi && self.menu_bar.top_bar.popover.visible {
-                        return MacDockAction::TrayRefreshWifi;
-                    }
-                    return MacDockAction::None;
-                }
-                CleanTopBarItem::Clock => {
-                    let anchor = self.menu_bar.top_bar.popover_anchor_for_release(&release_context, lx);
-                    self.menu_bar.open_or_toggle_popover(
-                        TopBarPopoverKind::ClockCalendar,
-                        anchor.anchor_x,
-                        anchor.bar_screen,
-                        anchor.monitor_rect,
-                        anchor.dpi_u,
-                        cfg,
-                    );
-                    return MacDockAction::None;
-                }
+            MenuBarPaneReleaseOutcome::ToggleHiddenTrayOverflow { pane_hwnd, bar_spec } => {
+                toggle_hidden_tray_overflow(
+                    self.hinst,
+                    pane_hwnd,
+                    self.icon_notify_hwnd,
+                    bar_spec,
+                    self.glass_menu_theme(cfg),
+                );
+                MacDockAction::None
             }
         }
-        MacDockAction::None
     }
 
     pub fn handle_popover_keydown(
