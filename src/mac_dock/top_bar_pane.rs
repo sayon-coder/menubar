@@ -731,6 +731,12 @@ pub(super) struct TopBarPaneReleaseContext {
     pub(super) dpi_u: f32,
 }
 
+#[derive(Debug)]
+pub(super) struct TopBarPopoverNavigation {
+    pub(super) page: ControlCenterPage,
+    pub(super) action: MacDockAction,
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1828,6 +1834,37 @@ impl TopBarState {
     }
 
 
+    /// Maps navigation hits to their Control Center page and existing host action.
+    /// The host still performs the monitor-aware resize, redraw and window presentation.
+    pub(super) fn control_center_navigation_for_hit(
+        &self,
+        hit: &TopBarPopoverHit,
+    ) -> Option<TopBarPopoverNavigation> {
+        let (page, action) = match hit {
+            TopBarPopoverHit::SubPageBack => {
+                (ControlCenterPage::Main, MacDockAction::None)
+            }
+            TopBarPopoverHit::WifiRow => {
+                (ControlCenterPage::Wifi, MacDockAction::TrayRefreshWifi)
+            }
+            TopBarPopoverHit::BluetoothRow => {
+                (ControlCenterPage::Bluetooth, MacDockAction::TrayRefreshBt)
+            }
+            TopBarPopoverHit::OpenCast => {
+                (ControlCenterPage::Cast, MacDockAction::TrayRefreshBt)
+            }
+            TopBarPopoverHit::OpenProject => {
+                (ControlCenterPage::Project, MacDockAction::TrayOpenProject)
+            }
+            TopBarPopoverHit::OpenAudioPage => {
+                (ControlCenterPage::Audio, MacDockAction::None)
+            }
+            _ => return None,
+        };
+        Some(TopBarPopoverNavigation { page, action })
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2558,15 +2595,11 @@ impl super::MacDockEngine {
                 }
                 return result.action;
             }
+            if let Some(navigation) = self.top_bar.control_center_navigation_for_hit(&hit) {
+                self.promote_top_popover_to_cc_page(navigation.page, cfg);
+                return navigation.action;
+            }
             match hit {
-                TopBarPopoverHit::SubPageBack => {
-                    self.promote_top_popover_to_cc_page(ControlCenterPage::Main, cfg);
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::WifiRow => {
-                    self.promote_top_popover_to_cc_page(ControlCenterPage::Wifi, cfg);
-                    return MacDockAction::TrayRefreshWifi;
-                }
                 TopBarPopoverHit::ToggleWifi
                 | TopBarPopoverHit::WifiRefresh
                 | TopBarPopoverHit::WifiRowAction(_)
@@ -2574,10 +2607,6 @@ impl super::MacDockEngine {
                 | TopBarPopoverHit::WifiPassCancel
                 | TopBarPopoverHit::WifiPassConnect => {
                     unreachable!("Wi-Fi popover hits were handled by TopBarState");
-                }
-                TopBarPopoverHit::BluetoothRow => {
-                    self.promote_top_popover_to_cc_page(ControlCenterPage::Bluetooth, cfg);
-                    return MacDockAction::TrayRefreshBt;
                 }
                 TopBarPopoverHit::ToggleBluetooth
                 | TopBarPopoverHit::BtRefresh
@@ -2600,9 +2629,13 @@ impl super::MacDockEngine {
                 | TopBarPopoverHit::ToggleCaptions => {
                     unreachable!("Quick-toggle hits were handled by TopBarState");
                 }
-                TopBarPopoverHit::OpenCast => {
-                    self.promote_top_popover_to_cc_page(ControlCenterPage::Cast, cfg);
-                    return MacDockAction::TrayRefreshBt;
+                TopBarPopoverHit::SubPageBack
+                | TopBarPopoverHit::WifiRow
+                | TopBarPopoverHit::BluetoothRow
+                | TopBarPopoverHit::OpenCast
+                | TopBarPopoverHit::OpenProject
+                | TopBarPopoverHit::OpenAudioPage => {
+                    unreachable!("Control Center navigation hits were handled by TopBarState");
                 }
                 TopBarPopoverHit::CastScanSystem => {
                     self.top_bar.popover.hide();
@@ -2610,10 +2643,6 @@ impl super::MacDockEngine {
                         let _ = AllowSetForegroundWindow(ASFW_ANY);
                     }
                     return MacDockAction::TrayOpenCast;
-                }
-                TopBarPopoverHit::OpenProject => {
-                    self.promote_top_popover_to_cc_page(ControlCenterPage::Project, cfg);
-                    return MacDockAction::TrayOpenProject;
                 }
                 TopBarPopoverHit::ProjectMode(_) | TopBarPopoverHit::AudioOutputRow(_) => {
                     unreachable!("Display/audio popover hits were handled by TopBarState");
@@ -2624,10 +2653,6 @@ impl super::MacDockEngine {
                     }
                     self.top_bar.popover.hide();
                     launch_app_path("ms-settings:display");
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::OpenAudioPage => {
-                    self.promote_top_popover_to_cc_page(ControlCenterPage::Audio, cfg);
                     return MacDockAction::None;
                 }
                 TopBarPopoverHit::MediaPrev => {
