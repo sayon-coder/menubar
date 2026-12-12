@@ -2483,7 +2483,7 @@ impl TopBarState {
 
 /// Owns the top-menu-bar state and its shared graphics/backdrop resources independently
 /// of the legacy dock state. The combined renderer borrows these same instances when needed.
-pub(super) struct MenuBarEngine {
+pub(crate) struct MenuBarEngine {
     pub(super) hinst: HINSTANCE,
     pub(super) top_bar: TopBarState,
     /// One shared resource owner for the menu bar and the retained combined dock renderer.
@@ -2498,11 +2498,11 @@ pub(super) struct MenuBarEngine {
 }
 
 impl MenuBarEngine {
-    pub(super) fn set_win_event_hooks_active(&mut self, active: bool) {
+    pub(crate) fn set_win_event_hooks_active(&mut self, active: bool) {
         self.win_event_hooks_active = active;
     }
 
-    pub(super) fn shell_hook_msg(&self) -> u32 {
+    pub(crate) fn shell_hook_msg(&self) -> u32 {
         self.shell_hook_msg
     }
 
@@ -2525,6 +2525,49 @@ impl MenuBarEngine {
             shell_hook_msg: unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) },
             win_event_hooks_active: false,
             monitor_backdrops: Vec::new(),
+        }
+    }
+
+    pub(crate) fn owns_hwnd(&self, hwnd: HWND) -> bool {
+        self.top_bar.owns_hwnd(hwnd)
+    }
+
+    pub(crate) fn handle_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
+        self.top_bar.handle_nchittest(hwnd, sx, sy)
+    }
+
+    pub(crate) fn handle_set_cursor(&self, hwnd: HWND) -> LRESULT {
+        self.top_bar.handle_set_cursor(hwnd)
+    }
+
+    pub(crate) fn popover_hwnd(&self) -> HWND {
+        self.top_bar.popover_hwnd()
+    }
+
+    pub(crate) fn handle_window_deactivate(&mut self, hwnd: HWND) {
+        self.top_bar.handle_window_deactivate(hwnd);
+    }
+
+    pub(crate) fn is_control_center_popover_open(&self) -> bool {
+        self.top_bar.is_control_center_popover_open()
+    }
+
+    pub(crate) fn handle_popover_keydown(
+        &mut self,
+        hwnd: HWND,
+        vk: u16,
+        cfg: &AppConfig,
+    ) -> MacDockAction {
+        let result = self.top_bar.handle_popover_keydown(hwnd, vk);
+        if result.render {
+            self.render_popover(cfg);
+        }
+        result.action
+    }
+
+    pub(crate) fn handle_popover_char(&mut self, hwnd: HWND, ch_code: u32, cfg: &AppConfig) {
+        if self.top_bar.handle_popover_char(hwnd, ch_code) {
+            self.render_popover(cfg);
         }
     }
 
@@ -2861,7 +2904,7 @@ impl MenuBarEngine {
     }
 
     /// Refreshes the open popover after settings are applied.
-    pub(super) fn refresh_open_popover_for_config(
+    pub(crate) fn refresh_open_popover_for_config(
         &mut self,
         cfg: &AppConfig,
     ) {
