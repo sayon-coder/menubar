@@ -1007,9 +1007,8 @@ struct PinnedDragState {
     dragging: bool,
 }
 
-/// Graphics resources shared by the retained dock renderer and the extracted top menu bar.
-/// The context centralizes shared factories, render-target state and reusable text resources so
-/// an independent MenuBarEngine can later receive this context without inheriting dock state.
+/// Shared Direct2D/DirectWrite/WIC resources used by the menu bar and the retained combined dock.
+/// MenuBarEngine owns the single context; the legacy dock borrows that same instance in combined mode.
 mod shared_graphics;
 use self::shared_graphics::SharedGraphicsContext;
 
