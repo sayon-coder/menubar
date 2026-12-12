@@ -1022,8 +1022,6 @@ pub struct MacDockEngine {
     icon_notify_hwnd: HWND,
     icon_notify_msg: u32,
     lnk_target_cache: HashMap<String, String>,
-    proc_cache: HashMap<u32, (String, String)>,
-    hwnd_aumid_cache: HashMap<isize, String>,
 
     slots: Vec<DockSlotKind>,
     slot_keys: Vec<String>,
@@ -1329,8 +1327,6 @@ impl MacDockEngine {
             icon_notify_hwnd: HWND::default(),
             icon_notify_msg: 0,
             lnk_target_cache: HashMap::new(),
-            proc_cache: HashMap::new(),
-            hwnd_aumid_cache: HashMap::new(),
             slots: Vec::new(),
             slot_keys: Vec::new(),
             panes: Vec::new(),
@@ -1716,8 +1712,8 @@ impl MacDockEngine {
         self.icon_placeholder_cache.clear();
         self.icon_in_flight.clear();
         self.lnk_target_cache.clear();
-        self.proc_cache.clear();
-        self.hwnd_aumid_cache.clear();
+        self.menu_bar.proc_cache.clear();
+        self.menu_bar.hwnd_aumid_cache.clear();
     }
 
     fn evict_icon_cache_for_app(&mut self, candidates: &[&str]) {
@@ -2027,7 +2023,7 @@ impl MacDockEngine {
             {
                 self.flashing_hwnds.remove(&raw);
                 if hook_code == HSHELL_WINDOWDESTROYED {
-                    self.hwnd_aumid_cache.remove(&raw);
+                    self.menu_bar.hwnd_aumid_cache.remove(&raw);
                 }
             }
         }
@@ -2234,7 +2230,7 @@ impl MacDockEngine {
             pane.destroy(was_prim);
         }
         self.icon_cache.clear();
-        self.proc_cache.clear();
+        self.menu_bar.proc_cache.clear();
         self.menu_bar.graphics.solid_brush = None;
         if let Some(ref rt) = self.menu_bar.graphics.dc_rt {
             crate::dock_themes::evict_luxury_hud_rt(rt);
@@ -2417,11 +2413,7 @@ impl MacDockEngine {
 
         let fg_hwnd = unsafe { GetForegroundWindow() };
         if cfg.menu_bar_only {
-            self.menu_bar.refresh_foreground_app_label(
-                fg_hwnd,
-                &mut self.proc_cache,
-                &mut self.hwnd_aumid_cache,
-            );
+            self.menu_bar.refresh_foreground_app_label(fg_hwnd);
 
             let changed = !self.slots.is_empty() || !self.slot_keys.is_empty();
             self.slots.clear();
@@ -2440,12 +2432,12 @@ impl MacDockEngine {
         }
 
         self.poll_trash_count();
-        let running_wins = collect_running_windows(&mut self.proc_cache, &mut self.hwnd_aumid_cache);
+        let running_wins = collect_running_windows(&mut self.menu_bar.proc_cache, &mut self.menu_bar.hwnd_aumid_cache);
         let fg_raw = fg_hwnd.0 as isize;
         let alive_hwnds: HashSet<isize> = running_wins.iter().map(|w| w.hwnd.0 as isize).collect();
         self.flashing_hwnds
             .retain(|raw| *raw != fg_raw && alive_hwnds.contains(raw));
-        self.hwnd_aumid_cache.retain(|raw, _| alive_hwnds.contains(raw));
+        self.menu_bar.hwnd_aumid_cache.retain(|raw, _| alive_hwnds.contains(raw));
 
         let foreground = running_wins.iter().find(|window| window.hwnd == fg_hwnd);
         let fg_name = foreground_app_full_title(foreground);
