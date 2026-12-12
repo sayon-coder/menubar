@@ -706,6 +706,12 @@ pub(super) struct TopBarContextMenuRequest {
     pub(super) open_start_menu: bool,
 }
 
+#[derive(Debug)]
+pub(super) struct TopBarPointerReleaseResult {
+    pub(super) action: MacDockAction,
+    pub(super) mark_all_dirty: bool,
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1428,6 +1434,39 @@ impl TopBarState {
     }
 
 
+    /// Finalizes a brightness/volume drag and returns the host-side effects.
+    /// Returns None when the pointer release was not ending a slider drag.
+    pub(super) fn finish_popover_slider_drag(
+        &mut self,
+        lx: f32,
+    ) -> Option<TopBarPointerReleaseResult> {
+        if self.popover.take_brightness_drag() {
+            let track = self.popover.layout.bright_track_r;
+            let width = (track.right - track.left).max(8.0);
+            let pct = (((lx - track.left) / width).clamp(0.0, 1.0) * 100.0).round() as u8;
+            self.tray_bright_pct = pct;
+            return Some(TopBarPointerReleaseResult {
+                action: MacDockAction::TraySetBrightness(pct),
+                mark_all_dirty: false,
+            });
+        }
+        if self.popover.take_volume_drag() {
+            let track = self.popover.layout.vol_track_r;
+            let width = (track.right - track.left).max(8.0);
+            let pct = (((lx - track.left) / width).clamp(0.0, 1.0) * 100.0).round() as u8;
+            self.tray_vol_pct = pct;
+            if pct > 0 {
+                self.tray_vol_muted = false;
+            }
+            return Some(TopBarPointerReleaseResult {
+                action: MacDockAction::TraySetVolume(pct),
+                mark_all_dirty: true,
+            });
+        }
+        None
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2108,27 +2147,12 @@ impl super::MacDockEngine {
 
     pub fn handle_top_bar_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
         if !hwnd.0.is_null() && hwnd == self.top_bar.popover.hwnd {
-            let was_bright_drag = self.top_bar.popover.take_brightness_drag();
-            if was_bright_drag {
-                let tr = self.top_bar.popover.layout.bright_track_r;
-                let w = (tr.right - tr.left).max(8.0);
-                let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                self.top_bar.tray_bright_pct = pct;
+            if let Some(result) = self.top_bar.finish_popover_slider_drag(lx) {
                 self.render_top_popover(cfg);
-                return MacDockAction::TraySetBrightness(pct);
-            }
-            let was_drag = self.top_bar.popover.take_volume_drag();
-            if was_drag {
-                let tr = self.top_bar.popover.layout.vol_track_r;
-                let w = (tr.right - tr.left).max(8.0);
-                let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                self.top_bar.tray_vol_pct = pct;
-                if pct > 0 {
-                    self.top_bar.tray_vol_muted = false;
+                if result.mark_all_dirty {
+                    self.mark_dirty_paint();
                 }
-                self.render_top_popover(cfg);
-                self.mark_dirty_paint();
-                return MacDockAction::TraySetVolume(pct);
+                return result.action;
             }
             let Some(hit) = self.top_bar.popover.hit_at(lx, ly) else {
                 return MacDockAction::None;
