@@ -680,6 +680,13 @@ pub(super) enum TopBarRenderTarget {
     Pane(usize),
 }
 
+#[derive(Debug)]
+pub(super) struct TopBarPointerMoveResult {
+    pub(super) render_target: Option<TopBarRenderTarget>,
+    pub(super) action: MacDockAction,
+    pub(super) mark_all_dirty: bool,
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1096,6 +1103,97 @@ impl TopBarState {
         let pi = self.pane_idx_for_hwnd(hwnd)?;
         self.panes[pi].press_at(lx, ly);
         Some(TopBarRenderTarget::Pane(pi))
+    }
+
+
+    /// Registers mouse-leave tracking for a top-bar or popover HWND.
+    /// Returns false when the HWND does not belong to this state.
+    pub(super) fn track_mouse_leave_for_hwnd(&mut self, hwnd: HWND) -> bool {
+        if hwnd.0.is_null() {
+            return false;
+        }
+        if hwnd == self.popover.hwnd {
+            self.popover.track_mouse_leave();
+            return true;
+        }
+        if let Some(pi) = self.pane_idx_for_hwnd(hwnd) {
+            self.panes[pi].track_mouse_leave();
+            return true;
+        }
+        false
+    }
+
+    /// Applies pointer movement to hover/slider state without taking ownership
+    /// of painting or the outer Win32 message loop.
+    pub(super) fn update_pointer_from_cursor(
+        &mut self,
+        hwnd: HWND,
+        cursor: Option<POINT>,
+    ) -> TopBarPointerMoveResult {
+        let idle = || TopBarPointerMoveResult {
+            render_target: None,
+            action: MacDockAction::None,
+            mark_all_dirty: false,
+        };
+        if !hwnd.0.is_null() && hwnd == self.popover.hwnd {
+            let Some(pt) = cursor else {
+                return idle();
+            };
+            let lx = (pt.x - self.popover.win_rect.left) as f32;
+            if self.popover.dragging_bright {
+                let track = self.popover.layout.bright_track_r;
+                let width = (track.right - track.left).max(8.0);
+                let pct = ((((lx - track.left) / width).clamp(0.0, 1.0)) * 100.0).round() as u8;
+                if pct != self.tray_bright_pct {
+                    self.tray_bright_pct = pct;
+                    return TopBarPointerMoveResult {
+                        render_target: Some(TopBarRenderTarget::Popover),
+                        action: MacDockAction::TraySetBrightness(pct),
+                        mark_all_dirty: false,
+                    };
+                }
+                return idle();
+            }
+            if self.popover.dragging_vol {
+                let track = self.popover.layout.vol_track_r;
+                let width = (track.right - track.left).max(8.0);
+                let pct = ((((lx - track.left) / width).clamp(0.0, 1.0)) * 100.0).round() as u8;
+                if pct != self.tray_vol_pct || self.tray_vol_muted {
+                    self.tray_vol_pct = pct;
+                    if pct > 0 {
+                        self.tray_vol_muted = false;
+                    }
+                    return TopBarPointerMoveResult {
+                        render_target: Some(TopBarRenderTarget::Popover),
+                        action: MacDockAction::TraySetVolume(pct),
+                        // The combined legacy renderer may still display the shared tray snapshot.
+                        mark_all_dirty: true,
+                    };
+                }
+                return idle();
+            }
+            if self.popover.update_hover_from_screen_point(pt) {
+                return TopBarPointerMoveResult {
+                    render_target: Some(TopBarRenderTarget::Popover),
+                    action: MacDockAction::None,
+                    mark_all_dirty: false,
+                };
+            }
+            return idle();
+        }
+        let Some(pi) = self.pane_idx_for_hwnd(hwnd) else {
+            return idle();
+        };
+        if let Some(pt) = cursor {
+            if self.panes[pi].update_hover_from_screen_point(pt) {
+                return TopBarPointerMoveResult {
+                    render_target: Some(TopBarRenderTarget::Pane(pi)),
+                    action: MacDockAction::None,
+                    mark_all_dirty: false,
+                };
+            }
+        }
+        idle()
     }
 
 
@@ -1738,42 +1836,22 @@ impl super::MacDockEngine {
     }
 
     pub fn handle_top_bar_mouse_move(&mut self, hwnd: HWND, cfg: &AppConfig) -> MacDockAction {
-        if !hwnd.0.is_null() && hwnd == self.top_bar.popover.hwnd {
-            self.top_bar.popover.track_mouse_leave();
-            let mut pt = POINT::default();
-            if unsafe { GetCursorPos(&mut pt).is_ok() } {
-                let lx = (pt.x - self.top_bar.popover.win_rect.left) as f32;
-                if self.top_bar.popover.dragging_bright {
-                    let tr = self.top_bar.popover.layout.bright_track_r;
-                    let w = (tr.right - tr.left).max(8.0);
-                    let frac = ((lx - tr.left) / w).clamp(0.0, 1.0);
-                    let pct = (frac * 100.0).round() as u8;
-                    if pct != self.top_bar.tray_bright_pct {
-                        self.top_bar.tray_bright_pct = pct;
-                        self.render_top_popover(cfg);
-                        return MacDockAction::TraySetBrightness(pct);
-                    }
-                    return MacDockAction::None;
-                }
-                if self.top_bar.popover.dragging_vol {
-                    let tr = self.top_bar.popover.layout.vol_track_r;
-                    let w = (tr.right - tr.left).max(8.0);
-                    let frac = ((lx - tr.left) / w).clamp(0.0, 1.0);
-                    let pct = (frac * 100.0).round() as u8;
-                    if pct != self.top_bar.tray_vol_pct || self.top_bar.tray_vol_muted {
-                        self.top_bar.tray_vol_pct = pct;
-                        if pct > 0 {
-                            self.top_bar.tray_vol_muted = false;
-                        }
-                        self.render_top_popover(cfg);
-                        self.mark_dirty_paint();
-                        return MacDockAction::TraySetVolume(pct);
-                    }
-                    return MacDockAction::None;
-                }
-                if self.top_bar.popover.update_hover_from_screen_point(pt) {
-                    self.render_top_popover(cfg);
-                }
+        if !self.top_bar.track_mouse_leave_for_hwnd(hwnd) {
+            return MacDockAction::None;
+        }
+        let mut pt = POINT::default();
+        let cursor = unsafe { GetCursorPos(&mut pt).ok().map(|_| pt) };
+        let result = self.top_bar.update_pointer_from_cursor(hwnd, cursor);
+        if result.mark_all_dirty {
+            self.mark_dirty_paint();
+        }
+        match result.render_target {
+            Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
+            Some(TopBarRenderTarget::Pane(pi)) => self.render_top_bar_at_index(pi, cfg),
+            None => {}
+        }
+        result.action
+    }
             }
             return MacDockAction::None;
         }
