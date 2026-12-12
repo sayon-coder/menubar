@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `d23f78ec3cb2b8b036e50398e133a1b07ae42d63`
+Checkpoint before this commit: `aa21657cc216d29dd9a0f863a4a40eb2bcb17073`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `34a3d82fb9ab671e37d53615cc0dae9b6ad160f0`
-- Workflow run: [48991106277](https://github.com/sayon-coder/menubar/actions/runs/48991106277)
+- Commit: `aa21657cc216d29dd9a0f863a4a40eb2bcb17073`
+- Workflow run: [48991517808](https://github.com/sayon-coder/menubar/actions/runs/48991517808)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, Wi-Fi/Bluetooth/quick-toggle state, display/audio selection, audio/media/calendar click state, Control Center page-state promotion, page-navigation hit routing unified popover click routing, and simple top-bar item command routing and pane click-release acceptance and MenuDock context-menu anchor geometry hidden-tray overflow geometry shared Clock/Quick Settings popover anchor geometry, popover open/toggle layout state, Control Center page-promotion geometry, TopBarState-owned popover rendering/presentation, dedicated MenuBarEngine state ownership, and MenuBarEngine-owned indexed pane presentation are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation, popover opening/toggle/promotion/config-refresh lifecycle, TopBarState-owned layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved popover open/toggle, Control Center page promotion, config-triggered popover refresh and the rendering adapter into `MenuBarEngine`. It owns the same-kind close check, window creation, layout preparation, render, foreground activation, resize and backdrop ordering. It borrows the existing `HINSTANCE`, `SharedGraphicsContext` and monitor-backdrop slice; the parent `MacDockEngine` now only passes those shared resources from its existing event and settings entry points. Windows MSVC CI is pending for this slice.
+- Moved popover open/toggle, Control Center page promotion, config-triggered popover refresh and the rendering adapter into `MenuBarEngine`. It owns the same-kind close check, window creation, layout preparation, render, foreground activation, resize and backdrop ordering. It borrows the existing `HINSTANCE`, `SharedGraphicsContext` and monitor-backdrop slice; the parent `MacDockEngine` now only passes those shared resources from its existing event and settings entry points. Verified by Windows MSVC CI run [48991517808](https://github.com/sayon-coder/menubar/actions/runs/48991517808).
 - Moved indexed top-bar pane presentation dispatch from `MacDockEngine` to `MenuBarEngine::render_pane_at_index`. The menu-bar owner now performs the pane/backdrop extraction and calls `TopBarPane::render_and_present`; it borrows the existing `HINSTANCE`, `SharedGraphicsContext` and monitor-backdrop collection from the parent, so no graphics or backdrop cache is duplicated. All four hover/leave/press/release repaint paths now route through `MenuBarEngine`. Verified by Windows MSVC CI run [48991106277](https://github.com/sayon-coder/menubar/actions/runs/48991106277).
 - CI follow-up for the multiline-reference fix: Windows compilation then caught the paint regression fixture's unqualified `TopBarPaintContext` after its production import was removed. The test now names `super::top_bar_pane::TopBarPaintContext` directly. Verified with both compile and tests in run [48959807783](https://github.com/sayon-coder/menubar/actions/runs/48959807783).
 - CI follow-up for the first MenuBarEngine ownership commit: Windows MSVC compile found four multiline `.top_bar` field accesses missed by the mechanical migration (work-area reservation, monitor tick, wheel accumulation and OSD state), plus an import made unused by the extraction. Those references and the import are corrected; verified with both compile and tests in run [48959807783](https://github.com/sayon-coder/menubar/actions/runs/48959807783).
@@ -230,7 +230,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 ## Remaining work — recommended order
 
 1. **Top-bar/monitor boundary — complete.** `TopBarPane` owns its HWND, monitor geometry, primary-display identity, DPI, slots and pointer state independently of `DockMonitorPane`. `MonitorBackdropCache` is stored in the neutral `MacDockEngine.monitor_backdrops` collection keyed by monitor bounds, not in dock panes. Top-bar painting, tick and popover fallback borrow that shared cache without reading the `DockMonitorPane` collection. Preserve this separation during the remaining engine extraction.
-2. **Finish the standalone top-bar runtime extraction.** `MenuBarEngine` now owns `TopBarState`, indexed pane presentation, popover open/toggle, Control Center page promotion, config refresh and popover rendering; the state bundle owns input/occlusion policy and nearly all click/state transitions. Remaining `MacDockEngine` methods are chiefly WndProc-compatible event adapters, shell/Win32 action dispatch, hidden-tray integration and legacy shared-resource supply. Next, move top-bar HWND lifecycle and monitor/work-area integration behind `MenuBarEngine` using explicit borrowed shared resources; then split standalone startup so `menu_bar_only` does not construct dormant dock collections, icon workers, caches or timers. Keep one shared graphics/backdrop owner and preserve media/device integrations.
+2. **Finish the standalone top-bar runtime extraction.** `MenuBarEngine` now owns `TopBarState`, indexed pane presentation, popover open/toggle, Control Center page promotion, config refresh and popover rendering; the state bundle owns input/occlusion policy and nearly all click/state transitions. Remaining `MacDockEngine` methods are chiefly WndProc-compatible event adapters, shell/Win32 action dispatch, hidden-tray integration and legacy shared-resource supply. Next, let `MenuBarEngine` retain the process `HINSTANCE` for its own window lifecycle, then move top-bar monitor/window reconciliation and work-area integration behind it; finally split standalone startup so `menu_bar_only` does not construct dormant dock collections, icon workers, caches or timers. Keep one shared graphics/backdrop owner and preserve media/device integrations.
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only art, shelf/card renderers and animation after references are severed.
 4. **Finish configuration trimming.** The old portable pin import/export, thumbnail preview, per-monitor dock-edge override, bottom-dock custom-icon override, running-indicator toggle, selectable hover/click animation modes, auto-hide modes, Explorer pin sync and Taskband discovery have been removed. The in-memory legacy dock-pin vector remains only because dormant dock handlers still compile against it. Keep top-bar theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 5. **Reduce `AppConfig` and simplify runtime support.** Remove the remaining dock-only in-memory state after engine extraction. Keep work-area reservation, emergency taskbar restoration, watchdog and clean shutdown. The native taskbar hide/peek controller has been removed; the small `TaskbarHider` recovery/work-area helper remains.
