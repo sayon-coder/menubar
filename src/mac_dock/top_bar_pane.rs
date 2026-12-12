@@ -712,6 +712,18 @@ pub(super) struct TopBarPointerReleaseResult {
     pub(super) mark_all_dirty: bool,
 }
 
+#[derive(Debug)]
+pub(super) struct TopBarPaneReleaseContext {
+    pub(super) pane_index: usize,
+    pub(super) clicked: Option<CleanTopBarItem>,
+    pub(super) pressed: Option<CleanTopBarItem>,
+    pub(super) monitor_rect: RECT,
+    pub(super) window_rect: RECT,
+    pub(super) bar_local: D2D_RECT_F,
+    pub(super) slot_rect: Option<D2D_RECT_F>,
+    pub(super) dpi_u: f32,
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1464,6 +1476,35 @@ impl TopBarState {
             });
         }
         None
+    }
+
+
+    /// Releases a top-bar pane pointer and snapshots the geometry needed by the host action adapter.
+    pub(super) fn release_pane_pointer(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+    ) -> Option<TopBarPaneReleaseContext> {
+        let pane_index = self.pane_idx_for_hwnd(hwnd)?;
+        let pane = &mut self.panes[pane_index];
+        let (clicked, pressed) = pane.release_at(lx, ly);
+        let slot_rect = clicked.and_then(|item| {
+            pane.slots
+                .iter()
+                .find(|slot| slot.item == item)
+                .map(|slot| slot.rect)
+        });
+        Some(TopBarPaneReleaseContext {
+            pane_index,
+            clicked,
+            pressed,
+            monitor_rect: pane.monitor_rect,
+            window_rect: pane.win_rect,
+            bar_local: pane.bar_local,
+            slot_rect,
+            dpi_u: pane.dpi_u,
+        })
     }
 
 
@@ -2481,15 +2522,18 @@ impl super::MacDockEngine {
                 }
             }
         }
-        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
-            let (clicked, pressed) = self.top_bar.panes[pi].release_at(lx, ly);
+        if let Some(release) = self.top_bar.release_pane_pointer(hwnd, lx, ly) {
+            let TopBarPaneReleaseContext {
+                pane_index: pi,
+                clicked,
+                pressed,
+                monitor_rect: mon_rc,
+                window_rect: top_rc,
+                bar_local: bar_loc,
+                slot_rect: slot_rect_opt,
+                dpi_u,
+            } = release;
             self.render_top_bar_at_index(pi, cfg);
-            let mon_rc = self.top_bar.panes[pi].monitor_rect;
-            let top_rc = self.top_bar.panes[pi].win_rect;
-            let bar_loc = self.top_bar.panes[pi].bar_local;
-            let slot_rect_opt = clicked.and_then(|it| {
-                self.top_bar.panes[pi].slots.iter().find(|s| s.item == it).map(|s| s.rect)
-            });
 
             let Some(item) = clicked else {
                 return MacDockAction::None;
@@ -2611,7 +2655,7 @@ impl super::MacDockEngine {
                         anchor_x,
                         bar_screen,
                         mon_rc,
-                        self.top_bar.panes[pi].dpi_u,
+                        dpi_u,
                         cfg,
                     );
                     if item == CleanTopBarItem::Wifi && self.top_bar.popover.visible {
