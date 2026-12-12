@@ -1665,6 +1665,49 @@ impl TopBarState {
     }
 
 
+    /// Applies local quick-toggle state transitions and returns the native action to dispatch.
+    pub(super) fn apply_quick_toggle_popover_hit(
+        &mut self,
+        hit: &TopBarPopoverHit,
+    ) -> Option<TopBarPopoverClickResult> {
+        let mut result = TopBarPopoverClickResult {
+            action: MacDockAction::None,
+            render_popover: true,
+            mark_all_dirty: false,
+            focus_popover: false,
+        };
+        match hit {
+            TopBarPopoverHit::ToggleHotspot => {
+                self.tray_hot_on = !self.tray_hot_on;
+                result.action = MacDockAction::TrayToggleHotspot;
+            }
+            TopBarPopoverHit::ToggleNightLight => {
+                self.tray_night_on = !self.tray_night_on;
+                result.action = MacDockAction::TrayToggleNightLight;
+            }
+            TopBarPopoverHit::ToggleAirplane => {
+                self.tray_air_on = !self.tray_air_on;
+                result.action = MacDockAction::TrayToggleAirplane;
+            }
+            TopBarPopoverHit::ToggleEnergySaver => {
+                self.tray_bat_saver = !self.tray_bat_saver;
+                result.action = MacDockAction::TrayToggleEnergySaver;
+                result.mark_all_dirty = true;
+            }
+            TopBarPopoverHit::ToggleNearby => {
+                self.tray_near_on = !self.tray_near_on;
+                result.action = MacDockAction::TrayToggleNearby;
+            }
+            TopBarPopoverHit::ToggleCaptions => {
+                self.tray_cap_on = !self.tray_cap_on;
+                result.action = MacDockAction::TrayToggleCaptions;
+            }
+            _ => return None,
+        }
+        Some(result)
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2378,6 +2421,15 @@ impl super::MacDockEngine {
                 }
                 return result.action;
             }
+            if let Some(result) = self.top_bar.apply_quick_toggle_popover_hit(&hit) {
+                if result.render_popover {
+                    self.render_top_popover(cfg);
+                }
+                if result.mark_all_dirty {
+                    self.mark_dirty_paint();
+                }
+                return result.action;
+            }
             match hit {
                 TopBarPopoverHit::SubPageBack => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Main, cfg);
@@ -2412,36 +2464,13 @@ impl super::MacDockEngine {
                     launch_app_path("ms-settings:bluetooth");
                     return MacDockAction::None;
                 }
-                TopBarPopoverHit::ToggleHotspot => {
-                    self.top_bar.tray_hot_on = !self.top_bar.tray_hot_on;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TrayToggleHotspot;
-                }
-                TopBarPopoverHit::ToggleNightLight => {
-                    self.top_bar.tray_night_on = !self.top_bar.tray_night_on;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TrayToggleNightLight;
-                }
-                TopBarPopoverHit::ToggleAirplane => {
-                    self.top_bar.tray_air_on = !self.top_bar.tray_air_on;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TrayToggleAirplane;
-                }
-                TopBarPopoverHit::ToggleEnergySaver => {
-                    self.top_bar.tray_bat_saver = !self.top_bar.tray_bat_saver;
-                    self.render_top_popover(cfg);
-                    self.mark_dirty_paint();
-                    return MacDockAction::TrayToggleEnergySaver;
-                }
-                TopBarPopoverHit::ToggleNearby => {
-                    self.top_bar.tray_near_on = !self.top_bar.tray_near_on;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TrayToggleNearby;
-                }
-                TopBarPopoverHit::ToggleCaptions => {
-                    self.top_bar.tray_cap_on = !self.top_bar.tray_cap_on;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TrayToggleCaptions;
+                TopBarPopoverHit::ToggleHotspot
+                | TopBarPopoverHit::ToggleNightLight
+                | TopBarPopoverHit::ToggleAirplane
+                | TopBarPopoverHit::ToggleEnergySaver
+                | TopBarPopoverHit::ToggleNearby
+                | TopBarPopoverHit::ToggleCaptions => {
+                    unreachable!("Quick-toggle hits were handled by TopBarState");
                 }
                 TopBarPopoverHit::OpenCast => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Cast, cfg);
