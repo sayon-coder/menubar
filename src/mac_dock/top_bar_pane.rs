@@ -1598,6 +1598,73 @@ impl TopBarState {
     }
 
 
+    /// Applies Bluetooth-related Control Center click transitions without host I/O.
+    pub(super) fn apply_bluetooth_popover_hit(
+        &mut self,
+        hit: &TopBarPopoverHit,
+    ) -> Option<TopBarPopoverClickResult> {
+        let mut result = TopBarPopoverClickResult {
+            action: MacDockAction::None,
+            render_popover: false,
+            mark_all_dirty: false,
+            focus_popover: false,
+        };
+        match hit {
+            TopBarPopoverHit::ToggleBluetooth => {
+                self.tray_bt_on = !self.tray_bt_on;
+                self.tray_bt_sub = if self.tray_bt_on {
+                    "On".to_string()
+                } else {
+                    "Off".to_string()
+                };
+                result.action = MacDockAction::TrayToggleBt;
+                result.render_popover = true;
+            }
+            TopBarPopoverHit::BtRefresh => {
+                self.tray_bt_status_msg.clear();
+                result.action = MacDockAction::TrayRefreshBt;
+                result.render_popover = true;
+            }
+            TopBarPopoverHit::BtRowAction(vis_idx) => {
+                let target = if self.popover.cc_page == ControlCenterPage::Cast {
+                    self.tray_bt_devices
+                        .iter()
+                        .filter(|device| device.kind == BtDeviceKind::Audio)
+                        .nth(*vis_idx)
+                        .cloned()
+                } else {
+                    let idx = self.popover.cc_scroll + *vis_idx;
+                    self.tray_bt_devices.get(idx).cloned()
+                };
+                let Some(device) = target else {
+                    return Some(result);
+                };
+                let connect = !device.connected;
+                if let Some(existing) = self
+                    .tray_bt_devices
+                    .iter_mut()
+                    .find(|entry| entry.address == device.address && entry.name == device.name)
+                {
+                    existing.connected = connect;
+                }
+                self.tray_bt_status_msg = if connect {
+                    format!("Connecting {}…", device.name)
+                } else {
+                    format!("Disconnecting {}…", device.name)
+                };
+                result.action = MacDockAction::TrayToggleBtDevice {
+                    name: device.name,
+                    address: device.address,
+                    connect,
+                };
+                result.render_popover = true;
+            }
+            _ => return None,
+        }
+        Some(result)
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2305,6 +2372,12 @@ impl super::MacDockEngine {
                 }
                 return result.action;
             }
+            if let Some(result) = self.top_bar.apply_bluetooth_popover_hit(&hit) {
+                if result.render_popover {
+                    self.render_top_popover(cfg);
+                }
+                return result.action;
+            }
             match hit {
                 TopBarPopoverHit::SubPageBack => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Main, cfg);
@@ -2322,58 +2395,14 @@ impl super::MacDockEngine {
                 | TopBarPopoverHit::WifiPassConnect => {
                     unreachable!("Wi-Fi popover hits were handled by TopBarState");
                 }
-                TopBarPopoverHit::ToggleBluetooth => {
-                    self.top_bar.tray_bt_on = !self.top_bar.tray_bt_on;
-                    self.top_bar.tray_bt_sub = if self.top_bar.tray_bt_on {
-                        "On".to_string()
-                    } else {
-                        "Off".to_string()
-                    };
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TrayToggleBt;
-                }
                 TopBarPopoverHit::BluetoothRow => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Bluetooth, cfg);
                     return MacDockAction::TrayRefreshBt;
                 }
-                TopBarPopoverHit::BtRefresh => {
-                    self.top_bar.tray_bt_status_msg.clear();
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TrayRefreshBt;
-                }
-                TopBarPopoverHit::BtRowAction(vis_idx) => {
-                    let target = if self.top_bar.popover.cc_page == ControlCenterPage::Cast {
-                        self.top_bar.tray_bt_devices
-                            .iter()
-                            .filter(|d| d.kind == BtDeviceKind::Audio)
-                            .nth(vis_idx)
-                            .cloned()
-                    } else {
-                        let idx = self.top_bar.popover.cc_scroll + vis_idx;
-                        self.top_bar.tray_bt_devices.get(idx).cloned()
-                    };
-                    if let Some(dev) = target {
-                        let next_conn = !dev.connected;
-                        if let Some(m) = self
-                            .top_bar.tray_bt_devices
-                            .iter_mut()
-                            .find(|d| d.address == dev.address && d.name == dev.name)
-                        {
-                            m.connected = next_conn;
-                        }
-                        self.top_bar.tray_bt_status_msg = if next_conn {
-                            format!("Connecting {}…", dev.name)
-                        } else {
-                            format!("Disconnecting {}…", dev.name)
-                        };
-                        self.render_top_popover(cfg);
-                        return MacDockAction::TrayToggleBtDevice {
-                            name: dev.name,
-                            address: dev.address,
-                            connect: next_conn,
-                        };
-                    }
-                    return MacDockAction::None;
+                TopBarPopoverHit::ToggleBluetooth
+                | TopBarPopoverHit::BtRefresh
+                | TopBarPopoverHit::BtRowAction(_) => {
+                    unreachable!("Bluetooth popover hits were handled by TopBarState");
                 }
                 TopBarPopoverHit::OpenBtSettings => {
                     unsafe {
