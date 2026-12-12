@@ -2116,6 +2116,45 @@ impl TopBarState {
     }
 
 
+    /// Determines whether a click on this popover item should close the currently visible popover.
+    pub(super) fn should_close_popover_for_toggle(&self, kind: TopBarPopoverKind) -> bool {
+        let same_wifi_subpage = kind == TopBarPopoverKind::Wifi
+            && self.popover.kind == TopBarPopoverKind::ControlCenter
+            && self.popover.cc_page == ControlCenterPage::Wifi;
+        self.popover.visible && (self.popover.kind == kind || same_wifi_subpage)
+    }
+
+    /// Initializes the local state for a newly opened popover after the host computes
+    /// its monitor-clamped window rectangle and page layout.
+    pub(super) fn prepare_popover_open(
+        &mut self,
+        kind: TopBarPopoverKind,
+        monitor_rect: RECT,
+        dpi_u: f32,
+        win_rect: RECT,
+        layout: TopBarPopoverLayout,
+    ) {
+        self.popover.kind = kind;
+        self.popover.cc_page = ControlCenterPage::Main;
+        self.popover.cc_scroll = 0;
+        self.popover.wifi_pass_ssid = None;
+        self.popover.wifi_pass_buf.clear();
+        self.popover.wifi_pass_reveal = false;
+        self.popover.mon_rect = monitor_rect;
+        self.popover.dpi_u = dpi_u;
+        self.popover.win_rect = win_rect;
+        self.popover.layout = layout;
+        self.popover.hovered = None;
+        self.popover.dragging_vol = false;
+        self.popover.dragging_bright = false;
+        if kind == TopBarPopoverKind::ClockCalendar {
+            self.popover.cal_month_offset = 0;
+        }
+        self.popover.opened_at = Instant::now();
+        self.popover.visible = true;
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2620,11 +2659,8 @@ impl super::MacDockEngine {
         u: f32,
         cfg: &AppConfig,
     ) {
-        let same_wifi_subpage = kind == TopBarPopoverKind::Wifi
-            && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
-            && self.top_bar.popover.cc_page == ControlCenterPage::Wifi;
-        if self.top_bar.popover.visible && (self.top_bar.popover.kind == kind || same_wifi_subpage) {
-            self.top_bar.popover.hide();
+        if self.top_bar.should_close_popover_for_toggle(kind) {
+            self.top_bar.hide_popover();
             return;
         }
         if !self.top_bar.popover.ensure_window(self.hinst) {
@@ -2646,21 +2682,13 @@ impl super::MacDockEngine {
         } else {
             (bar_screen.bottom - pad_px + gap).min((mon_rect.bottom - ch - 4).max(mon_rect.top))
         };
-        self.top_bar.popover.kind = kind;
-        self.top_bar.popover.cc_page = ControlCenterPage::Main;
-        self.top_bar.popover.cc_scroll = 0;
-        self.top_bar.popover.wifi_pass_ssid = None;
-        self.top_bar.popover.wifi_pass_buf.clear();
-        self.top_bar.popover.wifi_pass_reveal = false;
-        self.top_bar.popover.mon_rect = mon_rect;
-        self.top_bar.popover.dpi_u = u;
-        self.top_bar.popover.win_rect = RECT {
+        let win_rect = RECT {
             left,
             top,
             right: left + cw,
             bottom: top + ch,
         };
-        self.top_bar.popover.layout = layout_top_bar_popover_page_cfg(
+        let layout = layout_top_bar_popover_page_cfg(
             kind,
             ControlCenterPage::Main,
             qs_vis,
@@ -2669,14 +2697,7 @@ impl super::MacDockEngine {
             0,
             u,
         );
-        self.top_bar.popover.hovered = None;
-        self.top_bar.popover.dragging_vol = false;
-        self.top_bar.popover.dragging_bright = false;
-        if kind == TopBarPopoverKind::ClockCalendar {
-            self.top_bar.popover.cal_month_offset = 0;
-        }
-        self.top_bar.popover.opened_at = Instant::now();
-        self.top_bar.popover.visible = true;
+        self.top_bar.prepare_popover_open(kind, mon_rect, u, win_rect, layout);
         self.render_top_popover(cfg);
         unsafe {
             let _ = SetWindowPos(
