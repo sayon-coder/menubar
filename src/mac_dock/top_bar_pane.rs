@@ -2578,6 +2578,104 @@ impl MenuBarEngine {
         *monitor_backdrops = backdrops;
     }
 
+    /// Reconciles standalone menu-bar panes and the shared backdrop cache without creating dock panes.
+    /// The optional previous dock monitor identities are plain geometry snapshots used only when
+    /// transitioning from combined mode and no prior TopBarPane exists for a display.
+    pub(super) fn reconcile_standalone_monitors(
+        &mut self,
+        include_secondary: bool,
+        previous_dock_monitors: &[(RECT, bool)],
+        monitor_backdrops: &mut Vec<super::MonitorBackdropPane>,
+    ) {
+        let mut infos = crate::taskbar_hide::TaskbarHider::query_all_monitors();
+        if infos.is_empty() {
+            infos.push(windows::Win32::Graphics::Gdi::MONITORINFO {
+                cbSize: std::mem::size_of::<windows::Win32::Graphics::Gdi::MONITORINFO>() as u32,
+                rcMonitor: RECT {
+                    left: 0,
+                    top: 0,
+                    right: 1920,
+                    bottom: 1200,
+                },
+                rcWork: RECT {
+                    left: 0,
+                    top: 0,
+                    right: 1920,
+                    bottom: 1200,
+                },
+                dwFlags: 1,
+            });
+        }
+        infos.sort_by_key(|monitor| {
+            let is_primary = (monitor.dwFlags & 1) != 0;
+            (!is_primary, monitor.rcMonitor.left, monitor.rcMonitor.top)
+        });
+        if !include_secondary && infos.len() > 1 {
+            infos.truncate(1);
+        }
+
+        let mut old_top_bars = std::mem::take(&mut self.top_bar.panes);
+        let mut old_backdrops = std::mem::take(monitor_backdrops);
+        let mut next_top_bars = Vec::with_capacity(infos.len());
+        let mut next_backdrops = Vec::with_capacity(infos.len());
+
+        for (index, monitor) in infos.into_iter().enumerate() {
+            let is_primary = index == 0;
+            let previous_rect = old_top_bars
+                .iter()
+                .find(|pane| pane.is_primary == is_primary)
+                .map(|pane| pane.monitor_rect)
+                .or_else(|| {
+                    previous_dock_monitors
+                        .iter()
+                        .find(|(_, was_primary)| *was_primary == is_primary)
+                        .map(|(rect, _)| *rect)
+                })
+                .unwrap_or(monitor.rcMonitor);
+
+            let top_bar_pos = old_top_bars
+                .iter()
+                .position(|pane| pane.monitor_rect == previous_rect)
+                .or_else(|| old_top_bars.iter().position(|pane| pane.is_primary == is_primary))
+                .or_else(|| if !old_top_bars.is_empty() { Some(0) } else { None });
+            let mut top_bar = if let Some(position) = top_bar_pos {
+                old_top_bars.swap_remove(position)
+            } else {
+                TopBarPane::new()
+            };
+            top_bar.set_monitor_context(monitor.rcMonitor, is_primary);
+
+            let backdrop_pos = old_backdrops
+                .iter()
+                .position(|backdrop| backdrop.monitor_rect == previous_rect)
+                .or_else(|| {
+                    old_backdrops
+                        .iter()
+                        .position(|backdrop| backdrop.monitor_rect == monitor.rcMonitor)
+                })
+                .or_else(|| if !old_backdrops.is_empty() { Some(0) } else { None });
+            let mut monitor_backdrop = if let Some(position) = backdrop_pos {
+                old_backdrops.swap_remove(position)
+            } else {
+                super::MonitorBackdropPane::new(monitor.rcMonitor)
+            };
+            monitor_backdrop.monitor_rect = monitor.rcMonitor;
+
+            next_top_bars.push(top_bar);
+            next_backdrops.push(monitor_backdrop);
+        }
+
+        for mut unused in old_top_bars {
+            unused.destroy();
+        }
+        for mut unused in old_backdrops {
+            unused.clear();
+        }
+
+        self.top_bar.panes = next_top_bars;
+        *monitor_backdrops = next_backdrops;
+    }
+
     /// Computes work-area reserves for the standalone menu bar from its own monitor state.
     pub(super) fn peek_work_area_reserves(
         &self,
