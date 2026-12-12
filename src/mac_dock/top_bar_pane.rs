@@ -2481,8 +2481,8 @@ impl TopBarState {
     }
 }
 
-/// Owns the top-menu-bar state bundle independently of the legacy dock fields.
-/// The parent engine still supplies shared Win32 and graphics resources during this stage.
+/// Owns the top-menu-bar state and its shared graphics/backdrop resources independently
+/// of the legacy dock state. The combined renderer borrows these same instances when needed.
 pub(super) struct MenuBarEngine {
     pub(super) hinst: HINSTANCE,
     pub(super) top_bar: TopBarState,
@@ -2502,8 +2502,7 @@ impl MenuBarEngine {
         }
     }
 
-    /// Presents one owned menu-bar pane using the parent's shared graphics/backdrop resources.
-    /// The legacy dock remains the owner of those shared resources during this extraction stage.
+    /// Presents one owned menu-bar pane using this engine's shared graphics/backdrop resources.
     pub(super) fn render_pane_at_index(
         &mut self,
         pane_index: usize,
@@ -2524,7 +2523,7 @@ impl MenuBarEngine {
         self.monitor_backdrops.insert(pane_index, monitor_backdrop);
         self.top_bar.panes.insert(pane_index, pane);
     }
-    /// Advances one top-bar monitor pane using this owner's module handle and shared host resources.
+    /// Advances one top-bar monitor pane using this owner's module handle and graphics context.
     pub(super) fn tick_pane(
         &mut self,
         pane: &mut TopBarPane,
