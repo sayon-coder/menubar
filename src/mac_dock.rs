@@ -2425,14 +2425,11 @@ impl MacDockEngine {
 
         let fg_hwnd = unsafe { GetForegroundWindow() };
         if cfg.menu_bar_only {
-            let foreground = collect_foreground_window(
+            self.menu_bar.refresh_foreground_app_label(
                 fg_hwnd,
                 &mut self.proc_cache,
                 &mut self.hwnd_aumid_cache,
             );
-            let fg_name = foreground_app_full_title(foreground.as_ref());
-            self.menu_bar.top_bar.fg_full_title = fg_name.clone();
-            self.menu_bar.top_bar.fg_app_title = truncate_title(&fg_name, 22);
 
             let changed = !self.slots.is_empty() || !self.slot_keys.is_empty();
             self.slots.clear();
