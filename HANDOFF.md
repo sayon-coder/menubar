@@ -34,8 +34,8 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `42b1c6d45bb7c8ebbc40fd781a27ffe1b947d51c`
-- Workflow run: [48949084702](https://github.com/sayon-coder/menubar/actions/runs/48949084702)
+- Commit: `0dd68c50ce8bbb16cae19b63270e31b8cde3ed7b`
+- Workflow run: [48949351622](https://github.com/sayon-coder/menubar/actions/runs/48949351622)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved display-projection mode selection and audio-output default selection into `TopBarState`. The state updates the selected topology/default flag and returns the existing system action; the engine retains rendering and action dispatch. Display/audio page navigation and opening Windows Settings remain host operations. Windows MSVC CI is pending for this slice.
+- Moved display-projection mode selection and audio-output default selection into `TopBarState`. The state updates the selected topology/default flag and returns the existing system action; the engine retains rendering and action dispatch. Display/audio page navigation and opening Windows Settings remain host operations. Verified by Windows MSVC CI run [48949351622](https://github.com/sayon-coder/menubar/actions/runs/48949351622).
 - Moved hotspot, night-light, airplane-mode, energy-saver, nearby-sharing and captions toggle mutations into `TopBarState`. The state returns the existing tray action and repaint request; energy saver retains the extra combined-renderer invalidation. Verified by Windows MSVC CI run [48949084702](https://github.com/sayon-coder/menubar/actions/runs/48949084702).
 - Moved Bluetooth popover toggle/refresh and device connect/disconnect state into `TopBarState`, including Cast-page audio-device filtering and the optimistic status message. The host retains Bluetooth page navigation, Windows Settings launch, rendering and action dispatch. Verified by Windows MSVC CI run [48948819786](https://github.com/sayon-coder/menubar/actions/runs/48948819786).
 - Moved Wi-Fi popover click-state transitions into `TopBarState`: toggle/refresh, network disconnect/connect selection, password prompt setup, reveal/cancel and submit. The state returns repaint, shared invalidation, focus and system-action requests; the engine retains only rendering, Win32 focus and action dispatch. The separate Wi-Fi page-navigation transition remains with the host because it also runs the existing popover promotion/layout path. Verified by Windows MSVC CI run [48948540167](https://github.com/sayon-coder/menubar/actions/runs/48948540167).
