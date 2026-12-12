@@ -694,6 +694,14 @@ pub(super) struct TopBarPopoverInputResult {
 }
 
 #[derive(Debug)]
+pub(super) struct TopBarPopoverClickResult {
+    pub(super) action: MacDockAction,
+    pub(super) render_popover: bool,
+    pub(super) mark_all_dirty: bool,
+    pub(super) focus_popover: bool,
+}
+
+#[derive(Debug)]
 pub(super) struct TopBarWheelResult {
     pub(super) render_popover: bool,
     pub(super) action: MacDockAction,
@@ -1507,6 +1515,89 @@ impl TopBarState {
     }
 
 
+    /// Applies Wi-Fi-related popover click transitions without doing host I/O,
+    /// rendering, focus changes or dispatching operating-system actions.
+    pub(super) fn apply_wifi_popover_hit(
+        &mut self,
+        hit: &TopBarPopoverHit,
+    ) -> Option<TopBarPopoverClickResult> {
+        let mut result = TopBarPopoverClickResult {
+            action: MacDockAction::None,
+            render_popover: false,
+            mark_all_dirty: false,
+            focus_popover: false,
+        };
+        match hit {
+            TopBarPopoverHit::ToggleWifi => {
+                self.tray_wifi_on = !self.tray_wifi_on;
+                if !self.tray_wifi_on {
+                    self.popover.wifi_pass_ssid = None;
+                    self.popover.wifi_pass_buf.clear();
+                }
+                result.action = MacDockAction::TrayToggleWifi;
+                result.render_popover = true;
+                result.mark_all_dirty = true;
+            }
+            TopBarPopoverHit::WifiRefresh => {
+                self.tray_wifi_status_msg.clear();
+                result.action = MacDockAction::TrayRefreshWifi;
+                result.render_popover = true;
+            }
+            TopBarPopoverHit::WifiRowAction(vis_idx) => {
+                let idx = self.popover.cc_scroll + *vis_idx;
+                let Some(net) = self.tray_wifi_networks.get(idx).cloned() else {
+                    return Some(result);
+                };
+                if net.connected {
+                    if let Some(network) = self.tray_wifi_networks.get_mut(idx) {
+                        network.connected = false;
+                    }
+                    self.tray_wifi_name = "Disconnected".to_string();
+                    result.action = MacDockAction::TrayDisconnectWifi;
+                    result.render_popover = true;
+                    result.mark_all_dirty = true;
+                } else if net.has_profile || !net.secured {
+                    self.popover.wifi_pass_ssid = None;
+                    self.popover.wifi_pass_buf.clear();
+                    self.tray_wifi_status_msg = format!("Connecting to {}…", net.ssid);
+                    result.action = MacDockAction::TrayConnectWifi {
+                        ssid: net.ssid,
+                        profile_name: net.profile_name,
+                        password: None,
+                        auth_kind: net.auth_kind,
+                    };
+                    result.render_popover = true;
+                } else {
+                    self.popover.wifi_pass_ssid = Some(net.ssid);
+                    self.popover.wifi_pass_auth = net.auth_kind;
+                    self.popover.wifi_pass_buf.clear();
+                    self.popover.wifi_pass_reveal = false;
+                    self.tray_wifi_status_msg.clear();
+                    result.render_popover = true;
+                    result.focus_popover = true;
+                }
+            }
+            TopBarPopoverHit::WifiPassReveal => {
+                self.popover.wifi_pass_reveal = !self.popover.wifi_pass_reveal;
+                result.render_popover = true;
+            }
+            TopBarPopoverHit::WifiPassCancel => {
+                self.popover.wifi_pass_ssid = None;
+                self.popover.wifi_pass_buf.clear();
+                self.popover.wifi_pass_reveal = false;
+                result.render_popover = true;
+            }
+            TopBarPopoverHit::WifiPassConnect => {
+                let (action, render) = self.submit_wifi_password_connect();
+                result.action = action;
+                result.render_popover = render;
+            }
+            _ => return None,
+        }
+        Some(result)
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2197,84 +2288,39 @@ impl super::MacDockEngine {
             let Some(hit) = self.top_bar.popover.hit_at(lx, ly) else {
                 return MacDockAction::None;
             };
+            if let Some(result) = self.top_bar.apply_wifi_popover_hit(&hit) {
+                if result.render_popover {
+                    self.render_top_popover(cfg);
+                }
+                if result.mark_all_dirty {
+                    self.mark_dirty_paint();
+                }
+                if result.focus_popover {
+                    unsafe {
+                        let _ = SetForegroundWindow(self.top_bar.popover.hwnd);
+                        let _ = windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(
+                            Some(self.top_bar.popover.hwnd),
+                        );
+                    }
+                }
+                return result.action;
+            }
             match hit {
                 TopBarPopoverHit::SubPageBack => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Main, cfg);
                     return MacDockAction::None;
                 }
-                TopBarPopoverHit::ToggleWifi => {
-                    self.top_bar.tray_wifi_on = !self.top_bar.tray_wifi_on;
-                    if !self.top_bar.tray_wifi_on {
-                        self.top_bar.popover.wifi_pass_ssid = None;
-                        self.top_bar.popover.wifi_pass_buf.clear();
-                    }
-                    self.render_top_popover(cfg);
-                    self.mark_dirty_paint();
-                    return MacDockAction::TrayToggleWifi;
-                }
                 TopBarPopoverHit::WifiRow => {
                     self.promote_top_popover_to_cc_page(ControlCenterPage::Wifi, cfg);
                     return MacDockAction::TrayRefreshWifi;
                 }
-                TopBarPopoverHit::WifiRefresh => {
-                    self.top_bar.tray_wifi_status_msg.clear();
-                    self.render_top_popover(cfg);
-                    return MacDockAction::TrayRefreshWifi;
-                }
-                TopBarPopoverHit::WifiRowAction(vis_idx) => {
-                    let idx = self.top_bar.popover.cc_scroll + vis_idx;
-                    if let Some(net) = self.top_bar.tray_wifi_networks.get(idx).cloned() {
-                        if net.connected {
-                            if let Some(m) = self.top_bar.tray_wifi_networks.get_mut(idx) {
-                                m.connected = false;
-                            }
-                            self.top_bar.tray_wifi_name = "Disconnected".to_string();
-                            self.render_top_popover(cfg);
-                            self.mark_dirty_paint();
-                            return MacDockAction::TrayDisconnectWifi;
-                        } else if net.has_profile || !net.secured {
-                            self.top_bar.popover.wifi_pass_ssid = None;
-                            self.top_bar.popover.wifi_pass_buf.clear();
-                            self.top_bar.tray_wifi_status_msg = format!("Connecting to {}…", net.ssid);
-                            self.render_top_popover(cfg);
-                            return MacDockAction::TrayConnectWifi {
-                                ssid: net.ssid,
-                                profile_name: net.profile_name,
-                                password: None,
-                                auth_kind: net.auth_kind,
-                            };
-                        } else {
-                            self.top_bar.popover.wifi_pass_ssid = Some(net.ssid);
-                            self.top_bar.popover.wifi_pass_auth = net.auth_kind;
-                            self.top_bar.popover.wifi_pass_buf.clear();
-                            self.top_bar.popover.wifi_pass_reveal = false;
-                            self.top_bar.tray_wifi_status_msg.clear();
-                            self.render_top_popover(cfg);
-                            unsafe {
-                                let _ = SetForegroundWindow(self.top_bar.popover.hwnd);
-                                let _ = windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(
-                                    Some(self.top_bar.popover.hwnd),
-                                );
-                            }
-                            return MacDockAction::None;
-                        }
-                    }
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::WifiPassReveal => {
-                    self.top_bar.popover.wifi_pass_reveal = !self.top_bar.popover.wifi_pass_reveal;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::WifiPassCancel => {
-                    self.top_bar.popover.wifi_pass_ssid = None;
-                    self.top_bar.popover.wifi_pass_buf.clear();
-                    self.top_bar.popover.wifi_pass_reveal = false;
-                    self.render_top_popover(cfg);
-                    return MacDockAction::None;
-                }
-                TopBarPopoverHit::WifiPassConnect => {
-                    return self.submit_wifi_password_connect(cfg);
+                TopBarPopoverHit::ToggleWifi
+                | TopBarPopoverHit::WifiRefresh
+                | TopBarPopoverHit::WifiRowAction(_)
+                | TopBarPopoverHit::WifiPassReveal
+                | TopBarPopoverHit::WifiPassCancel
+                | TopBarPopoverHit::WifiPassConnect => {
+                    unreachable!("Wi-Fi popover hits were handled by TopBarState");
                 }
                 TopBarPopoverHit::ToggleBluetooth => {
                     self.top_bar.tray_bt_on = !self.top_bar.tray_bt_on;
@@ -2709,16 +2755,6 @@ impl super::MacDockEngine {
         if self.top_bar.handle_popover_char(hwnd, ch_code) {
             self.render_top_popover(cfg);
         }
-    }
-
-    /// Host adapter retained for the popover's explicit Connect button.
-    /// Password/state transitions live on TopBarState; this layer only repaints.
-    fn submit_wifi_password_connect(&mut self, cfg: &AppConfig) -> MacDockAction {
-        let (action, render) = self.top_bar.submit_wifi_password_connect();
-        if render {
-            self.render_top_popover(cfg);
-        }
-        action
     }
 
     pub fn handle_top_bar_mouse_wheel(
