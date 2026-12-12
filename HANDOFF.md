@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `9a07a5f90f32addfaf4b355f180a88acdc4b49ae`
+Checkpoint before this commit: `cd2ee2214699b2c2067fea8bdf0e81ae0a205c78`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `0d7bbda4c619a99776260ec91955fce2276b980d`
-- Workflow run: [49000990085](https://github.com/sayon-coder/menubar/actions/runs/49000990085)
+- Commit: `cba9acc65524164d99897ccfab618eb91e0fd2a0`
+- Workflow run: [49001767670](https://github.com/sayon-coder/menubar/actions/runs/49001767670)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource initialization module, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, direct WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, right-click request routing, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The shared graphics-resource initialization module, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, direct WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, right-click request routing, menu-bar disable/cleanup ownership, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
