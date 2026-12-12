@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `354b2ba3aa376a08295ffdc027532bc6c7544491`
-- Workflow run: [48946865504](https://github.com/sayon-coder/menubar/actions/runs/48946865504)
+- Commit: `03912007f816a241713e8c944356cf53e6cac5c9`
+- Workflow run: [48947072559](https://github.com/sayon-coder/menubar/actions/runs/48947072559)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, pointer leave/down transitions, pointer-move/hover/slider state, and popover keyboard/password-entry state are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, pointer leave/down transitions, pointer-move/hover/slider state, popover keyboard/password-entry state, and Control Center/volume mouse-wheel state are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved Control Center list scrolling and top-bar volume-wheel accumulation/step calculation into `TopBarState`. The state now returns a popover repaint request, a volume action, and a combined-renderer invalidation flag; the engine adapter performs those host-side effects. The existing 450 ms wheel reset, sign-change reset, delta clamp, notch cap, configured step size and OSD animation inputs are preserved. Windows MSVC CI is pending for this slice.
+- Moved Control Center list scrolling and top-bar volume-wheel accumulation/step calculation into `TopBarState`. The state now returns a popover repaint request, a volume action, and a combined-renderer invalidation flag; the engine adapter performs those host-side effects. The existing 450 ms wheel reset, sign-change reset, delta clamp, notch cap, configured step size and OSD animation inputs are preserved. Verified by Windows MSVC CI run [48947072559](https://github.com/sayon-coder/menubar/actions/runs/48947072559).
 - Moved Control Center popover keyboard/password-entry transitions into `TopBarState`: Escape cancellation/page reset/close, Enter submission, Backspace deletion and printable password characters. The state returns a repaint request and the Wi-Fi connect action; the engine remains responsible for painting and action dispatch. The legacy WndProc-facing signatures remain unchanged. Verified by Windows MSVC CI run [48946865504](https://github.com/sayon-coder/menubar/actions/runs/48946865504).
 - Moved top-bar mouse-move state transitions into `TopBarState`. Cursor acquisition remains with the Win32 host; the state object now owns mouse-leave registration, hover updates, brightness/volume drag calculations and the resulting repaint/action request. The host still performs rendering and dispatches the action, and combined-mode invalidation remains intact for shared tray rendering. Existing redraw-before-invalidation order is preserved. Verified by Windows MSVC CI run [48946509227](https://github.com/sayon-coder/menubar/actions/runs/48946509227).
 - Moved top-bar pointer-leave and pointer-down state transitions from `MacDockEngine` into `TopBarState`. A small `TopBarRenderTarget` reports whether its popover or a specific pane needs repainting; the engine remains the rendering adapter and the WndProc method signatures are unchanged. Existing brightness/volume slider updates and redraw conditions are preserved. Windows MSVC CI is pending for this slice.
