@@ -2503,11 +2503,19 @@ fn dpi_scale_from_dpi(dpi: u32) -> f32 {
 mod dpi_tests {
     use super::{
         dpi_scale_from_dpi, ControlCenterPage, D2D_RECT_F, MacDockAction, MacDockEdge,
-        TopBarPane, TopBarPaneReleaseContext, TopBarState, TopBarPaneHostCommand,
+        MenuBarEngine, TopBarPane, TopBarPaneReleaseContext, TopBarState, TopBarPaneHostCommand,
         TopBarPopoverClickRoute, TopBarPopoverHostCommand, TopBarPopoverHit, TopBarPopoverKind,
         CleanTopBarItem,
     };
     use windows::Win32::Foundation::{HWND, RECT};
+
+    #[test]
+    fn menu_bar_engine_initializes_owned_top_bar_state() {
+        let engine = MenuBarEngine::new();
+        assert!(engine.top_bar.panes.is_empty());
+        assert!(!engine.top_bar.popover.visible);
+        assert!(engine.top_bar.popover.hwnd.0.is_null());
+    }
 
     #[test]
     fn top_bar_dpi_scale_is_clamped_and_never_below_one() {
