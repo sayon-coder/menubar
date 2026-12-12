@@ -1131,8 +1131,6 @@ unsafe fn handle_top_bar_window_message(
         0x0208 => LRESULT(0),
         0x020A => {
             let delta = ((wparam.0 >> 16) & 0xFFFF) as i16;
-            let sx = (lparam.0 & 0xFFFF) as i16 as i32;
-            let sy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
             let result = state.mac_dock.menu_bar.handle_mouse_wheel(
                 hwnd,
                 delta,
