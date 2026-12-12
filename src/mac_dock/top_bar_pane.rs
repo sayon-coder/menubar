@@ -1522,10 +1522,8 @@ impl TopBarState {
     }
 
 
-    /// Releases a top-bar pane pointer and snapshots the geometry needed by the host action adapter.
-
-    /// A release is accepted only when it lands on an item and either no press item
-    /// was recorded or the press and release resolve to the same item.
+    /// Decides whether the released item matches the item that received pointer-down.
+    /// A missing pressed item is accepted for input paths that do not record WM_LBUTTONDOWN.
     pub(super) fn accepts_click_release(
         clicked: Option<CleanTopBarItem>,
         pressed: Option<CleanTopBarItem>,
@@ -1536,6 +1534,7 @@ impl TopBarState {
         }
     }
 
+    /// Releases a top-bar pane pointer and snapshots the geometry needed by the host action adapter.
     pub(super) fn release_pane_pointer(
         &mut self,
         hwnd: HWND,
