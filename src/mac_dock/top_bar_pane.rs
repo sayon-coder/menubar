@@ -746,6 +746,12 @@ pub(super) struct TopBarPopoverNavigation {
     pub(super) action: MacDockAction,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TopBarPopoverResize {
+    pub(super) window_rect: RECT,
+    pub(super) needs_resize: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TopBarPopoverHostCommand {
     OpenBluetoothSettings,
@@ -1963,6 +1969,54 @@ impl TopBarState {
         self.popover.opened_at = Instant::now();
     }
 
+    /// Computes and applies the state/geometry transition into a Control Center subpage.
+    /// The host owns redraw, SetWindowPos and backdrop positioning.
+    pub(super) fn prepare_control_center_promotion(
+        &mut self,
+        page: ControlCenterPage,
+        cfg: &AppConfig,
+    ) -> TopBarPopoverResize {
+        let dpi_u = self.popover.dpi_u.clamp(1.0, 2.5);
+        let qs_vis = QuickSettingsVis::from_cfg(cfg);
+        let (width_dip, height_dip, _) =
+            top_bar_popover_dims_cfg(TopBarPopoverKind::ControlCenter, page, qs_vis);
+        let width = (width_dip * dpi_u).round() as i32;
+        let height = (height_dip * dpi_u).round() as i32;
+        let old_rect = self.popover.win_rect;
+        let needs_resize = self.popover.kind != TopBarPopoverKind::ControlCenter
+            || old_rect.right - old_rect.left != width
+            || old_rect.bottom - old_rect.top != height;
+        if needs_resize {
+            let monitor = self.popover.mon_rect;
+            let old_center_x = (old_rect.left + old_rect.right) / 2;
+            let min_left = monitor.left + 4;
+            let max_left = (monitor.right - width - 4).max(min_left);
+            let left = (old_center_x - width / 2).clamp(min_left, max_left);
+            // Keep the old bottom edge when the popover is in the lower half;
+            // otherwise keep its top edge anchored.
+            let near_bottom =
+                (old_rect.bottom - monitor.top) > ((monitor.bottom - monitor.top) / 2);
+            let min_top = monitor.top + 4;
+            let max_top = (monitor.bottom - height - 4).max(min_top);
+            let top = if near_bottom {
+                (old_rect.bottom - height).clamp(min_top, max_top)
+            } else {
+                old_rect.top.clamp(min_top, max_top)
+            };
+            self.popover.win_rect = RECT {
+                left,
+                top,
+                right: left + width,
+                bottom: top + height,
+            };
+        }
+        self.prepare_control_center_page(page);
+        TopBarPopoverResize {
+            window_rect: self.popover.win_rect,
+            needs_resize,
+        }
+    }
+
 
     /// Maps navigation hits to their Control Center page and existing host action.
     /// The host still performs the monitor-aware resize, redraw and window presentation.
@@ -2823,43 +2877,10 @@ impl super::MacDockEngine {
     /// Control Center sub-page (`ControlCenterPage::Wifi`, `Bluetooth`, `Audio`, `Cast`, `Project`),
     /// resizing and repositioning the layered window + blur backdrop cleanly within the monitor.
     pub(super) fn promote_top_popover_to_cc_page(&mut self, page: ControlCenterPage, cfg: &AppConfig) {
-        let u = self.top_bar.popover.dpi_u.clamp(1.0, 2.5);
-        let qs_vis = QuickSettingsVis::from_cfg(cfg);
-        let (cw_dip, ch_dip, _) =
-            top_bar_popover_dims_cfg(TopBarPopoverKind::ControlCenter, page, qs_vis);
-        let cw = (cw_dip * u).round() as i32;
-        let ch = (ch_dip * u).round() as i32;
-        let old_rc = self.top_bar.popover.win_rect;
-        let needs_resize = self.top_bar.popover.kind != TopBarPopoverKind::ControlCenter
-            || (old_rc.right - old_rc.left) != cw
-            || (old_rc.bottom - old_rc.top) != ch;
-        if needs_resize {
-            let mon = self.top_bar.popover.mon_rect;
-            let old_cx = (old_rc.left + old_rc.right) / 2;
-            let min_l = mon.left + 4;
-            let max_l = (mon.right - cw - 4).max(min_l);
-            let left = (old_cx - cw / 2).clamp(min_l, max_l);
-            // Keep top edge anchored when hanging below the Top Bar; keep bottom edge anchored
-            // when rising above a bottom bar/dock.
-            let near_bottom = (old_rc.bottom - mon.top) > ((mon.bottom - mon.top) / 2);
-            let min_t = mon.top + 4;
-            let max_t = (mon.bottom - ch - 4).max(min_t);
-            let top = if near_bottom {
-                (old_rc.bottom - ch).clamp(min_t, max_t)
-            } else {
-                old_rc.top.clamp(min_t, max_t)
-            };
-            self.top_bar.popover.win_rect = RECT {
-                left,
-                top,
-                right: left + cw,
-                bottom: top + ch,
-            };
-        }
-        self.top_bar.prepare_control_center_page(page);
+        let resize = self.top_bar.prepare_control_center_promotion(page, cfg);
         self.render_top_popover(cfg);
-        if needs_resize && !self.top_bar.popover.hwnd.0.is_null() {
-            let r = self.top_bar.popover.win_rect;
+        if resize.needs_resize && !self.top_bar.popover.hwnd.0.is_null() {
+            let r = resize.window_rect;
             unsafe {
                 let _ = SetWindowPos(
                     self.top_bar.popover.hwnd,
