@@ -1970,7 +1970,10 @@ fn dpi_scale_from_dpi(dpi: u32) -> f32 {
 
 #[cfg(test)]
 mod dpi_tests {
-    use super::{dpi_scale_from_dpi, TopBarPane};
+    use super::{
+        dpi_scale_from_dpi, ControlCenterPage, MacDockAction, TopBarPane,
+        TopBarPopoverClickRoute, TopBarPopoverHostCommand, TopBarPopoverHit, TopBarState,
+    };
     use windows::Win32::Foundation::RECT;
 
     #[test]
@@ -1981,6 +1984,36 @@ mod dpi_tests {
         assert_eq!(dpi_scale_from_dpi(144), 1.5);
         assert_eq!(dpi_scale_from_dpi(192), 2.0);
         assert_eq!(dpi_scale_from_dpi(384), 2.5);
+    }
+
+    #[test]
+    fn popover_click_router_preserves_control_center_navigation() {
+        let mut state = TopBarState::new();
+        match state.route_popover_click(&TopBarPopoverHit::WifiRow, 0.0) {
+            TopBarPopoverClickRoute::Navigation(navigation) => {
+                assert_eq!(navigation.page, ControlCenterPage::Wifi);
+                assert_eq!(navigation.action, MacDockAction::TrayRefreshWifi);
+            }
+            other => panic!("expected Wi-Fi page navigation, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn popover_click_router_returns_settings_as_host_commands() {
+        let mut state = TopBarState::new();
+        match state.route_popover_click(&TopBarPopoverHit::OpenWifiSettings, 0.0) {
+            TopBarPopoverClickRoute::HostCommand(TopBarPopoverHostCommand::OpenWifiSettings) => {}
+            other => panic!("expected Wi-Fi settings host command, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn popover_click_router_keeps_media_transport_actions() {
+        let mut state = TopBarState::new();
+        assert!(matches!(
+            state.route_popover_click(&TopBarPopoverHit::MediaPrev, 0.0),
+            TopBarPopoverClickRoute::Action(MacDockAction::MediaPrev)
+        ));
     }
 
     #[test]
