@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `f24d9c20129c493189dc1fb85f6c8d3a18dbeb32`
+Checkpoint before this commit: `2dae34abb7886e372760be1d1fb86b9dadd1c8ee`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `0dd68c50ce8bbb16cae19b63270e31b8cde3ed7b`
-- Workflow run: [48949351622](https://github.com/sayon-coder/menubar/actions/runs/48949351622)
+- Commit: `2dae34abb7886e372760be1d1fb86b9dadd1c8ee`
+- Workflow run: [48953143530](https://github.com/sayon-coder/menubar/actions/runs/48953143530)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, Wi-Fi/Bluetooth/quick-toggle state, display/audio selection, audio/media/calendar click state, Control Center page-state promotion, page-navigation hit routing unified popover click routing, and simple top-bar item command routing and pane click-release acceptance and MenuDock context-menu anchor geometry hidden-tray overflow geometry and shared Clock/Quick Settings popover anchor geometry are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, hit-test/cursor and pointer transitions, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, Wi-Fi/Bluetooth/quick-toggle state, display/audio selection, audio/media/calendar click state, Control Center page-state promotion, page-navigation hit routing unified popover click routing, and simple top-bar item command routing and pane click-release acceptance and MenuDock context-menu anchor geometry hidden-tray overflow geometry shared Clock/Quick Settings popover anchor geometry, and popover open/toggle layout state are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,6 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
+- Moved same-kind popover toggle/close checks, Wi-Fi compact/subpage toggle behaviour, open-state resets, Quick Settings visibility-aware layout and monitor-clamped opening geometry into `TopBarState`. The host retains HWND creation, rendering, foreground activation, layered-window positioning and backdrop ordering. Added tests for monitor bounds, state reset, bottom-edge placement, Clock calendar reset and Wi-Fi compact/subpage close behaviour. Windows MSVC CI is pending for this slice.
 - Moved shared Clock and Quick Settings popover anchor calculation into `TopBarState::popover_anchor_for_release`. It returns the same slot-centred/pointer-fallback X coordinate, screen-space bar rectangle, monitor rectangle and DPI used by both callers. The engine still selects the popover kind and owns window sizing/presentation. Added regression coverage for slot and pointer fallback. Verified by Windows MSVC CI run [48952972615](https://github.com/sayon-coder/menubar/actions/runs/48952972615).
 - Moved hidden-tray overflow `TrayBarSpec` geometry into `TopBarState::hidden_tray_bar_spec`: slot/pointer fallback anchor, full-bar shelf rectangle, top/bottom edge, DPI, clamped icon size and corner radius. The engine still hides the popover and invokes the existing native tray-overflow host. Added regression coverage for slot/fallback anchors, shelf bounds, edge and DPI-scaled metrics. Verified by Windows MSVC CI run [48952540757](https://github.com/sayon-coder/menubar/actions/runs/48952540757).
 - Moved the left-click MenuDock context-menu target and anchor calculation into `TopBarState::menu_dock_context_request`. It uses the clicked slot centre (with the existing pointer-X fallback), stores the active monitor target, and preserves the four-pixel offset above/below the bar. The engine still opens the existing native menu. Added top-edge and bottom-edge geometry regression coverage. Verified by Windows MSVC CI run [48952131313](https://github.com/sayon-coder/menubar/actions/runs/48952131313).
