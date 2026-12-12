@@ -2645,7 +2645,7 @@ impl super::MacDockEngine {
             let Some(hit) = self.top_bar.popover.hit_at(lx, ly) else {
                 return MacDockAction::None;
             };
-            match self.top_bar.route_popover_click(&hit, lx) {
+            return match self.top_bar.route_popover_click(&hit, lx) {
                 TopBarPopoverClickRoute::State(result) => {
                     if result.render_popover {
                         self.render_top_popover(cfg);
@@ -2731,7 +2731,7 @@ impl super::MacDockEngine {
                 },
                 TopBarPopoverClickRoute::Action(action) => action,
                 TopBarPopoverClickRoute::Unhandled => MacDockAction::None,
-            }
+            };
         }
         if let Some(release) = self.top_bar.release_pane_pointer(hwnd, lx, ly) {
             let TopBarPaneReleaseContext {
