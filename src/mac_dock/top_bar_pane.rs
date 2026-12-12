@@ -1852,21 +1852,6 @@ impl super::MacDockEngine {
         }
         result.action
     }
-            }
-            return MacDockAction::None;
-        }
-        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
-            self.top_bar.panes[pi].track_mouse_leave();
-            let mut pt = POINT::default();
-            if unsafe { GetCursorPos(&mut pt).is_ok() }
-                && self.top_bar.panes[pi].update_hover_from_screen_point(pt)
-            {
-                self.render_top_bar_at_index(pi, cfg);
-            }
-            return MacDockAction::None;
-        }
-        MacDockAction::None
-    }
 
     pub fn handle_top_bar_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
         match self.top_bar.clear_pointer_state_for_hwnd(hwnd) {
