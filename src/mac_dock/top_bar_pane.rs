@@ -2205,7 +2205,8 @@ mod dpi_tests {
     use super::{
         dpi_scale_from_dpi, ControlCenterPage, D2D_RECT_F, MacDockAction, MacDockEdge,
         TopBarPane, TopBarPaneReleaseContext, TopBarState, TopBarPaneHostCommand,
-        TopBarPopoverClickRoute, TopBarPopoverHostCommand, TopBarPopoverHit, CleanTopBarItem,
+        TopBarPopoverClickRoute, TopBarPopoverHostCommand, TopBarPopoverHit, TopBarPopoverKind,
+        CleanTopBarItem,
     };
     use windows::Win32::Foundation::{HWND, RECT};
 
@@ -2217,6 +2218,94 @@ mod dpi_tests {
         assert_eq!(dpi_scale_from_dpi(144), 1.5);
         assert_eq!(dpi_scale_from_dpi(192), 2.0);
         assert_eq!(dpi_scale_from_dpi(384), 2.5);
+    }
+
+    #[test]
+    fn open_popover_layout_clamps_and_resets_owned_state() {
+        let mut cfg = crate::config::AppConfig::default();
+        let mut state = TopBarState::new();
+        let monitor = RECT {
+            left: 100,
+            top: 40,
+            right: 1420,
+            bottom: 940,
+        };
+        let bar = RECT {
+            left: 100,
+            top: 40,
+            right: 1420,
+            bottom: 80,
+        };
+
+        state.popover.cc_page = ControlCenterPage::Wifi;
+        state.popover.cc_scroll = 4;
+        state.popover.wifi_pass_ssid = Some("test-network".to_string());
+        state.popover.wifi_pass_buf = "secret".to_string();
+        state.popover.wifi_pass_reveal = true;
+        state.popover.hovered = Some(TopBarPopoverHit::ToggleWifi);
+        state.popover.dragging_vol = true;
+        state.popover.dragging_bright = true;
+        state.popover.cal_month_offset = 9;
+
+        let rect = state.prepare_open_popover(
+            TopBarPopoverKind::ControlCenter,
+            1400,
+            bar,
+            monitor,
+            1.5,
+            &cfg,
+        );
+        assert_eq!(state.popover.win_rect.left, rect.left);
+        assert_eq!(state.popover.win_rect.top, rect.top);
+        assert!(rect.left >= monitor.left + 4);
+        assert!(rect.right <= monitor.right - 4);
+        assert!(rect.top >= monitor.top + 4);
+        assert!(rect.bottom <= monitor.bottom - 4);
+        assert!(state.popover.visible);
+        assert_eq!(state.popover.kind, TopBarPopoverKind::ControlCenter);
+        assert_eq!(state.popover.cc_page, ControlCenterPage::Main);
+        assert_eq!(state.popover.cc_scroll, 0);
+        assert!(state.popover.wifi_pass_ssid.is_none());
+        assert!(state.popover.wifi_pass_buf.is_empty());
+        assert!(!state.popover.wifi_pass_reveal);
+        assert!(state.popover.hovered.is_none());
+        assert!(!state.popover.dragging_vol);
+        assert!(!state.popover.dragging_bright);
+        assert_eq!(state.popover.cal_month_offset, 9);
+        assert_eq!(state.popover.mon_rect.left, monitor.left);
+        assert_eq!(state.popover.dpi_u, 1.5);
+
+        state.popover.cal_month_offset = 12;
+        cfg.clean_top_bar_edge = crate::config::CleanTopBarEdge::Bottom;
+        let bottom_rect = state.prepare_open_popover(
+            TopBarPopoverKind::ClockCalendar,
+            120,
+            bar,
+            monitor,
+            1.5,
+            &cfg,
+        );
+        assert!(bottom_rect.left >= monitor.left + 4);
+        assert!(bottom_rect.right <= monitor.right - 4);
+        assert!(bottom_rect.bottom < bar.bottom);
+        assert_eq!(state.popover.cal_month_offset, 0);
+        assert_eq!(state.popover.kind, TopBarPopoverKind::ClockCalendar);
+    }
+
+    #[test]
+    fn wifi_compact_and_expanded_page_share_toggle_close_behavior() {
+        let mut state = TopBarState::new();
+        state.popover.visible = true;
+        state.popover.kind = TopBarPopoverKind::ControlCenter;
+        state.popover.cc_page = ControlCenterPage::Wifi;
+        assert!(state.close_popover_if_same_kind(TopBarPopoverKind::Wifi));
+        assert!(!state.popover.visible);
+
+        state.popover.visible = true;
+        state.popover.kind = TopBarPopoverKind::ControlCenter;
+        state.popover.cc_page = ControlCenterPage::Bluetooth;
+        assert!(!state.close_popover_if_same_kind(TopBarPopoverKind::Wifi));
+        assert!(state.popover.visible);
     }
 
     #[test]
@@ -2714,8 +2803,8 @@ impl super::MacDockEngine {
                 Some(HWND_TOPMOST),
                 window_rect.left,
                 window_rect.top,
-                (window_rect.right - window_rect.left).max(16),
-                (window_rect.bottom - window_rect.top).max(16),
+                window_rect.right - window_rect.left,
+                window_rect.bottom - window_rect.top,
                 SWP_SHOWWINDOW,
             );
             let _ = SetForegroundWindow(self.top_bar.popover.hwnd);
