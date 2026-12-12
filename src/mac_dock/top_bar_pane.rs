@@ -3617,9 +3617,6 @@ impl super::MacDockEngine {
 }
 
 impl super::MacDockEngine {
-}
-
-impl super::MacDockEngine {
     pub fn owns_top_bar_hwnd(&self, hwnd: HWND) -> bool {
         self.menu_bar.top_bar.owns_hwnd(hwnd)
     }
