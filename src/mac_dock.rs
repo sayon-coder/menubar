@@ -521,7 +521,7 @@ fn pane_effective_config<'a>(
     std::borrow::Cow::Borrowed(cfg)
 }
 
-mod top_bar_pane;
+pub(crate) mod top_bar_pane;
 use self::top_bar_pane::{MenuBarEngine, TopBarPane};
 
 struct MonitorBackdropCache {
@@ -1025,7 +1025,7 @@ pub struct MacDockEngine {
     slots: Vec<DockSlotKind>,
     slot_keys: Vec<String>,
     panes: Vec<DockMonitorPane>,
-    menu_bar: MenuBarEngine,
+    pub(crate) menu_bar: MenuBarEngine,
     bounce_until: HashMap<String, Instant>,
     pop_until: HashMap<String, Instant>,
     last_app_click: HashMap<String, Instant>,
