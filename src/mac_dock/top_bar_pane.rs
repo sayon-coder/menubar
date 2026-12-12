@@ -2532,6 +2532,7 @@ impl MenuBarEngine {
     }
 
     /// Opens or toggles a popover, keeping window creation and native presentation with MenuBarEngine.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn open_or_toggle_popover(
         &mut self,
         hinst: HINSTANCE,
@@ -3303,16 +3304,6 @@ impl TopBarState {
 }
 
 impl super::MacDockEngine {
-            #[allow(clippy::too_many_arguments)]
-
-
-
-    /// Seamlessly promotes a compact single-item Top Bar popover (such as `TopBarPopoverKind::Wifi`
-    /// when the user clicks "Choose Network…" or the active network card) into the full interactive
-    /// Control Center sub-page (`ControlCenterPage::Wifi`, `Bluetooth`, `Audio`, `Cast`, `Project`),
-    /// resizing and repositioning the layered window + blur backdrop cleanly within the monitor.
-
-
     pub(super) fn render_top_popover(&mut self, cfg: &AppConfig) {
         self.menu_bar.render_popover(
             self.hinst,
@@ -3422,12 +3413,12 @@ impl super::MacDockEngine {
                 }
                 TopBarPopoverClickRoute::Navigation(navigation) => {
                     self.menu_bar.promote_popover_to_cc_page(
-                    self.hinst,
-                    &mut self.graphics,
-                    &self.monitor_backdrops,
-                    navigation.page,
-                    cfg,
-                );
+                        self.hinst,
+                        &mut self.graphics,
+                        &self.monitor_backdrops,
+                        navigation.page,
+                        cfg,
+                    );
                     navigation.action
                 }
                 TopBarPopoverClickRoute::HostCommand(command) => match command {
