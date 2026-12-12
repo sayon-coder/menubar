@@ -2491,11 +2491,30 @@ pub(super) struct MenuBarEngine {
     /// Process and AUMID caches shared by foreground-label lookup and dock window inventory.
     pub(super) proc_cache: std::collections::HashMap<u32, (String, String)>,
     pub(super) hwnd_aumid_cache: std::collections::HashMap<isize, String>,
+    pub(super) shell_hook_msg: u32,
+    pub(super) win_event_hooks_active: bool,
     /// Per-monitor backdrop cache shared by the menu bar and combined dock renderer.
     pub(super) monitor_backdrops: Vec<super::MonitorBackdropPane>,
 }
 
 impl MenuBarEngine {
+    pub(super) fn set_win_event_hooks_active(&mut self, active: bool) {
+        self.win_event_hooks_active = active;
+    }
+
+    pub(super) fn shell_hook_msg(&self) -> u32 {
+        self.shell_hook_msg
+    }
+
+    /// Fallback full-enumeration interval: event-driven when ShellHook and WinEvent hooks are healthy.
+    pub(super) fn fallback_full_sync_interval(&self) -> Duration {
+        if self.shell_hook_msg != 0 && self.win_event_hooks_active {
+            Duration::from_secs(30)
+        } else {
+            Duration::from_secs(4)
+        }
+    }
+
     pub(super) fn new(hinst: HINSTANCE) -> Self {
         Self {
             hinst,
@@ -2503,6 +2522,8 @@ impl MenuBarEngine {
             graphics: SharedGraphicsContext::new(),
             proc_cache: std::collections::HashMap::new(),
             hwnd_aumid_cache: std::collections::HashMap::new(),
+            shell_hook_msg: unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) },
+            win_event_hooks_active: false,
             monitor_backdrops: Vec::new(),
         }
     }
