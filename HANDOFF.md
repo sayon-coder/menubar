@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `a439945afc14e82b8c587af5dd569dfd866a4fd5`
+Checkpoint before this commit: `35523fd26e55cafd7941c7609b487a6f5d741a7d`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `d71b0f1febe1abfea02cb0069a4f930b23146934`
-- Workflow run: [48994556314](https://github.com/sayon-coder/menubar/actions/runs/48994556314)
+- Commit: `a439945afc14e82b8c587af5dd569dfd866a4fd5`
+- Workflow run: [48995187106](https://github.com/sayon-coder/menubar/actions/runs/48995187106)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The shared graphics-resource initialization module, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,8 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved standalone active-application title refresh into `MenuBarEngine::refresh_foreground_app_label`. It updates the menu-bar's full/short foreground titles using the existing host-owned process and AUMID caches, avoiding duplicate shell lookups; the parent retains only legacy dock-slot/cache cleanup. Windows MSVC CI is pending for this slice.
+- Moved ownership of the single shared `SharedGraphicsContext` and per-monitor backdrop collection from `MacDockEngine` into `MenuBarEngine`. The retained combined dock now accesses those same instances through `self.menu_bar`; standalone top-bar render, tick, popover and monitor-reconciliation paths use owner-held resources directly. No graphics factory, render target, brush or backdrop cache is duplicated. Windows MSVC CI is pending for this slice.
+- Moved standalone active-application title refresh into `MenuBarEngine::refresh_foreground_app_label`. It updates the menu-bar's full/short foreground titles using the existing host-owned process and AUMID caches, avoiding duplicate shell lookups; the parent retains only legacy dock-slot/cache cleanup. Verified by Windows MSVC CI run [48995187106](https://github.com/sayon-coder/menubar/actions/runs/48995187106).
 
 - Simplified the remaining `MacDockEngine::reconcile_monitors` body to combined mode only after its early standalone delegation. It now always reuses/creates a `DockMonitorPane`, uses that pane's previous bounds as the monitor identity anchor, and no longer contains `Option<DockMonitorPane>`/standalone-only creation branches. Existing top-bar/backdrop pairing and stale-pane cleanup remain in the combined path. Verified by Windows MSVC CI run [48994556314](https://github.com/sayon-coder/menubar/actions/runs/48994556314).
 
