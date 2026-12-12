@@ -3034,9 +3034,8 @@ impl MacDockEngine {
             let mut monitor_backdrops = std::mem::take(&mut self.monitor_backdrops);
             for (index, top_bar) in top_bar_panes.iter_mut().enumerate() {
                 if let Some(monitor_backdrop) = monitor_backdrops.get_mut(index) {
-                    self.menu_bar.top_bar.tick_pane(
+                    self.menu_bar.tick_pane(
                         top_bar,
-                        self.hinst,
                         &mut self.graphics,
                         &mut monitor_backdrop.backdrop,
                         cfg,
@@ -3045,9 +3044,8 @@ impl MacDockEngine {
                     );
                 } else {
                     let mut fallback_backdrop = MonitorBackdropCache::new();
-                    self.menu_bar.top_bar.tick_pane(
+                    self.menu_bar.tick_pane(
                         top_bar,
-                        self.hinst,
                         &mut self.graphics,
                         &mut fallback_backdrop,
                         cfg,
@@ -3082,9 +3080,8 @@ impl MacDockEngine {
                     );
                     if let Some(top_bar) = top_bar_panes.get_mut(index) {
                         top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
-                        self.menu_bar.top_bar.tick_pane(
+                        self.menu_bar.tick_pane(
                             top_bar,
-                            self.hinst,
                             &mut self.graphics,
                             &mut monitor_backdrop.backdrop,
                             &pcfg,
@@ -3106,9 +3103,8 @@ impl MacDockEngine {
                     );
                     if let Some(top_bar) = top_bar_panes.get_mut(index) {
                         top_bar.set_monitor_context(pane.mon_rect, pane.is_primary);
-                        self.menu_bar.top_bar.tick_pane(
+                        self.menu_bar.tick_pane(
                             top_bar,
-                            self.hinst,
                             &mut self.graphics,
                             &mut fallback_backdrop,
                             &pcfg,
