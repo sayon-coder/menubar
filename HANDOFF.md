@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `29742873882456dfab61ed575f6aba8f2ea674c9`
-- Workflow run: [48947340260](https://github.com/sayon-coder/menubar/actions/runs/48947340260)
+- Commit: `776016bf01912d7ebb49402dc6cc51bcf34f7977`
+- Workflow run: [48947650377](https://github.com/sayon-coder/menubar/actions/runs/48947650377)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, pointer leave/down transitions, pointer-move/hover/slider state, popover keyboard/password-entry state, and Control Center/volume mouse-wheel state, and right-click context-menu target/anchor selection are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, pointer leave/down transitions, pointer-move/hover/slider state, popover keyboard/password-entry state, and Control Center/volume mouse-wheel state, right-click context-menu target/anchor selection, and popover brightness/volume drag-release state are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
