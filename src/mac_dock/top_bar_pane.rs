@@ -2515,6 +2515,16 @@ impl super::MacDockEngine {
         }
     }
 
+    /// Host adapter retained for the popover's explicit Connect button.
+    /// Password/state transitions live on TopBarState; this layer only repaints.
+    fn submit_wifi_password_connect(&mut self, cfg: &AppConfig) -> MacDockAction {
+        let (action, render) = self.top_bar.submit_wifi_password_connect();
+        if render {
+            self.render_top_popover(cfg);
+        }
+        action
+    }
+
     pub fn handle_top_bar_mouse_wheel(
         &mut self,
         hwnd: HWND,
