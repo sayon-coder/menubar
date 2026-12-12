@@ -674,6 +674,12 @@ pub(super) struct TopBarState {
     pub(super) active_menu_target: (HWND, RECT),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum TopBarRenderTarget {
+    Popover,
+    Pane(usize),
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1037,6 +1043,61 @@ impl TopBarState {
         }
         LRESULT(1)
     }
+
+    /// Clears pointer state for an owned top-bar or popover HWND and returns
+    /// the surface that needs repainting, if its visual state actually changed.
+    pub(super) fn clear_pointer_state_for_hwnd(
+        &mut self,
+        hwnd: HWND,
+    ) -> Option<TopBarRenderTarget> {
+        if !hwnd.0.is_null() && hwnd == self.popover.hwnd {
+            return self
+                .popover
+                .clear_pointer_state()
+                .then_some(TopBarRenderTarget::Popover);
+        }
+        let pi = self.pane_idx_for_hwnd(hwnd)?;
+        self.panes[pi]
+            .clear_pointer_state()
+            .then_some(TopBarRenderTarget::Pane(pi))
+    }
+
+    /// Applies a pointer-down to the owning top-bar surface.
+    /// Rendering stays with the host because it borrows shared graphics resources.
+    pub(super) fn press_pointer(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+    ) -> Option<TopBarRenderTarget> {
+        if !hwnd.0.is_null() && hwnd == self.popover.hwnd {
+            let hit = self.popover.press_at(lx, ly);
+            match hit {
+                Some(TopBarPopoverHit::BrightnessTrack) => {
+                    let tr = self.popover.layout.bright_track_r;
+                    let width = (tr.right - tr.left).max(8.0);
+                    self.tray_bright_pct =
+                        (((lx - tr.left) / width).clamp(0.0, 1.0) * 100.0).round() as u8;
+                    return Some(TopBarRenderTarget::Popover);
+                }
+                Some(TopBarPopoverHit::VolumeTrack) => {
+                    let tr = self.popover.layout.vol_track_r;
+                    let width = (tr.right - tr.left).max(8.0);
+                    let pct = (((lx - tr.left) / width).clamp(0.0, 1.0) * 100.0).round() as u8;
+                    self.tray_vol_pct = pct;
+                    if pct > 0 {
+                        self.tray_vol_muted = false;
+                    }
+                    return Some(TopBarRenderTarget::Popover);
+                }
+                _ => return None,
+            }
+        }
+        let pi = self.pane_idx_for_hwnd(hwnd)?;
+        self.panes[pi].press_at(lx, ly);
+        Some(TopBarRenderTarget::Pane(pi))
+    }
+
 
 }
 
@@ -1730,48 +1791,25 @@ impl super::MacDockEngine {
     }
 
     pub fn handle_top_bar_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
-        if !hwnd.0.is_null() && hwnd == self.top_bar.popover.hwnd {
-            if self.top_bar.popover.clear_pointer_state() {
-                self.render_top_popover(cfg);
-            }
-            return;
+        match self.top_bar.clear_pointer_state_for_hwnd(hwnd) {
+            Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
+            Some(TopBarRenderTarget::Pane(pi)) => self.render_top_bar_at_index(pi, cfg),
+            None => {}
         }
-        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
-            if self.top_bar.panes[pi].clear_pointer_state() {
-                self.render_top_bar_at_index(pi, cfg);
-            }
-            return;
-        }
-
     }
 
-    pub fn handle_top_bar_lbutton_down(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &AppConfig) {
-        if !hwnd.0.is_null() && hwnd == self.top_bar.popover.hwnd {
-            let hit = self.top_bar.popover.press_at(lx, ly);
-            if hit == Some(TopBarPopoverHit::BrightnessTrack) {
-                let tr = self.top_bar.popover.layout.bright_track_r;
-                let w = (tr.right - tr.left).max(8.0);
-                let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                self.top_bar.tray_bright_pct = pct;
-                self.render_top_popover(cfg);
-            } else if hit == Some(TopBarPopoverHit::VolumeTrack) {
-                let tr = self.top_bar.popover.layout.vol_track_r;
-                let w = (tr.right - tr.left).max(8.0);
-                let pct = (((lx - tr.left) / w).clamp(0.0, 1.0) * 100.0).round() as u8;
-                self.top_bar.tray_vol_pct = pct;
-                if pct > 0 {
-                    self.top_bar.tray_vol_muted = false;
-                }
-                self.render_top_popover(cfg);
-            }
-            return;
+    pub fn handle_top_bar_lbutton_down(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+        cfg: &AppConfig,
+    ) {
+        match self.top_bar.press_pointer(hwnd, lx, ly) {
+            Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
+            Some(TopBarRenderTarget::Pane(pi)) => self.render_top_bar_at_index(pi, cfg),
+            None => {}
         }
-        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
-            self.top_bar.panes[pi].press_at(lx, ly);
-            self.render_top_bar_at_index(pi, cfg);
-            return;
-        }
-
     }
 
     pub fn handle_top_bar_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
