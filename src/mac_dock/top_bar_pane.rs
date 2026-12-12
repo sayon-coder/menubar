@@ -714,6 +714,14 @@ pub(super) struct TopBarContextMenuRequest {
     pub(super) open_start_menu: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TopBarPopoverAnchor {
+    pub(super) anchor_x: i32,
+    pub(super) bar_screen: RECT,
+    pub(super) monitor_rect: RECT,
+    pub(super) dpi_u: f32,
+}
+
 #[derive(Debug)]
 pub(super) struct TopBarPointerReleaseResult {
     pub(super) action: MacDockAction,
@@ -2080,6 +2088,34 @@ impl TopBarState {
     }
 
 
+    /// Builds the shared screen-space anchor passed to the native popover host.
+    /// Slot-centred positioning and the pointer fallback are common to Quick Settings and Clock.
+    pub(super) fn popover_anchor_for_release(
+        &self,
+        release: &TopBarPaneReleaseContext,
+        lx: f32,
+    ) -> TopBarPopoverAnchor {
+        let anchor_x = release
+            .slot_rect
+            .map(|rect| {
+                release.window_rect.left + ((rect.left + rect.right) * 0.5).round() as i32
+            })
+            .unwrap_or(release.window_rect.left + lx.round() as i32);
+        let bar_screen = RECT {
+            left: release.window_rect.left + release.bar_local.left.round() as i32,
+            top: release.window_rect.top + release.bar_local.top.round() as i32,
+            right: release.window_rect.left + release.bar_local.right.round() as i32,
+            bottom: release.window_rect.top + release.bar_local.bottom.round() as i32,
+        };
+        TopBarPopoverAnchor {
+            anchor_x,
+            bar_screen,
+            monitor_rect: release.monitor_rect,
+            dpi_u: release.dpi_u,
+        }
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -3046,11 +3082,7 @@ impl super::MacDockEngine {
                 pane_index: pi,
                 clicked,
                 click_accepted,
-                monitor_rect: mon_rc,
-                window_rect: top_rc,
-                bar_local: bar_loc,
-                slot_rect: slot_rect_opt,
-                dpi_u,
+                ..
             } = release_context;
             self.render_top_bar_at_index(pi, cfg);
 
@@ -3136,21 +3168,13 @@ impl super::MacDockEngine {
                         CleanTopBarItem::Battery => TopBarPopoverKind::Battery,
                         _ => TopBarPopoverKind::ControlCenter,
                     };
-                    let anchor_x = slot_rect_opt
-                        .map(|r| top_rc.left + ((r.left + r.right) * 0.5).round() as i32)
-                        .unwrap_or(top_rc.left + lx.round() as i32);
-                    let bar_screen = RECT {
-                        left: top_rc.left + bar_loc.left.round() as i32,
-                        top: top_rc.top + bar_loc.top.round() as i32,
-                        right: top_rc.left + bar_loc.right.round() as i32,
-                        bottom: top_rc.top + bar_loc.bottom.round() as i32,
-                    };
+                    let anchor = self.top_bar.popover_anchor_for_release(&release_context, lx);
                     self.open_or_toggle_top_popover(
                         pop_kind,
-                        anchor_x,
-                        bar_screen,
-                        mon_rc,
-                        dpi_u,
+                        anchor.anchor_x,
+                        anchor.bar_screen,
+                        anchor.monitor_rect,
+                        anchor.dpi_u,
                         cfg,
                     );
                     if item == CleanTopBarItem::Wifi && self.top_bar.popover.visible {
@@ -3159,21 +3183,13 @@ impl super::MacDockEngine {
                     return MacDockAction::None;
                 }
                 CleanTopBarItem::Clock => {
-                    let anchor_x = slot_rect_opt
-                        .map(|r| top_rc.left + ((r.left + r.right) * 0.5).round() as i32)
-                        .unwrap_or(top_rc.left + lx.round() as i32);
-                    let bar_screen = RECT {
-                        left: top_rc.left + bar_loc.left.round() as i32,
-                        top: top_rc.top + bar_loc.top.round() as i32,
-                        right: top_rc.left + bar_loc.right.round() as i32,
-                        bottom: top_rc.top + bar_loc.bottom.round() as i32,
-                    };
+                    let anchor = self.top_bar.popover_anchor_for_release(&release_context, lx);
                     self.open_or_toggle_top_popover(
                         TopBarPopoverKind::ClockCalendar,
-                        anchor_x,
-                        bar_screen,
-                        mon_rc,
-                        dpi_u,
+                        anchor.anchor_x,
+                        anchor.bar_screen,
+                        anchor.monitor_rect,
+                        anchor.dpi_u,
                         cfg,
                     );
                     return MacDockAction::None;
