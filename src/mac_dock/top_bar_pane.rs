@@ -980,6 +980,64 @@ impl TopBarState {
         }
         false
     }
+    /// Resolves non-client hit-test regions for top-bar and popover HWNDs.
+    /// The policy belongs to the top-bar state, not the legacy dock engine.
+    pub(super) fn handle_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
+        if !hwnd.0.is_null() && hwnd == self.popover.hwnd {
+            if !self.popover.visible {
+                return LRESULT(-1);
+            }
+            let lx = (sx - self.popover.win_rect.left) as f32;
+            let ly = (sy - self.popover.win_rect.top) as f32;
+            let pr = self.popover.layout.panel_r;
+            if lx >= pr.left && lx <= pr.right && ly >= pr.top && ly <= pr.bottom {
+                return LRESULT(1);
+            }
+            return LRESULT(-1);
+        }
+        if let Some(pi) = self.pane_idx_for_hwnd(hwnd) {
+            let top_bar = &self.panes[pi];
+            if !top_bar.shown {
+                return LRESULT(-1);
+            }
+            let lx = (sx - top_bar.win_rect.left) as f32;
+            let ly = (sy - top_bar.win_rect.top) as f32;
+            let br = top_bar.bar_local;
+            if lx >= br.left && lx <= br.right && ly >= br.top && ly <= br.bottom {
+                return LRESULT(1); // HTCLIENT
+            }
+            return LRESULT(-1); // HTTRANSPARENT on floating shadow margin
+        }
+        LRESULT(-1)
+    }
+
+    /// Chooses the cursor from the current top-bar/popover interaction state.
+    pub(super) fn handle_set_cursor(&self, hwnd: HWND) -> LRESULT {
+        if !hwnd.0.is_null() && hwnd == self.popover.hwnd {
+            let cur = if self.popover.hovered.is_some()
+                || self.popover.dragging_vol
+                || self.popover.dragging_bright
+            {
+                IDC_HAND
+            } else {
+                IDC_ARROW
+            };
+            unsafe {
+                let _ = SetCursor(LoadCursorW(None, cur).ok());
+            }
+            return LRESULT(1);
+        }
+        if let Some(pi) = self.pane_idx_for_hwnd(hwnd) {
+            let hovered = self.panes[pi].hovered.is_some();
+            unsafe {
+                let cur = if hovered { IDC_HAND } else { IDC_ARROW };
+                let _ = SetCursor(LoadCursorW(None, cur).ok());
+            }
+            return LRESULT(1);
+        }
+        LRESULT(1)
+    }
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -1611,57 +1669,14 @@ impl super::MacDockEngine {
 
 impl super::MacDockEngine {
     pub fn handle_top_bar_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
-        if !hwnd.0.is_null() && hwnd == self.top_bar.popover.hwnd {
-            if !self.top_bar.popover.visible {
-                return LRESULT(-1);
-            }
-            let lx = (sx - self.top_bar.popover.win_rect.left) as f32;
-            let ly = (sy - self.top_bar.popover.win_rect.top) as f32;
-            let pr = self.top_bar.popover.layout.panel_r;
-            if lx >= pr.left && lx <= pr.right && ly >= pr.top && ly <= pr.bottom {
-                return LRESULT(1);
-            }
-            return LRESULT(-1);
-        }
-        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
-            let top_bar = &self.top_bar.panes[pi];
-            if !top_bar.shown {
-                return LRESULT(-1);
-            }
-            let lx = (sx - top_bar.win_rect.left) as f32;
-            let ly = (sy - top_bar.win_rect.top) as f32;
-            let br = top_bar.bar_local;
-            if lx >= br.left && lx <= br.right && ly >= br.top && ly <= br.bottom {
-                return LRESULT(1); // HTCLIENT
-            }
-            return LRESULT(-1); // HTTRANSPARENT on floating shadow margin
-        }
+        self.top_bar.handle_nchittest(hwnd, sx, sy)
+    }
         LRESULT(-1)
     }
 
     pub fn handle_top_bar_set_cursor(&self, hwnd: HWND) -> LRESULT {
-        if !hwnd.0.is_null() && hwnd == self.top_bar.popover.hwnd {
-            let cur = if self.top_bar.popover.hovered.is_some()
-                || self.top_bar.popover.dragging_vol
-                || self.top_bar.popover.dragging_bright
-            {
-                IDC_HAND
-            } else {
-                IDC_ARROW
-            };
-            unsafe {
-                let _ = SetCursor(LoadCursorW(None, cur).ok());
-            }
-            return LRESULT(1);
-        }
-        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
-            let hovered = self.top_bar.panes[pi].hovered.is_some();
-            unsafe {
-                let cur = if hovered { IDC_HAND } else { IDC_ARROW };
-                let _ = SetCursor(LoadCursorW(None, cur).ok());
-            }
-            return LRESULT(1);
-        }
+        self.top_bar.handle_set_cursor(hwnd)
+    }
         LRESULT(1)
     }
 
