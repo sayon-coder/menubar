@@ -1444,7 +1444,9 @@ impl MacDockEngine {
         let want_dock = cfg.mac_dock_enabled
             && !cfg.menu_bar_only
             && !cfg.is_dock_all_elements_off();
-        if cfg.menu_bar_only {
+        // In the live standalone path the menu-bar monitor list is populated by reconciliation.
+        // Preserve the dock-pane fallback for legacy isolated fixtures created before top-bar state exists.
+        if cfg.menu_bar_only && !self.menu_bar.top_bar.panes.is_empty() {
             return self.menu_bar.peek_work_area_reserves(cfg);
         }
         if (!want_top_bar && !want_dock) || self.panes.is_empty() {
