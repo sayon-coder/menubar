@@ -2629,6 +2629,18 @@ impl MenuBarEngine {
         }
     }
 
+    /// Resolves right-click hit testing, active monitor target and native menu anchor.
+    /// MenuBarEngine owns the request; the legacy parent still executes the existing menu host.
+    pub(super) fn context_menu_request(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+        cfg: &AppConfig,
+    ) -> Option<TopBarContextMenuRequest> {
+        self.top_bar.context_menu_request(hwnd, lx, ly, cfg)
+    }
+
     /// Handles pointer release on the popover surface, including its routed host commands.
     /// Returns None when the release HWND belongs to a top-bar pane rather than the popover.
     pub(crate) fn handle_popover_pointer_up(
@@ -4040,7 +4052,7 @@ impl super::MacDockEngine {
         ly: f32,
         cfg: &mut AppConfig,
     ) -> MacDockAction {
-        let Some(request) = self.menu_bar.top_bar.context_menu_request(hwnd, lx, ly, cfg) else {
+        let Some(request) = self.menu_bar.context_menu_request(hwnd, lx, ly, cfg) else {
             return MacDockAction::None;
         };
         if request.open_start_menu {
