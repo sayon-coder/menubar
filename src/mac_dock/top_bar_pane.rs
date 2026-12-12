@@ -2039,11 +2039,11 @@ fn dpi_scale_from_dpi(dpi: u32) -> f32 {
 #[cfg(test)]
 mod dpi_tests {
     use super::{
-        dpi_scale_from_dpi, ControlCenterPage, MacDockAction, TopBarPane, TopBarState,
-        TopBarPaneHostCommand, TopBarPopoverClickRoute, TopBarPopoverHostCommand,
-        TopBarPopoverHit, CleanTopBarItem,
+        dpi_scale_from_dpi, ControlCenterPage, D2D_RECT_F, MacDockAction, TopBarPane,
+        TopBarPaneReleaseContext, TopBarState, TopBarPaneHostCommand,
+        TopBarPopoverClickRoute, TopBarPopoverHostCommand, TopBarPopoverHit, CleanTopBarItem,
     };
-    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Foundation::{HWND, RECT};
 
     #[test]
     fn top_bar_dpi_scale_is_clamped_and_never_below_one() {
@@ -2053,6 +2053,54 @@ mod dpi_tests {
         assert_eq!(dpi_scale_from_dpi(144), 1.5);
         assert_eq!(dpi_scale_from_dpi(192), 2.0);
         assert_eq!(dpi_scale_from_dpi(384), 2.5);
+    }
+
+    #[test]
+    fn menu_dock_context_anchor_uses_slot_center_and_bar_edge() {
+        let mut state = TopBarState::new();
+        let monitor_rect = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        };
+        let release = TopBarPaneReleaseContext {
+            pane_index: 0,
+            clicked: Some(CleanTopBarItem::MenuDock),
+            click_accepted: true,
+            monitor_rect,
+            window_rect: RECT {
+                left: 100,
+                top: 0,
+                right: 2020,
+                bottom: 60,
+            },
+            bar_local: D2D_RECT_F {
+                left: 0.0,
+                top: 10.0,
+                right: 1920.0,
+                bottom: 50.0,
+            },
+            slot_rect: Some(D2D_RECT_F {
+                left: 500.0,
+                top: 10.0,
+                right: 600.0,
+                bottom: 50.0,
+            }),
+            dpi_u: 1.0,
+        };
+
+        let top_anchor =
+            state.menu_dock_context_request(HWND::default(), &release, 555.0, false);
+        assert_eq!(top_anchor.x, 650);
+        assert_eq!(top_anchor.y, 54);
+        assert_eq!(state.active_menu_target.1.left, 0);
+        assert_eq!(state.active_menu_target.1.right, 1920);
+
+        let bottom_anchor =
+            state.menu_dock_context_request(HWND::default(), &release, 555.0, true);
+        assert_eq!(bottom_anchor.x, 650);
+        assert_eq!(bottom_anchor.y, 6);
     }
 
     #[test]
