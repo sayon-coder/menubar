@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `034eae15c0e3acede17c2ceb8b8256d4b16b78c5`
+Checkpoint before this commit: `9f9a971d782dd75b8c4cb689fcfd801d812d6992`
 
 ## Product target
 
@@ -75,6 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
+- Moved Control Center page/input-state reset into `TopBarState::prepare_control_center_page`. The host retains page-dimension calculation, monitor-clamped resize, layered-window presentation and backdrop positioning; the existing page, scroll, Wi-Fi password, reveal, hover and opened-at resets are unchanged. Windows MSVC CI is pending for this slice.
 - Moved brightness/volume click calculations, mute/preset state, media play/pause state, and calendar previous/next/today month navigation into `TopBarState`. The state returns the same existing actions and repaint/invalidation flags; media previous/next and all native settings operations remain host-dispatched. Verified by Windows MSVC CI run [48949596842](https://github.com/sayon-coder/menubar/actions/runs/48949596842).
 - Moved display-projection mode selection and audio-output default selection into `TopBarState`. The state updates the selected topology/default flag and returns the existing system action; the engine retains rendering and action dispatch. Display/audio page navigation and opening Windows Settings remain host operations. Verified by Windows MSVC CI run [48949351622](https://github.com/sayon-coder/menubar/actions/runs/48949351622).
 - Moved hotspot, night-light, airplane-mode, energy-saver, nearby-sharing and captions toggle mutations into `TopBarState`. The state returns the existing tray action and repaint request; energy saver retains the extra combined-renderer invalidation. Verified by Windows MSVC CI run [48949084702](https://github.com/sayon-coder/menubar/actions/runs/48949084702).
