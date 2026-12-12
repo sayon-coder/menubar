@@ -2481,6 +2481,12 @@ impl TopBarState {
     }
 }
 
+/// Host-visible outcome from a menu-bar input event.
+pub(crate) struct MenuBarInputResult {
+    pub(crate) action: MacDockAction,
+    pub(crate) mark_all_dirty: bool,
+}
+
 /// Owns the top-menu-bar state and its shared graphics/backdrop resources independently
 /// of the legacy dock state. The combined renderer borrows these same instances when needed.
 pub(crate) struct MenuBarEngine {
@@ -2538,6 +2544,79 @@ impl MenuBarEngine {
 
     pub(crate) fn handle_set_cursor(&self, hwnd: HWND) -> LRESULT {
         self.top_bar.handle_set_cursor(hwnd)
+    }
+
+    /// Tracks and applies pointer movement, then repaints the affected menu-bar surface.
+    pub(crate) fn handle_pointer_move(
+        &mut self,
+        hwnd: HWND,
+        cfg: &AppConfig,
+    ) -> MenuBarInputResult {
+        if !self.top_bar.track_mouse_leave_for_hwnd(hwnd) {
+            return MenuBarInputResult {
+                action: MacDockAction::None,
+                mark_all_dirty: false,
+            };
+        }
+        let mut point = POINT::default();
+        let cursor = unsafe { GetCursorPos(&mut point).ok().map(|_| point) };
+        let result = self.top_bar.update_pointer_from_cursor(hwnd, cursor);
+        match result.render_target {
+            Some(TopBarRenderTarget::Popover) => self.render_popover(cfg),
+            Some(TopBarRenderTarget::Pane(pane_index)) => {
+                self.render_pane_at_index(pane_index, cfg)
+            }
+            None => {}
+        }
+        MenuBarInputResult {
+            action: result.action,
+            mark_all_dirty: result.mark_all_dirty,
+        }
+    }
+
+    /// Clears hover/drag state for a leaving top-bar or popover HWND and repaints it.
+    pub(crate) fn handle_pointer_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
+        match self.top_bar.clear_pointer_state_for_hwnd(hwnd) {
+            Some(TopBarRenderTarget::Popover) => self.render_popover(cfg),
+            Some(TopBarRenderTarget::Pane(pane_index)) => {
+                self.render_pane_at_index(pane_index, cfg)
+            }
+            None => {}
+        }
+    }
+
+    /// Applies a pointer-down to its top-bar surface and presents the pressed state.
+    pub(crate) fn handle_pointer_down(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+        cfg: &AppConfig,
+    ) {
+        match self.top_bar.press_pointer(hwnd, lx, ly) {
+            Some(TopBarRenderTarget::Popover) => self.render_popover(cfg),
+            Some(TopBarRenderTarget::Pane(pane_index)) => {
+                self.render_pane_at_index(pane_index, cfg)
+            }
+            None => {}
+        }
+    }
+
+    /// Applies mouse-wheel scrolling/volume state and presents the corresponding popover.
+    pub(crate) fn handle_mouse_wheel(
+        &mut self,
+        hwnd: HWND,
+        delta: i16,
+        cfg: &mut AppConfig,
+    ) -> MenuBarInputResult {
+        let result = self.top_bar.handle_mouse_wheel(hwnd, delta, cfg);
+        if result.render_popover {
+            self.render_popover(cfg);
+        }
+        MenuBarInputResult {
+            action: result.action,
+            mark_all_dirty: result.mark_all_dirty,
+        }
     }
 
     pub(crate) fn popover_hwnd(&self) -> HWND {
@@ -3615,36 +3694,21 @@ impl super::MacDockEngine {
         self.menu_bar.top_bar.handle_set_cursor(hwnd)
     }
 
+    /// Compatibility adapter for combined-mode callers. The WndProc uses MenuBarEngine directly.
     pub fn handle_top_bar_mouse_move(&mut self, hwnd: HWND, cfg: &AppConfig) -> MacDockAction {
-        if !self.menu_bar.top_bar.track_mouse_leave_for_hwnd(hwnd) {
-            return MacDockAction::None;
-        }
-        let mut pt = POINT::default();
-        let cursor = unsafe { GetCursorPos(&mut pt).ok().map(|_| pt) };
-        let result = self.menu_bar.top_bar.update_pointer_from_cursor(hwnd, cursor);
-        match result.render_target {
-            Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => {
-                self.menu_bar.render_pane_at_index(pi, cfg)
-            },
-            None => {}
-        }
+        let result = self.menu_bar.handle_pointer_move(hwnd, cfg);
         if result.mark_all_dirty {
             self.mark_dirty_paint();
         }
         result.action
     }
 
+    /// Compatibility adapter for combined-mode callers. The WndProc uses MenuBarEngine directly.
     pub fn handle_top_bar_mouse_leave(&mut self, hwnd: HWND, cfg: &AppConfig) {
-        match self.menu_bar.top_bar.clear_pointer_state_for_hwnd(hwnd) {
-            Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => {
-                self.menu_bar.render_pane_at_index(pi, cfg)
-            },
-            None => {}
-        }
+        self.menu_bar.handle_pointer_leave(hwnd, cfg);
     }
 
+    /// Compatibility adapter for combined-mode callers. The WndProc uses MenuBarEngine directly.
     pub fn handle_top_bar_lbutton_down(
         &mut self,
         hwnd: HWND,
@@ -3652,13 +3716,7 @@ impl super::MacDockEngine {
         ly: f32,
         cfg: &AppConfig,
     ) {
-        match self.menu_bar.top_bar.press_pointer(hwnd, lx, ly) {
-            Some(TopBarRenderTarget::Popover) => self.render_top_popover(cfg),
-            Some(TopBarRenderTarget::Pane(pi)) => {
-                self.menu_bar.render_pane_at_index(pi, cfg)
-            },
-            None => {}
-        }
+        self.menu_bar.handle_pointer_down(hwnd, lx, ly, cfg);
     }
 
     pub fn handle_top_bar_lbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
@@ -3904,6 +3962,7 @@ impl super::MacDockEngine {
         }
     }
 
+    /// Compatibility adapter for combined-mode callers. The WndProc uses MenuBarEngine directly.
     pub fn handle_top_bar_mouse_wheel(
         &mut self,
         hwnd: HWND,
@@ -3912,10 +3971,7 @@ impl super::MacDockEngine {
         _sy: i32,
         cfg: &mut AppConfig,
     ) -> MacDockAction {
-        let result = self.menu_bar.top_bar.handle_mouse_wheel(hwnd, delta, cfg);
-        if result.render_popover {
-            self.render_top_popover(cfg);
-        }
+        let result = self.menu_bar.handle_mouse_wheel(hwnd, delta, cfg);
         if result.mark_all_dirty {
             self.mark_dirty_paint();
         }
