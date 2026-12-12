@@ -758,6 +758,15 @@ pub(super) enum TopBarPopoverClickRoute {
     Unhandled,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum TopBarPaneHostCommand {
+    ShowStartMenu,
+    SwitchTaskView,
+    OpenExplorer,
+    OpenSettingsDock,
+    Search,
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1962,6 +1971,24 @@ impl TopBarState {
     }
 
 
+    /// Maps simple top-bar item hits to host commands without performing Win32 or shell I/O.
+    pub(super) fn host_command_for_item(
+        &self,
+        item: &CleanTopBarItem,
+    ) -> Option<TopBarPaneHostCommand> {
+        match item {
+            CleanTopBarItem::StartLogo => Some(TopBarPaneHostCommand::ShowStartMenu),
+            CleanTopBarItem::ActiveApp | CleanTopBarItem::MenuWindows => {
+                Some(TopBarPaneHostCommand::SwitchTaskView)
+            }
+            CleanTopBarItem::MenuFiles => Some(TopBarPaneHostCommand::OpenExplorer),
+            CleanTopBarItem::MenuStudio => Some(TopBarPaneHostCommand::OpenSettingsDock),
+            CleanTopBarItem::Search => Some(TopBarPaneHostCommand::Search),
+            _ => None,
+        }
+    }
+
+
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -1972,7 +1999,8 @@ fn dpi_scale_from_dpi(dpi: u32) -> f32 {
 mod dpi_tests {
     use super::{
         dpi_scale_from_dpi, ControlCenterPage, MacDockAction, TopBarPane,
-        TopBarPopoverClickRoute, TopBarPopoverHostCommand, TopBarPopoverHit, TopBarState,
+        TopBarPaneHostCommand, TopBarPopoverClickRoute, TopBarPopoverHostCommand,
+        TopBarPopoverHit, TopBarState, CleanTopBarItem,
     };
     use windows::Win32::Foundation::RECT;
 
@@ -1984,6 +2012,35 @@ mod dpi_tests {
         assert_eq!(dpi_scale_from_dpi(144), 1.5);
         assert_eq!(dpi_scale_from_dpi(192), 2.0);
         assert_eq!(dpi_scale_from_dpi(384), 2.5);
+    }
+
+    #[test]
+    fn simple_top_bar_items_resolve_to_expected_host_commands() {
+        let state = TopBarState::new();
+        assert_eq!(
+            state.host_command_for_item(&CleanTopBarItem::StartLogo),
+            Some(TopBarPaneHostCommand::ShowStartMenu)
+        );
+        assert_eq!(
+            state.host_command_for_item(&CleanTopBarItem::ActiveApp),
+            Some(TopBarPaneHostCommand::SwitchTaskView)
+        );
+        assert_eq!(
+            state.host_command_for_item(&CleanTopBarItem::MenuWindows),
+            Some(TopBarPaneHostCommand::SwitchTaskView)
+        );
+        assert_eq!(
+            state.host_command_for_item(&CleanTopBarItem::MenuFiles),
+            Some(TopBarPaneHostCommand::OpenExplorer)
+        );
+        assert_eq!(
+            state.host_command_for_item(&CleanTopBarItem::MenuStudio),
+            Some(TopBarPaneHostCommand::OpenSettingsDock)
+        );
+        assert_eq!(
+            state.host_command_for_item(&CleanTopBarItem::Search),
+            Some(TopBarPaneHostCommand::Search)
+        );
     }
 
     #[test]
@@ -2785,26 +2842,36 @@ impl super::MacDockEngine {
             if pressed.is_some() && pressed != Some(item) {
                 return MacDockAction::None;
             }
+            if let Some(command) = self.top_bar.host_command_for_item(&item) {
+                return match command {
+                    TopBarPaneHostCommand::ShowStartMenu => {
+                        send_win_chord(0);
+                        MacDockAction::None
+                    }
+                    TopBarPaneHostCommand::SwitchTaskView => {
+                        send_win_chord(0x09);
+                        MacDockAction::None
+                    }
+                    TopBarPaneHostCommand::OpenExplorer => {
+                        launch_app_path("explorer.exe");
+                        MacDockAction::None
+                    }
+                    TopBarPaneHostCommand::OpenSettingsDock => MacDockAction::OpenSettingsDock,
+                    TopBarPaneHostCommand::Search => {
+                        self.top_bar.hide_popover();
+                        send_win_chord(0x53);
+                        MacDockAction::None
+                    }
+                };
+            }
             match item {
-                CleanTopBarItem::StartLogo => {
-                    send_win_chord(0);
-                    return MacDockAction::None;
-                }
-                CleanTopBarItem::ActiveApp => {
-                    // Focus / switch overview or open menu
-                    send_win_chord(0x09); // Win+Tab
-                    return MacDockAction::None;
-                }
-                CleanTopBarItem::MenuFiles => {
-                    launch_app_path("explorer.exe");
-                    return MacDockAction::None;
-                }
-                CleanTopBarItem::MenuWindows => {
-                    send_win_chord(0x09); // Win+Tab Task View
-                    return MacDockAction::None;
-                }
-                CleanTopBarItem::MenuStudio => {
-                    return MacDockAction::OpenSettingsDock;
+                CleanTopBarItem::StartLogo
+                | CleanTopBarItem::ActiveApp
+                | CleanTopBarItem::MenuFiles
+                | CleanTopBarItem::MenuWindows
+                | CleanTopBarItem::MenuStudio
+                | CleanTopBarItem::Search => {
+                    unreachable!("simple top-bar commands were handled by TopBarState");
                 }
                 CleanTopBarItem::MenuDock => {
                     self.top_bar.active_menu_target = (hwnd, mon_rc);
@@ -2905,11 +2972,6 @@ impl super::MacDockEngine {
                     if item == CleanTopBarItem::Wifi && self.top_bar.popover.visible {
                         return MacDockAction::TrayRefreshWifi;
                     }
-                    return MacDockAction::None;
-                }
-                CleanTopBarItem::Search => {
-                    self.top_bar.popover.hide();
-                    send_win_chord(0x53); // Win+S Spotlight / Windows Search
                     return MacDockAction::None;
                 }
                 CleanTopBarItem::Clock => {
