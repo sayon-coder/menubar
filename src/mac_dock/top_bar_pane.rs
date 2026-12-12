@@ -2486,6 +2486,10 @@ impl TopBarState {
 pub(super) struct MenuBarEngine {
     pub(super) hinst: HINSTANCE,
     pub(super) top_bar: TopBarState,
+    /// One shared resource owner for the menu bar and the retained combined dock renderer.
+    pub(super) graphics: SharedGraphicsContext,
+    /// Per-monitor backdrop cache shared by the menu bar and combined dock renderer.
+    pub(super) monitor_backdrops: Vec<super::MonitorBackdropPane>,
 }
 
 impl MenuBarEngine {
@@ -2493,6 +2497,8 @@ impl MenuBarEngine {
         Self {
             hinst,
             top_bar: TopBarState::new(),
+            graphics: SharedGraphicsContext::new(),
+            monitor_backdrops: Vec::new(),
         }
     }
 
@@ -2500,31 +2506,28 @@ impl MenuBarEngine {
     /// The legacy dock remains the owner of those shared resources during this extraction stage.
     pub(super) fn render_pane_at_index(
         &mut self,
-        graphics: &mut SharedGraphicsContext,
-        monitor_backdrops: &mut Vec<super::MonitorBackdropPane>,
         pane_index: usize,
         cfg: &AppConfig,
     ) {
-        if pane_index >= self.top_bar.panes.len() || pane_index >= monitor_backdrops.len() {
+        if pane_index >= self.top_bar.panes.len() || pane_index >= self.monitor_backdrops.len() {
             return;
         }
-        let mut monitor_backdrop = monitor_backdrops.remove(pane_index);
+        let mut monitor_backdrop = self.monitor_backdrops.remove(pane_index);
         let mut pane = self.top_bar.panes.remove(pane_index);
         pane.render_and_present(
             self.hinst,
-            graphics,
+            &mut self.graphics,
             &self.top_bar,
             &mut monitor_backdrop.backdrop,
             cfg,
         );
-        monitor_backdrops.insert(pane_index, monitor_backdrop);
+        self.monitor_backdrops.insert(pane_index, monitor_backdrop);
         self.top_bar.panes.insert(pane_index, pane);
     }
     /// Advances one top-bar monitor pane using this owner's module handle and shared host resources.
     pub(super) fn tick_pane(
         &mut self,
         pane: &mut TopBarPane,
-        graphics: &mut SharedGraphicsContext,
         backdrop: &mut super::MonitorBackdropCache,
         cfg: &AppConfig,
         cursor: POINT,
@@ -2533,7 +2536,7 @@ impl MenuBarEngine {
         self.top_bar.tick_pane(
             pane,
             self.hinst,
-            graphics,
+            &mut self.graphics,
             backdrop,
             cfg,
             cursor,
@@ -2544,19 +2547,16 @@ impl MenuBarEngine {
     /// Ticks the standalone menu-bar monitor panes against the shared per-monitor backdrop cache.
     pub(super) fn tick_standalone_monitors(
         &mut self,
-        graphics: &mut SharedGraphicsContext,
-        monitor_backdrops: &mut Vec<super::MonitorBackdropPane>,
         cfg: &AppConfig,
         cursor: POINT,
         got_cursor: bool,
     ) {
         let mut panes = std::mem::take(&mut self.top_bar.panes);
-        let mut backdrops = std::mem::take(monitor_backdrops);
+        let mut backdrops = std::mem::take(&mut self.monitor_backdrops);
         for (index, pane) in panes.iter_mut().enumerate() {
             if let Some(monitor_backdrop) = backdrops.get_mut(index) {
                 self.tick_pane(
                     pane,
-                    graphics,
                     &mut monitor_backdrop.backdrop,
                     cfg,
                     cursor,
@@ -2566,7 +2566,6 @@ impl MenuBarEngine {
                 let mut fallback_backdrop = super::MonitorBackdropCache::new();
                 self.tick_pane(
                     pane,
-                    graphics,
                     &mut fallback_backdrop,
                     cfg,
                     cursor,
@@ -2575,7 +2574,7 @@ impl MenuBarEngine {
             }
         }
         self.top_bar.panes = panes;
-        *monitor_backdrops = backdrops;
+        self.monitor_backdrops = backdrops;
     }
 
     /// Refreshes the active-application label used by the standalone menu bar.
@@ -2607,7 +2606,6 @@ impl MenuBarEngine {
         &mut self,
         include_secondary: bool,
         previous_dock_monitors: &[(RECT, bool)],
-        monitor_backdrops: &mut Vec<super::MonitorBackdropPane>,
     ) {
         let mut infos = crate::taskbar_hide::TaskbarHider::query_all_monitors();
         if infos.is_empty() {
@@ -2637,7 +2635,7 @@ impl MenuBarEngine {
         }
 
         let mut old_top_bars = std::mem::take(&mut self.top_bar.panes);
-        let mut old_backdrops = std::mem::take(monitor_backdrops);
+        let mut old_backdrops = std::mem::take(&mut self.monitor_backdrops);
         let mut next_top_bars = Vec::with_capacity(infos.len());
         let mut next_backdrops = Vec::with_capacity(infos.len());
 
@@ -2695,7 +2693,7 @@ impl MenuBarEngine {
         }
 
         self.top_bar.panes = next_top_bars;
-        *monitor_backdrops = next_backdrops;
+        self.monitor_backdrops = next_backdrops;
     }
 
     /// Computes work-area reserves for the standalone menu bar from its own monitor state.
@@ -2767,22 +2765,19 @@ impl MenuBarEngine {
     }
 
     /// Renders the active popover through the shared menu-bar presentation context.
-    pub(super) fn render_popover(
-        &mut self,
-        graphics: &mut SharedGraphicsContext,
-        monitor_backdrops: &[super::MonitorBackdropPane],
-        cfg: &AppConfig,
-    ) {
-        self.top_bar
-            .render_popover_surface(self.hinst, graphics, monitor_backdrops, cfg);
+    pub(super) fn render_popover(&mut self, cfg: &AppConfig) {
+        self.top_bar.render_popover_surface(
+            self.hinst,
+            &mut self.graphics,
+            &self.monitor_backdrops,
+            cfg,
+        );
     }
 
     /// Opens or toggles a popover, keeping window creation and native presentation with MenuBarEngine.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn open_or_toggle_popover(
         &mut self,
-        graphics: &mut SharedGraphicsContext,
-        monitor_backdrops: &[super::MonitorBackdropPane],
         kind: TopBarPopoverKind,
         anchor_x: i32,
         bar_screen: RECT,
@@ -2804,7 +2799,7 @@ impl MenuBarEngine {
             dpi_u,
             cfg,
         );
-        self.render_popover(graphics, monitor_backdrops, cfg);
+        self.render_popover(cfg);
         unsafe {
             let _ = SetWindowPos(
                 self.top_bar.popover.hwnd,
@@ -2823,8 +2818,6 @@ impl MenuBarEngine {
     /// Promotes the current popover to a Control Center page and applies its resize/backdrop update.
     pub(super) fn promote_popover_to_cc_page(
         &mut self,
-        graphics: &mut SharedGraphicsContext,
-        monitor_backdrops: &[super::MonitorBackdropPane],
         page: ControlCenterPage,
         cfg: &AppConfig,
     ) {
@@ -2850,8 +2843,6 @@ impl MenuBarEngine {
     /// Refreshes the open popover after settings are applied.
     pub(super) fn refresh_open_popover_for_config(
         &mut self,
-        graphics: &mut SharedGraphicsContext,
-        monitor_backdrops: &[super::MonitorBackdropPane],
         cfg: &AppConfig,
     ) {
         if !self.top_bar.popover.visible {
