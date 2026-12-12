@@ -700,6 +700,12 @@ pub(super) struct TopBarWheelResult {
     pub(super) mark_all_dirty: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TopBarContextMenuRequest {
+    pub(super) point: POINT,
+    pub(super) open_start_menu: bool,
+}
+
 impl TopBarState {
     pub(super) fn new() -> Self {
         Self {
@@ -1384,6 +1390,41 @@ impl TopBarState {
             result.mark_all_dirty = true;
         }
         result
+    }
+
+
+    /// Resolves the context-menu target and screen anchor for a top-bar right-click.
+    /// The host remains responsible for opening the existing native menu.
+    pub(super) fn context_menu_request(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+        cfg: &AppConfig,
+    ) -> Option<TopBarContextMenuRequest> {
+        let pi = self.pane_idx_for_hwnd(hwnd)?;
+        let (monitor_rect, window_rect, bar_local, hit_item) = {
+            let pane = &self.panes[pi];
+            (
+                pane.monitor_rect,
+                pane.win_rect,
+                pane.bar_local,
+                pane.hit_item(lx, ly),
+            )
+        };
+        self.active_menu_target = (hwnd, monitor_rect);
+        let point = POINT {
+            x: window_rect.left + lx.round() as i32,
+            y: if cfg.clean_top_bar_edge.is_bottom() {
+                window_rect.top + bar_local.top.round() as i32 - 4
+            } else {
+                window_rect.top + bar_local.bottom.round() as i32 + 4
+            },
+        };
+        Some(TopBarContextMenuRequest {
+            point,
+            open_start_menu: hit_item == Some(CleanTopBarItem::StartLogo),
+        })
     }
 
 
@@ -2631,28 +2672,21 @@ impl super::MacDockEngine {
         result.action
     }
 
-    pub fn handle_top_bar_rbutton_up(&mut self, hwnd: HWND, lx: f32, ly: f32, cfg: &mut AppConfig) -> MacDockAction {
-        if let Some(pi) = self.top_bar.pane_idx_for_hwnd(hwnd) {
-            let mon_rc = self.top_bar.panes[pi].monitor_rect;
-            let top_rc = self.top_bar.panes[pi].win_rect;
-            let bar_loc = self.top_bar.panes[pi].bar_local;
-            let hit_item = self.top_bar.panes[pi].hit_item(lx, ly);
-            self.top_bar.active_menu_target = (hwnd, mon_rc);
-            let at_bot = cfg.clean_top_bar_edge.is_bottom();
-            let popup_pt = POINT {
-                x: top_rc.left + lx.round() as i32,
-                y: if at_bot {
-                    top_rc.top + bar_loc.top.round() as i32 - 4
-                } else {
-                    top_rc.top + bar_loc.bottom.round() as i32 + 4
-                },
-            };
-            if hit_item == Some(CleanTopBarItem::StartLogo) {
-                return self.show_start_winx_menu(popup_pt, cfg);
-            }
-            return self.show_empty_dock_menu(popup_pt, cfg);
+    pub fn handle_top_bar_rbutton_up(
+        &mut self,
+        hwnd: HWND,
+        lx: f32,
+        ly: f32,
+        cfg: &mut AppConfig,
+    ) -> MacDockAction {
+        let Some(request) = self.top_bar.context_menu_request(hwnd, lx, ly, cfg) else {
+            return MacDockAction::None;
+        };
+        if request.open_start_menu {
+            self.show_start_winx_menu(request.point, cfg)
+        } else {
+            self.show_empty_dock_menu(request.point, cfg)
         }
-        MacDockAction::None
     }
 }
 
