@@ -2248,6 +2248,237 @@ impl TopBarState {
     }
 
 
+
+    pub(super) fn render_popover_surface(
+        &mut self,
+        hinst: HINSTANCE,
+        graphics: &mut SharedGraphicsContext,
+        monitor_backdrops: &[super::MonitorBackdropPane],
+        cfg: &AppConfig,
+    ) {
+        if !self.popover.visible || self.popover.hwnd.0.is_null() || !graphics.ensure_graphics() {
+            return;
+        }
+        graphics.ensure_label_text_format(cfg, self.popover.dpi_u);
+        let cw = (self.popover.win_rect.right - self.popover.win_rect.left).max(16);
+        let ch = (self.popover.win_rect.bottom - self.popover.win_rect.top).max(16);
+        if !self.popover.surface.ensure_size(cw, ch) {
+            return;
+        }
+        let u = self.popover.dpi_u;
+        let (vis_items, radio_on) = match (self.popover.kind, self.popover.cc_page) {
+            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Wifi) => {
+                let start = self.popover.cc_scroll.min(self.tray_wifi_networks.len());
+                (self.tray_wifi_networks.len().saturating_sub(start), self.tray_wifi_on)
+            }
+            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Bluetooth) => {
+                let start = self.popover.cc_scroll.min(self.tray_bt_devices.len());
+                (self.tray_bt_devices.len().saturating_sub(start), self.tray_bt_on)
+            }
+            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Audio) => {
+                let start = self.popover.cc_scroll.min(self.tray_audio_outputs.len());
+                (self.tray_audio_outputs.len().saturating_sub(start), true)
+            }
+            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Cast) => {
+                let cnt = self
+                    .top_bar.tray_bt_devices
+                    .iter()
+                    .filter(|d| d.kind == BtDeviceKind::Audio)
+                    .count();
+                (cnt, true)
+            }
+            _ => (0, true),
+        };
+        let qs_vis = QuickSettingsVis::from_cfg(cfg);
+        self.popover.layout = layout_top_bar_popover_page_cfg(
+            self.popover.kind,
+            self.popover.cc_page,
+            qs_vis,
+            self.popover.wifi_pass_ssid.is_some(),
+            radio_on,
+            vis_items,
+            u,
+        );
+        let pr = self.popover.layout.panel_r;
+        let screen_panel = RECT {
+            left: self.popover.win_rect.left + pr.left.round() as i32 + 2,
+            top: self.popover.win_rect.top + pr.top.round() as i32 + 2,
+            right: (self.popover.win_rect.left + pr.right.round() as i32 - 2).max(self.popover.win_rect.left + 8),
+            bottom: (self.popover.win_rect.top + pr.bottom.round() as i32 - 2).max(self.popover.win_rect.top + 8),
+        };
+        let abgr = clean_acrylic_tint_abgr_for_cfg(cfg, true, cfg.tint_alpha, 100);
+        let live_hw = self.popover.backdrop.sync_pills(
+            hinst,
+            &mut graphics.liquid_ctx,
+            self.popover.hwnd,
+            &[AcrylicPillRect {
+                screen_rect: screen_panel,
+                rounded: true,
+            }],
+            abgr,
+            true,
+        );
+
+        let st: SYSTEMTIME = unsafe { GetLocalTime() };
+        let days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        let months = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        ];
+        let time_big = if cfg.widgets_24h {
+            format!("{:02}:{:02}", st.wHour, st.wMinute)
+        } else {
+            let pm = st.wHour >= 12;
+            let h12 = match st.wHour % 12 { 0 => 12, h => h };
+            format!("{}:{:02} {}", h12, st.wMinute, if pm { "PM" } else { "AM" })
+        };
+        let date_full = format!(
+            "{}, {} {}, {}",
+            days[(st.wDayOfWeek as usize).min(6)],
+            months[st.wMonth.saturating_sub(1).min(11) as usize],
+            st.wDay,
+            st.wYear
+        );
+        let cur_abs_m = (st.wYear as i32) * 12 + (st.wMonth.saturating_sub(1) as i32);
+        let view_abs_m = (cur_abs_m + self.popover.cal_month_offset).max(12);
+        let view_year = view_abs_m / 12;
+        let view_month = ((view_abs_m % 12) + 1) as u32;
+        let is_current_month = self.popover.cal_month_offset == 0;
+        let view_month_title = format!(
+            "{} {}",
+            months[view_month.saturating_sub(1).min(11) as usize],
+            view_year
+        );
+        let info = TopBarPopoverInfo {
+            kind: self.popover.kind,
+            cc_page: self.popover.cc_page,
+            qs_vis,
+            cc_scroll: self.popover.cc_scroll,
+            wifi_on: self.tray_wifi_on,
+            wifi_name: &self.tray_wifi_name,
+            wifi_signal: self.tray_wifi_signal,
+            wifi_networks: &self.tray_wifi_networks,
+            wifi_status_msg: &self.tray_wifi_status_msg,
+            wifi_pass_ssid: self.popover.wifi_pass_ssid.as_deref(),
+            wifi_pass_buf: &self.popover.wifi_pass_buf,
+            wifi_pass_reveal: self.popover.wifi_pass_reveal,
+            bt_on: self.tray_bt_on,
+            bt_sub: &self.tray_bt_sub,
+            bt_devices: &self.tray_bt_devices,
+            bt_status_msg: &self.tray_bt_status_msg,
+            project_topology: self.tray_project_topology,
+            audio_outputs: &self.tray_audio_outputs,
+            hot_on: self.tray_hot_on,
+            air_on: self.tray_air_on,
+            night_on: self.tray_night_on,
+            near_on: self.tray_near_on,
+            cap_on: self.tray_cap_on,
+            bright_pct: self.tray_bright_pct,
+            vol_pct: self.tray_vol_pct,
+            vol_muted: self.tray_vol_muted,
+            bat_pct: self.tray_bat_pct,
+            bat_charging: self.tray_bat_charging,
+            bat_saver: self.tray_bat_saver,
+            media_title: &self.media_title,
+            media_artist: &self.media_artist,
+            media_playing: self.media_playing,
+            time_big: &time_big,
+            date_full: &date_full,
+            view_month_title: &view_month_title,
+            year: view_year,
+            month: view_month,
+            today: st.wDay as u32,
+            is_current_month,
+            hovered: self.popover.hovered,
+        };
+
+        if graphics.solid_brush.is_none() {
+            if let Some(ref rt) = graphics.dc_rt {
+                graphics.solid_brush =
+                    unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
+            }
+        }
+        let Some(ref rt) = graphics.dc_rt else {
+            return;
+        };
+        let rc = RECT { left: 0, top: 0, right: cw, bottom: ch };
+        unsafe {
+            if rt.BindDC(self.popover.surface.mem_dc, &rc).is_err() {
+                return;
+            }
+            rt.BeginDraw();
+            rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
+            let allow_sw_popover_backdrop = !live_hw
+                && matches!(
+                    cfg.surface_mode,
+                    crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
+                );
+            let fallback_ctx = if allow_sw_popover_backdrop {
+                monitor_backdrops.iter().find(|p| p.monitor_rect == self.popover.mon_rect).and_then(|p| {
+                    p.backdrop.bitmap.as_ref().map(|bmp| DockBackdropCtx {
+                        bmp: bmp.clone(),
+                        bmp_w: p.backdrop.size.0.max(1) as f32,
+                        bmp_h: p.backdrop.size.1.max(1) as f32,
+                        mon_left: p.monitor_rect.left as f32,
+                        mon_top: p.monitor_rect.top as f32,
+                        mon_w: (p.monitor_rect.right - p.monitor_rect.left).max(1) as f32,
+                        mon_h: (p.monitor_rect.bottom - p.monitor_rect.top).max(1) as f32,
+                        canvas_left: self.popover.win_rect.left as f32,
+                        canvas_top: self.popover.win_rect.top as f32,
+                    })
+                })
+            } else {
+                None
+            };
+            let _guard = bind_active_dock_backdrop_full(fallback_ctx, live_hw, cfg.tint_alpha, 100);
+            if let (Some(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
+                graphics.solid_brush.clone(),
+                graphics.tf_top_bold.as_ref().or(graphics.tf_tip.as_ref()),
+                graphics.tf_top_reg.as_ref().or(graphics.tf_tip.as_ref()),
+                graphics.tf_pop_left
+                    .as_ref()
+                    .or(graphics.tf_left.as_ref())
+                    .or(graphics.tf_tip.as_ref()),
+            ) {
+                draw_top_bar_popover(
+                    rt,
+                    graphics.d2d.as_ref(),
+                    &br,
+                    tf_b,
+                    tf_r,
+                    tf_l,
+                    &self.popover.layout,
+                    &info,
+                    cfg,
+                    u,
+                );
+            }
+            if rt.EndDraw(None, None).is_err() {
+                return;
+            }
+            let dst_pt = POINT { x: self.popover.win_rect.left, y: self.popover.win_rect.top };
+            let size = SIZE { cx: cw, cy: ch };
+            let src_pt = POINT { x: 0, y: 0 };
+            let blend = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            };
+            let _ = UpdateLayeredWindow(
+                self.popover.hwnd,
+                None,
+                Some(&dst_pt),
+                Some(&size),
+                Some(self.popover.surface.mem_dc),
+                Some(&src_pt),
+                COLORREF(0),
+                Some(&blend),
+                ULW_ALPHA,
+            );
+        }
+    }
 }
 
 fn dpi_scale_from_dpi(dpi: u32) -> f32 {
@@ -2976,228 +3207,13 @@ impl super::MacDockEngine {
     }
 
     pub(super) fn render_top_popover(&mut self, cfg: &AppConfig) {
-        if !self.top_bar.popover.visible || self.top_bar.popover.hwnd.0.is_null() || !self.ensure_graphics() {
-            return;
-        }
-        self.ensure_label_text_format(cfg, self.top_bar.popover.dpi_u);
-        let cw = (self.top_bar.popover.win_rect.right - self.top_bar.popover.win_rect.left).max(16);
-        let ch = (self.top_bar.popover.win_rect.bottom - self.top_bar.popover.win_rect.top).max(16);
-        if !self.top_bar.popover.surface.ensure_size(cw, ch) {
-            return;
-        }
-        let u = self.top_bar.popover.dpi_u;
-        let (vis_items, radio_on) = match (self.top_bar.popover.kind, self.top_bar.popover.cc_page) {
-            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Wifi) => {
-                let start = self.top_bar.popover.cc_scroll.min(self.top_bar.tray_wifi_networks.len());
-                (self.top_bar.tray_wifi_networks.len().saturating_sub(start), self.top_bar.tray_wifi_on)
-            }
-            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Bluetooth) => {
-                let start = self.top_bar.popover.cc_scroll.min(self.top_bar.tray_bt_devices.len());
-                (self.top_bar.tray_bt_devices.len().saturating_sub(start), self.top_bar.tray_bt_on)
-            }
-            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Audio) => {
-                let start = self.top_bar.popover.cc_scroll.min(self.top_bar.tray_audio_outputs.len());
-                (self.top_bar.tray_audio_outputs.len().saturating_sub(start), true)
-            }
-            (TopBarPopoverKind::ControlCenter, ControlCenterPage::Cast) => {
-                let cnt = self
-                    .top_bar.tray_bt_devices
-                    .iter()
-                    .filter(|d| d.kind == BtDeviceKind::Audio)
-                    .count();
-                (cnt, true)
-            }
-            _ => (0, true),
-        };
-        let qs_vis = QuickSettingsVis::from_cfg(cfg);
-        self.top_bar.popover.layout = layout_top_bar_popover_page_cfg(
-            self.top_bar.popover.kind,
-            self.top_bar.popover.cc_page,
-            qs_vis,
-            self.top_bar.popover.wifi_pass_ssid.is_some(),
-            radio_on,
-            vis_items,
-            u,
+        let hinst = self.hinst;
+        self.top_bar.render_popover_surface(
+            hinst,
+            &mut self.graphics,
+            &self.monitor_backdrops,
+            cfg,
         );
-        let pr = self.top_bar.popover.layout.panel_r;
-        let screen_panel = RECT {
-            left: self.top_bar.popover.win_rect.left + pr.left.round() as i32 + 2,
-            top: self.top_bar.popover.win_rect.top + pr.top.round() as i32 + 2,
-            right: (self.top_bar.popover.win_rect.left + pr.right.round() as i32 - 2).max(self.top_bar.popover.win_rect.left + 8),
-            bottom: (self.top_bar.popover.win_rect.top + pr.bottom.round() as i32 - 2).max(self.top_bar.popover.win_rect.top + 8),
-        };
-        let abgr = clean_acrylic_tint_abgr_for_cfg(cfg, true, cfg.tint_alpha, 100);
-        let live_hw = self.top_bar.popover.backdrop.sync_pills(
-            self.hinst,
-            &mut self.graphics.liquid_ctx,
-            self.top_bar.popover.hwnd,
-            &[AcrylicPillRect {
-                screen_rect: screen_panel,
-                rounded: true,
-            }],
-            abgr,
-            true,
-        );
-
-        let st: SYSTEMTIME = unsafe { GetLocalTime() };
-        let days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-        let months = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December",
-        ];
-        let time_big = if cfg.widgets_24h {
-            format!("{:02}:{:02}", st.wHour, st.wMinute)
-        } else {
-            let pm = st.wHour >= 12;
-            let h12 = match st.wHour % 12 { 0 => 12, h => h };
-            format!("{}:{:02} {}", h12, st.wMinute, if pm { "PM" } else { "AM" })
-        };
-        let date_full = format!(
-            "{}, {} {}, {}",
-            days[(st.wDayOfWeek as usize).min(6)],
-            months[st.wMonth.saturating_sub(1).min(11) as usize],
-            st.wDay,
-            st.wYear
-        );
-        let cur_abs_m = (st.wYear as i32) * 12 + (st.wMonth.saturating_sub(1) as i32);
-        let view_abs_m = (cur_abs_m + self.top_bar.popover.cal_month_offset).max(12);
-        let view_year = view_abs_m / 12;
-        let view_month = ((view_abs_m % 12) + 1) as u32;
-        let is_current_month = self.top_bar.popover.cal_month_offset == 0;
-        let view_month_title = format!(
-            "{} {}",
-            months[view_month.saturating_sub(1).min(11) as usize],
-            view_year
-        );
-        let info = TopBarPopoverInfo {
-            kind: self.top_bar.popover.kind,
-            cc_page: self.top_bar.popover.cc_page,
-            qs_vis,
-            cc_scroll: self.top_bar.popover.cc_scroll,
-            wifi_on: self.top_bar.tray_wifi_on,
-            wifi_name: &self.top_bar.tray_wifi_name,
-            wifi_signal: self.top_bar.tray_wifi_signal,
-            wifi_networks: &self.top_bar.tray_wifi_networks,
-            wifi_status_msg: &self.top_bar.tray_wifi_status_msg,
-            wifi_pass_ssid: self.top_bar.popover.wifi_pass_ssid.as_deref(),
-            wifi_pass_buf: &self.top_bar.popover.wifi_pass_buf,
-            wifi_pass_reveal: self.top_bar.popover.wifi_pass_reveal,
-            bt_on: self.top_bar.tray_bt_on,
-            bt_sub: &self.top_bar.tray_bt_sub,
-            bt_devices: &self.top_bar.tray_bt_devices,
-            bt_status_msg: &self.top_bar.tray_bt_status_msg,
-            project_topology: self.top_bar.tray_project_topology,
-            audio_outputs: &self.top_bar.tray_audio_outputs,
-            hot_on: self.top_bar.tray_hot_on,
-            air_on: self.top_bar.tray_air_on,
-            night_on: self.top_bar.tray_night_on,
-            near_on: self.top_bar.tray_near_on,
-            cap_on: self.top_bar.tray_cap_on,
-            bright_pct: self.top_bar.tray_bright_pct,
-            vol_pct: self.top_bar.tray_vol_pct,
-            vol_muted: self.top_bar.tray_vol_muted,
-            bat_pct: self.top_bar.tray_bat_pct,
-            bat_charging: self.top_bar.tray_bat_charging,
-            bat_saver: self.top_bar.tray_bat_saver,
-            media_title: &self.top_bar.media_title,
-            media_artist: &self.top_bar.media_artist,
-            media_playing: self.top_bar.media_playing,
-            time_big: &time_big,
-            date_full: &date_full,
-            view_month_title: &view_month_title,
-            year: view_year,
-            month: view_month,
-            today: st.wDay as u32,
-            is_current_month,
-            hovered: self.top_bar.popover.hovered,
-        };
-
-        if self.graphics.solid_brush.is_none() {
-            if let Some(ref rt) = self.graphics.dc_rt {
-                self.graphics.solid_brush =
-                    unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok() };
-            }
-        }
-        let Some(ref rt) = self.graphics.dc_rt else {
-            return;
-        };
-        let rc = RECT { left: 0, top: 0, right: cw, bottom: ch };
-        unsafe {
-            if rt.BindDC(self.top_bar.popover.surface.mem_dc, &rc).is_err() {
-                return;
-            }
-            rt.BeginDraw();
-            rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-            rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
-            let allow_sw_popover_backdrop = !live_hw
-                && matches!(
-                    cfg.surface_mode,
-                    crate::config::SurfaceMode::Blur | crate::config::SurfaceMode::Acrylic
-                );
-            let fallback_ctx = if allow_sw_popover_backdrop {
-                self.monitor_backdrops.iter().find(|p| p.monitor_rect == self.top_bar.popover.mon_rect).and_then(|p| {
-                    p.backdrop.bitmap.as_ref().map(|bmp| DockBackdropCtx {
-                        bmp: bmp.clone(),
-                        bmp_w: p.backdrop.size.0.max(1) as f32,
-                        bmp_h: p.backdrop.size.1.max(1) as f32,
-                        mon_left: p.monitor_rect.left as f32,
-                        mon_top: p.monitor_rect.top as f32,
-                        mon_w: (p.monitor_rect.right - p.monitor_rect.left).max(1) as f32,
-                        mon_h: (p.monitor_rect.bottom - p.monitor_rect.top).max(1) as f32,
-                        canvas_left: self.top_bar.popover.win_rect.left as f32,
-                        canvas_top: self.top_bar.popover.win_rect.top as f32,
-                    })
-                })
-            } else {
-                None
-            };
-            let _guard = bind_active_dock_backdrop_full(fallback_ctx, live_hw, cfg.tint_alpha, 100);
-            if let (Some(br), Some(tf_b), Some(tf_r), Some(tf_l)) = (
-                self.graphics.solid_brush.clone(),
-                self.graphics.tf_top_bold.as_ref().or(self.graphics.tf_tip.as_ref()),
-                self.graphics.tf_top_reg.as_ref().or(self.graphics.tf_tip.as_ref()),
-                self.graphics.tf_pop_left
-                    .as_ref()
-                    .or(self.graphics.tf_left.as_ref())
-                    .or(self.graphics.tf_tip.as_ref()),
-            ) {
-                draw_top_bar_popover(
-                    rt,
-                    self.graphics.d2d.as_ref(),
-                    &br,
-                    tf_b,
-                    tf_r,
-                    tf_l,
-                    &self.top_bar.popover.layout,
-                    &info,
-                    cfg,
-                    u,
-                );
-            }
-            if rt.EndDraw(None, None).is_err() {
-                return;
-            }
-            let dst_pt = POINT { x: self.top_bar.popover.win_rect.left, y: self.top_bar.popover.win_rect.top };
-            let size = SIZE { cx: cw, cy: ch };
-            let src_pt = POINT { x: 0, y: 0 };
-            let blend = BLENDFUNCTION {
-                BlendOp: AC_SRC_OVER as u8,
-                BlendFlags: 0,
-                SourceConstantAlpha: 255,
-                AlphaFormat: AC_SRC_ALPHA as u8,
-            };
-            let _ = UpdateLayeredWindow(
-                self.top_bar.popover.hwnd,
-                None,
-                Some(&dst_pt),
-                Some(&size),
-                Some(self.top_bar.popover.surface.mem_dc),
-                Some(&src_pt),
-                COLORREF(0),
-                Some(&blend),
-                ULW_ALPHA,
-            );
-        }
     }
 }
 
