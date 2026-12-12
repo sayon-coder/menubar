@@ -3,7 +3,7 @@
 Last updated: 2026-12-12
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `f4cc5c9bb972f90bb5dd2f17dd7b5875cb1626b3`
+Checkpoint before this commit: `354b2ba3aa376a08295ffdc027532bc6c7544491`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `2a28ba93bc30b1ffa9959da8134c69b35712203a`
-- Workflow run: [48946509227](https://github.com/sayon-coder/menubar/actions/runs/48946509227)
+- Commit: `354b2ba3aa376a08295ffdc027532bc6c7544491`
+- Workflow run: [48946865504](https://github.com/sayon-coder/menubar/actions/runs/48946865504)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, pointer leave/down transitions, and pointer-move/hover/slider state are verified on Windows MSVC.
+The shared graphics-resource extraction, DirectWrite ownership change, pane-owned surface painter, pane-owned render/presentation path, TopBarState-owned layout/hover/dirty-signature tick, TopBarState-owned hit-test/cursor policy, pointer leave/down transitions, pointer-move/hover/slider state, and popover keyboard/password-entry state are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource extraction, DirectWrite ownership change, pane-owne
 
 ## Progress in this continuation
 
-- Moved Control Center popover keyboard/password-entry transitions into `TopBarState`: Escape cancellation/page reset/close, Enter submission, Backspace deletion and printable password characters. The state returns a repaint request and the Wi-Fi connect action; the engine remains responsible for painting and action dispatch. The legacy WndProc-facing signatures remain unchanged. Windows MSVC CI is pending for this slice.
+- Moved Control Center popover keyboard/password-entry transitions into `TopBarState`: Escape cancellation/page reset/close, Enter submission, Backspace deletion and printable password characters. The state returns a repaint request and the Wi-Fi connect action; the engine remains responsible for painting and action dispatch. The legacy WndProc-facing signatures remain unchanged. Verified by Windows MSVC CI run [48946865504](https://github.com/sayon-coder/menubar/actions/runs/48946865504).
 - Moved top-bar mouse-move state transitions into `TopBarState`. Cursor acquisition remains with the Win32 host; the state object now owns mouse-leave registration, hover updates, brightness/volume drag calculations and the resulting repaint/action request. The host still performs rendering and dispatches the action, and combined-mode invalidation remains intact for shared tray rendering. Existing redraw-before-invalidation order is preserved. Verified by Windows MSVC CI run [48946509227](https://github.com/sayon-coder/menubar/actions/runs/48946509227).
 - Moved top-bar pointer-leave and pointer-down state transitions from `MacDockEngine` into `TopBarState`. A small `TopBarRenderTarget` reports whether its popover or a specific pane needs repainting; the engine remains the rendering adapter and the WndProc method signatures are unchanged. Existing brightness/volume slider updates and redraw conditions are preserved. Windows MSVC CI is pending for this slice.
 - Moved the top-bar/popover `WM_NCHITTEST` policy and cursor selection (`WM_SETCURSOR`) from `MacDockEngine` onto `TopBarState`. The existing WndProc-facing engine methods remain thin delegates, so message routing, client/transparent regions, hover cursor behaviour and public call signatures are unchanged. This is an incremental ownership cut; the remaining pointer/action handlers still need a host/runtime boundary. Verified by Windows MSVC CI run [48945870227](https://github.com/sayon-coder/menubar/actions/runs/48945870227).
