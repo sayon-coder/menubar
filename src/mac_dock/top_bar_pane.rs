@@ -2488,6 +2488,9 @@ pub(super) struct MenuBarEngine {
     pub(super) top_bar: TopBarState,
     /// One shared resource owner for the menu bar and the retained combined dock renderer.
     pub(super) graphics: SharedGraphicsContext,
+    /// Process and AUMID caches shared by foreground-label lookup and dock window inventory.
+    pub(super) proc_cache: std::collections::HashMap<u32, (String, String)>,
+    pub(super) hwnd_aumid_cache: std::collections::HashMap<isize, String>,
     /// Per-monitor backdrop cache shared by the menu bar and combined dock renderer.
     pub(super) monitor_backdrops: Vec<super::MonitorBackdropPane>,
 }
@@ -2498,6 +2501,8 @@ impl MenuBarEngine {
             hinst,
             top_bar: TopBarState::new(),
             graphics: SharedGraphicsContext::new(),
+            proc_cache: std::collections::HashMap::new(),
+            hwnd_aumid_cache: std::collections::HashMap::new(),
             monitor_backdrops: Vec::new(),
         }
     }
@@ -2578,16 +2583,11 @@ impl MenuBarEngine {
 
     /// Refreshes the active-application label used by the standalone menu bar.
     /// Process/AUMID caches remain shared with the host to avoid duplicate shell lookups.
-    pub(super) fn refresh_foreground_app_label(
-        &mut self,
-        foreground_hwnd: HWND,
-        proc_cache: &mut std::collections::HashMap<u32, (String, String)>,
-        hwnd_aumid_cache: &mut std::collections::HashMap<isize, String>,
-    ) -> bool {
+    pub(super) fn refresh_foreground_app_label(&mut self, foreground_hwnd: HWND) -> bool {
         let foreground = super::collect_foreground_window(
             foreground_hwnd,
-            proc_cache,
-            hwnd_aumid_cache,
+            &mut self.proc_cache,
+            &mut self.hwnd_aumid_cache,
         );
         let full_title = super::foreground_app_full_title(foreground.as_ref());
         let app_title = super::truncate_title(&full_title, 22);
