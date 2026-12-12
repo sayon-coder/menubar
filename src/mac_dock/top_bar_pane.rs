@@ -2353,6 +2353,85 @@ mod dpi_tests {
     }
 
     #[test]
+    fn control_center_promotion_preserves_vertical_anchor_and_avoids_repeat_resize() {
+        let cfg = crate::config::AppConfig::default();
+        let mut state = TopBarState::new();
+        let monitor = RECT {
+            left: 0,
+            top: 0,
+            right: 1600,
+            bottom: 2400,
+        };
+        let old_rect = RECT {
+            left: 700,
+            top: 1600,
+            right: 940,
+            bottom: 1800,
+        };
+        state.popover.kind = TopBarPopoverKind::Wifi;
+        state.popover.visible = true;
+        state.popover.mon_rect = monitor;
+        state.popover.win_rect = old_rect;
+        state.popover.dpi_u = 1.25;
+        state.popover.cc_scroll = 5;
+        state.popover.wifi_pass_ssid = Some("network".to_string());
+        state.popover.wifi_pass_buf = "password".to_string();
+
+        let promoted = state.prepare_control_center_promotion(ControlCenterPage::Wifi, &cfg);
+        assert!(promoted.needs_resize);
+        assert_eq!(promoted.window_rect.bottom, old_rect.bottom);
+        assert!(promoted.window_rect.left >= monitor.left + 4);
+        assert!(promoted.window_rect.right <= monitor.right - 4);
+        assert!(promoted.window_rect.top >= monitor.top + 4);
+        assert!(promoted.window_rect.bottom <= monitor.bottom - 4);
+        assert_eq!(
+            (promoted.window_rect.left + promoted.window_rect.right) / 2,
+            (old_rect.left + old_rect.right) / 2
+        );
+        assert_eq!(state.popover.kind, TopBarPopoverKind::ControlCenter);
+        assert_eq!(state.popover.cc_page, ControlCenterPage::Wifi);
+        assert_eq!(state.popover.cc_scroll, 0);
+        assert!(state.popover.wifi_pass_ssid.is_none());
+        assert!(state.popover.wifi_pass_buf.is_empty());
+
+        let repeated = state.prepare_control_center_promotion(ControlCenterPage::Wifi, &cfg);
+        assert!(!repeated.needs_resize);
+        assert_eq!(repeated.window_rect.left, promoted.window_rect.left);
+        assert_eq!(repeated.window_rect.top, promoted.window_rect.top);
+        assert_eq!(repeated.window_rect.right, promoted.window_rect.right);
+        assert_eq!(repeated.window_rect.bottom, promoted.window_rect.bottom);
+    }
+
+    #[test]
+    fn control_center_promotion_preserves_top_anchor_for_upper_popovers() {
+        let cfg = crate::config::AppConfig::default();
+        let mut state = TopBarState::new();
+        let monitor = RECT {
+            left: 0,
+            top: 0,
+            right: 1600,
+            bottom: 2400,
+        };
+        let old_rect = RECT {
+            left: 400,
+            top: 160,
+            right: 640,
+            bottom: 360,
+        };
+        state.popover.kind = TopBarPopoverKind::Wifi;
+        state.popover.mon_rect = monitor;
+        state.popover.win_rect = old_rect;
+        state.popover.dpi_u = 1.25;
+
+        let promoted = state.prepare_control_center_promotion(ControlCenterPage::Audio, &cfg);
+        assert!(promoted.needs_resize);
+        assert_eq!(promoted.window_rect.top, old_rect.top);
+        assert!(promoted.window_rect.left >= monitor.left + 4);
+        assert!(promoted.window_rect.right <= monitor.right - 4);
+        assert!(promoted.window_rect.bottom <= monitor.bottom - 4);
+    }
+
+    #[test]
     fn wifi_compact_and_expanded_page_share_toggle_close_behavior() {
         let mut state = TopBarState::new();
         state.popover.visible = true;
