@@ -2109,6 +2109,24 @@ impl MacDockEngine {
         include_secondary: bool,
         menu_bar_only: bool,
     ) {
+        if menu_bar_only {
+            let previous_dock_monitors: Vec<(RECT, bool)> = self
+                .panes
+                .iter()
+                .map(|pane| (pane.mon_rect, pane.is_primary))
+                .collect();
+            for mut unused in std::mem::take(&mut self.panes) {
+                let was_primary = unused.is_primary;
+                unused.destroy(was_primary);
+            }
+            self.menu_bar.reconcile_standalone_monitors(
+                include_secondary,
+                &previous_dock_monitors,
+                &mut self.monitor_backdrops,
+            );
+            return;
+        }
+
         let mut infos = crate::taskbar_hide::TaskbarHider::query_all_monitors();
         if infos.is_empty() {
             infos.push(windows::Win32::Graphics::Gdi::MONITORINFO {
