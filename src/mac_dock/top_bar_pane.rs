@@ -2089,8 +2089,8 @@ fn dpi_scale_from_dpi(dpi: u32) -> f32 {
 #[cfg(test)]
 mod dpi_tests {
     use super::{
-        dpi_scale_from_dpi, ControlCenterPage, D2D_RECT_F, MacDockAction, TopBarPane,
-        TopBarPaneReleaseContext, TopBarState, TopBarPaneHostCommand,
+        dpi_scale_from_dpi, ControlCenterPage, D2D_RECT_F, MacDockAction, MacDockEdge,
+        TopBarPane, TopBarPaneReleaseContext, TopBarState, TopBarPaneHostCommand,
         TopBarPopoverClickRoute, TopBarPopoverHostCommand, TopBarPopoverHit, CleanTopBarItem,
     };
     use windows::Win32::Foundation::{HWND, RECT};
@@ -2103,6 +2103,63 @@ mod dpi_tests {
         assert_eq!(dpi_scale_from_dpi(144), 1.5);
         assert_eq!(dpi_scale_from_dpi(192), 2.0);
         assert_eq!(dpi_scale_from_dpi(384), 2.5);
+    }
+
+    #[test]
+    fn hidden_tray_spec_preserves_slot_fallback_edge_and_dpi_metrics() {
+        let state = TopBarState::new();
+        let release = TopBarPaneReleaseContext {
+            pane_index: 0,
+            clicked: Some(CleanTopBarItem::HiddenTray),
+            click_accepted: true,
+            monitor_rect: RECT {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1080,
+            },
+            window_rect: RECT {
+                left: 100,
+                top: 0,
+                right: 2020,
+                bottom: 60,
+            },
+            bar_local: D2D_RECT_F {
+                left: 0.0,
+                top: 10.0,
+                right: 1920.0,
+                bottom: 50.0,
+            },
+            slot_rect: Some(D2D_RECT_F {
+                left: 500.0,
+                top: 10.0,
+                right: 540.0,
+                bottom: 50.0,
+            }),
+            dpi_u: 1.5,
+        };
+
+        let top_spec = state.hidden_tray_bar_spec(&release, 555.0, false, 40, 14);
+        assert_eq!(top_spec.anchor_rect.left, 600);
+        assert_eq!(top_spec.anchor_rect.right, 640);
+        assert_eq!(top_spec.anchor_rect.top, 10);
+        assert_eq!(top_spec.shelf_rect.left, 100);
+        assert_eq!(top_spec.shelf_rect.right, 2020);
+        assert_eq!(top_spec.edge, MacDockEdge::Top);
+        assert_eq!(top_spec.base_icon_px, 60.0);
+        assert_eq!(top_spec.corner_radius_px, 21.0);
+        assert_eq!(top_spec.dpi_u, 1.5);
+
+        let bottom_spec = state.hidden_tray_bar_spec(&release, 555.0, true, 40, 14);
+        assert_eq!(bottom_spec.edge, MacDockEdge::Bottom);
+
+        let mut pointer_fallback = release;
+        pointer_fallback.slot_rect = None;
+        let fallback = state.hidden_tray_bar_spec(&pointer_fallback, 555.0, false, 40, 14);
+        assert_eq!(fallback.anchor_rect.left, 643);
+        assert_eq!(fallback.anchor_rect.right, 667);
+        assert_eq!(fallback.anchor_rect.top, 10);
+        assert_eq!(fallback.anchor_rect.bottom, 50);
     }
 
     #[test]
