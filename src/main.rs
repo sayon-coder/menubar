@@ -67,7 +67,7 @@ use config::{
     to_wide, AppConfig,
 };
 use mac_dock::MacDockAction;
-use mac_dock::top_bar_pane::MenuBarEngine;
+use mac_dock::menu_bar_engine::MenuBarEngine;
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
 use system_media::{CcAction, SystemMediaEngine};
 use taskbar_hide::{
