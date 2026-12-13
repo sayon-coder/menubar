@@ -3,7 +3,7 @@
 Last updated: 2026-12-14
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `65246dd36e535d0dbc11b6b1e1f963c2d7cad070`
+Checkpoint before this commit: `84ca5ccd1e95789021cb3dbc079b58977d2df221`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `cba9acc65524164d99897ccfab618eb91e0fd2a0`
-- Workflow run: [49001767670](https://github.com/sayon-coder/menubar/actions/runs/49001767670)
+- Commit: `84ca5ccd1e95789021cb3dbc079b58977d2df221`
+- Workflow run: [49151997349](https://github.com/sayon-coder/menubar/actions/runs/49151997349)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource initialization module, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, direct WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, right-click request routing, menu-bar disable/cleanup ownership, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The shared graphics-resource initialization module, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, standalone MenuBarEngine tick/idle/sync/ShellHook/snapshot API, direct WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, right-click request routing, menu-bar disable/cleanup ownership, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -75,7 +75,7 @@ The shared graphics-resource initialization module, MenuBarEngine ownership of t
 
 ## Progress in this continuation
 
-- Added standalone lifecycle/snapshot APIs directly to `MenuBarEngine`: event-driven ShellHook handling and debounce, monitor dirty/full-sync cadence, standalone tick and idle-poll scheduling, explicit sync/invalidation, tray snapshot, audio-band and media-status application, and clock refresh. The methods use only `TopBarState`, the existing shared graphics/backdrop owner and standalone monitor reconciliation; they do not create `DockMonitorPane` records. `MacDockEngine` and `AppState` are not yet removed—the next step is to route `AppState` through this owner. Windows MSVC CI is pending for this slice.
+- Added standalone lifecycle/snapshot APIs directly to `MenuBarEngine`: event-driven ShellHook handling and debounce, monitor dirty/full-sync cadence, standalone tick and idle-poll scheduling, explicit sync/invalidation, tray snapshot, audio-band and media-status application, and clock refresh. The methods use only `TopBarState`, the existing shared graphics/backdrop owner and standalone monitor reconciliation; they do not create `DockMonitorPane` records. `MacDockEngine` and `AppState` are not yet removed—the next step is to route `AppState` through this owner. Verified by Windows MSVC CI run [49151997349](https://github.com/sayon-coder/menubar/actions/runs/49151997349).
 - Moved menu-bar teardown into `MenuBarEngine::disable/cleanup`: popover/top-bar HWND destruction, per-monitor backdrop release, menu-bar cache/render-target reset and Direct2D/DirectWrite/WIC resource release now live with their owner. `MacDockEngine` delegates those operations and retains only dock-specific pane, icon and interaction-state teardown. This preserves one shared graphics/cache instance in combined mode and creates an independent lifecycle API for standalone `AppState` ownership. Verified by Windows MSVC CI run [49001767670](https://github.com/sayon-coder/menubar/actions/runs/49001767670).
 - Moved top-bar right-click hit resolution, active-monitor target storage and menu anchor selection behind `MenuBarEngine::context_menu_request`. `MacDockEngine` now only executes the already-existing native Start/Win+X or empty-area glass menu using the returned request; its context-menu construction and command handling are unchanged. Verified by Windows MSVC CI run [49000990085](https://github.com/sayon-coder/menubar/actions/runs/49000990085).
 - Moved top-bar pane left-button release resolution into `MenuBarEngine`: pressed/clicked acceptance, pane repaint, Start/Task View/Explorer/Search host actions, Settings action, MenuDock anchor and hidden-tray geometry, plus Quick Settings/Clock popover opening. The legacy parent now handles only the two explicit host outcomes—opening its existing native MenuDock context menu and executing the existing hidden-tray overflow host—while retaining the old `MacDockEngine` method as a compatibility adapter. Verified by Windows MSVC CI run [49000658244](https://github.com/sayon-coder/menubar/actions/runs/49000658244).
