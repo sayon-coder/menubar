@@ -34,8 +34,8 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `84ca5ccd1e95789021cb3dbc079b58977d2df221`
-- Workflow run: [49151997349](https://github.com/sayon-coder/menubar/actions/runs/49151997349)
+- Commit: `5932b1e6d440d8921cffc64529866ff2c6ff9ef3`
+- Workflow run: [49152377514](https://github.com/sayon-coder/menubar/actions/runs/49152377514)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
@@ -75,7 +75,7 @@ The shared graphics-resource initialization module, MenuBarEngine ownership of t
 
 ## Progress in this continuation
 
-- Corrected the standalone lifecycle path so full/event-driven MenuBarEngine sync refreshes the foreground application label through its shared process/AUMID caches before repaint. ShellHook activation now uses the same coalesced path instead of duplicating the lookup; destroyed-window cache eviction is preserved. Windows MSVC CI is pending for this follow-up.
+- Corrected the standalone lifecycle path so full/event-driven MenuBarEngine sync refreshes the foreground application label through its shared process/AUMID caches before repaint. ShellHook activation now uses the same coalesced path instead of duplicating the lookup; destroyed-window cache eviction is preserved. Verified by Windows MSVC CI run [49152377514](https://github.com/sayon-coder/menubar/actions/runs/49152377514).
 - Added standalone lifecycle/snapshot APIs directly to `MenuBarEngine`: event-driven ShellHook handling and debounce, monitor dirty/full-sync cadence, standalone tick and idle-poll scheduling, explicit sync/invalidation, tray snapshot, audio-band and media-status application, and clock refresh. The methods use only `TopBarState`, the existing shared graphics/backdrop owner and standalone monitor reconciliation; they do not create `DockMonitorPane` records. `MacDockEngine` and `AppState` are not yet removed—the next step is to route `AppState` through this owner. Verified by Windows MSVC CI run [49151997349](https://github.com/sayon-coder/menubar/actions/runs/49151997349).
 - Moved menu-bar teardown into `MenuBarEngine::disable/cleanup`: popover/top-bar HWND destruction, per-monitor backdrop release, menu-bar cache/render-target reset and Direct2D/DirectWrite/WIC resource release now live with their owner. `MacDockEngine` delegates those operations and retains only dock-specific pane, icon and interaction-state teardown. This preserves one shared graphics/cache instance in combined mode and creates an independent lifecycle API for standalone `AppState` ownership. Verified by Windows MSVC CI run [49001767670](https://github.com/sayon-coder/menubar/actions/runs/49001767670).
 - Moved top-bar right-click hit resolution, active-monitor target storage and menu anchor selection behind `MenuBarEngine::context_menu_request`. `MacDockEngine` now only executes the already-existing native Start/Win+X or empty-area glass menu using the returned request; its context-menu construction and command handling are unchanged. Verified by Windows MSVC CI run [49000990085](https://github.com/sayon-coder/menubar/actions/runs/49000990085).
