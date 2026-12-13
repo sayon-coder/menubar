@@ -66,7 +66,8 @@ use config::{
     flush_pending_config_save, get_native_autohide, load_config, save_config_async,
     to_wide, AppConfig,
 };
-use mac_dock::{MacDockAction, MacDockEngine};
+use mac_dock::MacDockAction;
+use mac_dock::top_bar_pane::MenuBarEngine;
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
 use system_media::{CcAction, SystemMediaEngine};
 use taskbar_hide::{
@@ -82,7 +83,6 @@ const WM_APP_MEDIA_REDRAW: u32 = WM_APP + 22;
 const WM_APP_DEFERRED_INIT: u32 = WM_APP + 24;
 const WM_APP_MAC_DOCK_SYNC: u32 = WM_APP + 27;
 const WM_APP_EXPORT_LOGS: u32 = WM_APP + 29;
-const WM_APP_DOCK_ICON_READY: u32 = WM_APP + 31;
 const WM_APP_DUPLICATE_LAUNCH: u32 = WM_APP + 35;
 const WM_APP_TRAY_OVERFLOW_FALLBACK: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_FALLBACK;
 const WM_APP_TRAY_OVERFLOW_DONE: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_DONE;
@@ -169,7 +169,7 @@ struct AppState {
     hidden_hwnd: HWND,
     config: AppConfig,
     hider: TaskbarHider,
-    mac_dock: MacDockEngine,
+    menu_bar: MenuBarEngine,
     menu_bar_ui: MenuBarUi,
     media_engine: SystemMediaEngine,
     tray_icon: HICON,
@@ -766,8 +766,7 @@ fn main() {
     if _legacy_restore_required {
         legacy_restore::spawn_background_restore_explorer();
     }
-    let mut mac_dock = MacDockEngine::new(hinst);
-    mac_dock.set_notify_target(hidden_hwnd, WM_APP_DOCK_ICON_READY);
+    let menu_bar = MenuBarEngine::new(hinst);
     let menu_bar_ui = MenuBarUi::new(hinst);
     let media_engine = SystemMediaEngine::new(hidden_hwnd, WM_APP_MEDIA_REDRAW);
     media_engine.set_viz_needed(false);
@@ -783,7 +782,7 @@ fn main() {
         hidden_hwnd,
         config,
         hider,
-        mac_dock,
+        menu_bar,
         menu_bar_ui,
         media_engine,
         tray_icon,
@@ -1004,7 +1003,7 @@ unsafe extern "system" fn win_event_proc(
         return;
     }
     let state = &*GLOBAL_STATE_PTR;
-    if state.shutting_down || hwnd == state.hidden_hwnd || state.mac_dock.owns_hwnd(hwnd) {
+    if state.shutting_down || hwnd == state.hidden_hwnd || state.menu_bar.owns_hwnd(hwnd) {
         return;
     }
     let post_dock_sync = || {
@@ -1049,8 +1048,9 @@ unsafe fn handle_top_bar_window_message(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if msg == state.mac_dock.menu_bar.shell_hook_msg() && state.mac_dock.menu_bar.shell_hook_msg() != 0 {
-        let needs_debounce = state.mac_dock.handle_shell_hook(
+    let shell_hook_msg = state.menu_bar.shell_hook_msg();
+    if msg == shell_hook_msg && shell_hook_msg != 0 {
+        let needs_debounce = state.menu_bar.handle_shell_hook(
             wparam.0 as u32,
             HWND(lparam.0 as *mut std::ffi::c_void),
             &state.config,
@@ -1065,79 +1065,79 @@ unsafe fn handle_top_bar_window_message(
         0x0084 => {
             let sx = (lparam.0 & 0xFFFF) as i16 as i32;
             let sy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
-            state.mac_dock.menu_bar.handle_nchittest(hwnd, sx, sy)
+            state.menu_bar.handle_nchittest(hwnd, sx, sy)
         }
         0x0006 => {
-            // WM_ACTIVATE: dismiss the Control Center / clock popover on outside activation.
             if (wparam.0 & 0xFFFF) == 0 {
-                state.mac_dock.menu_bar.handle_window_deactivate(hwnd);
+                state.menu_bar.handle_window_deactivate(hwnd);
             }
             LRESULT(0)
         }
         0x0100 => {
-            let act = state.mac_dock.menu_bar.handle_popover_keydown(
-                hwnd,
-                wparam.0 as u16,
-                &state.config,
-            );
-            handle_dock_action(state, act);
+            let action = state.menu_bar.handle_popover_keydown(hwnd, wparam.0 as u16, &state.config);
+            handle_dock_action(state, action);
             LRESULT(0)
         }
         0x0102 => {
-            state.mac_dock.menu_bar.handle_popover_char(hwnd, wparam.0 as u32, &state.config);
+            state.menu_bar.handle_popover_char(hwnd, wparam.0 as u32, &state.config);
             LRESULT(0)
         }
         0x0021 => {
             let mouse_msg = ((lparam.0 >> 16) & 0xFFFF) as u32;
             if mouse_msg == 0x0204
                 || mouse_msg == 0x0205
-                || hwnd == state.mac_dock.menu_bar.popover_hwnd()
+                || hwnd == state.menu_bar.popover_hwnd()
             {
-                LRESULT(1) // MA_ACTIVATE for menus and the Top Bar sub-UI popover.
+                LRESULT(1)
             } else {
-                LRESULT(3) // MA_NOACTIVATE for the non-activating top bar.
+                LRESULT(3)
             }
         }
-        0x0020 => state.mac_dock.menu_bar.handle_set_cursor(hwnd),
+        0x0020 => state.menu_bar.handle_set_cursor(hwnd),
         0x0014 => LRESULT(1),
         0x0200 => {
-            let result = state.mac_dock.menu_bar.handle_pointer_move(hwnd, &state.config);
+            let result = state.menu_bar.handle_pointer_move(hwnd, &state.config);
             if result.mark_all_dirty {
-                state.mac_dock.mark_dirty_paint();
+                state.menu_bar.mark_dirty_paint();
             }
             handle_dock_action(state, result.action);
             update_dock_timer(state);
             LRESULT(0)
         }
         0x02A3 => {
-            state.mac_dock.menu_bar.handle_pointer_leave(hwnd, &state.config);
+            state.menu_bar.handle_pointer_leave(hwnd, &state.config);
             update_dock_timer(state);
             LRESULT(0)
         }
         0x0201 => {
             let lx = (lparam.0 & 0xFFFF) as i16 as f32;
             let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-            state.mac_dock.menu_bar.handle_pointer_down(hwnd, lx, ly, &state.config);
+            state.menu_bar.handle_pointer_down(hwnd, lx, ly, &state.config);
             update_dock_timer(state);
             LRESULT(0)
         }
         0x0202 => {
             let lx = (lparam.0 & 0xFFFF) as i16 as f32;
             let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-            let act = state.mac_dock.handle_top_bar_lbutton_up(hwnd, lx, ly, &mut state.config);
-            handle_dock_action(state, act);
+            let result = state.menu_bar.handle_pointer_up(
+                hwnd,
+                lx,
+                ly,
+                state.hidden_hwnd,
+                &mut state.config,
+            );
+            if result.mark_all_dirty {
+                state.menu_bar.mark_dirty_paint();
+            }
+            handle_dock_action(state, result.action);
             LRESULT(0)
         }
         0x0208 => LRESULT(0),
         0x020A => {
             let delta = ((wparam.0 >> 16) & 0xFFFF) as i16;
-            let result = state.mac_dock.menu_bar.handle_mouse_wheel(
-                hwnd,
-                delta,
-                &mut state.config,
-            );
+            let result = state.menu_bar.handle_mouse_wheel(hwnd, delta, &mut state.config);
             if result.mark_all_dirty {
-                state.mac_dock.mark_dirty_paint();
+                state.menu_bar.mark_dirty_paint();
             }
             handle_dock_action(state, result.action);
             LRESULT(0)
@@ -1146,15 +1146,15 @@ unsafe fn handle_top_bar_window_message(
         0x0205 => {
             let lx = (lparam.0 & 0xFFFF) as i16 as f32;
             let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-            let act = state.mac_dock.handle_top_bar_rbutton_up(hwnd, lx, ly, &mut state.config);
-            handle_dock_action(state, act);
+            let action = state.menu_bar.handle_context_menu(hwnd, lx, ly, &mut state.config);
+            handle_dock_action(state, action);
             LRESULT(0)
         }
         0x0233 => LRESULT(0),
         0x0010 | 0x007B => LRESULT(0),
         m if m == WM_APP_TRAY_OVERFLOW_FALLBACK => {
             if !state.shutting_down {
-                state.mac_dock.show_pending_tray_overflow_fallback(&state.config);
+                state.menu_bar.show_pending_tray_overflow_fallback(state.hidden_hwnd, &state.config);
             }
             LRESULT(0)
         }
@@ -1188,133 +1188,8 @@ unsafe extern "system" fn global_wnd_proc(
     }
 
     if hwnd != state.hidden_hwnd {
-        if state.mac_dock.menu_bar.owns_hwnd(hwnd) {
+        if state.menu_bar.owns_hwnd(hwnd) {
             return handle_top_bar_window_message(state, hwnd, msg, wparam, lparam);
-        }
-        if state.mac_dock.owns_dock_hwnd(hwnd) {
-            if msg == state.mac_dock.menu_bar.shell_hook_msg() && state.mac_dock.menu_bar.shell_hook_msg() != 0 {
-                let needs_debounce = state.mac_dock.handle_shell_hook(
-                    wparam.0 as u32,
-                    HWND(lparam.0 as *mut std::ffi::c_void),
-                    &state.config,
-                );
-                if needs_debounce {
-                    let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DOCK_SYNC_DEBOUNCE, 55, None);
-                }
-                update_dock_timer(state);
-                return LRESULT(0);
-            }
-            match msg {
-                0x0084 => {
-                    let sx = (lparam.0 & 0xFFFF) as i16 as i32;
-                    let sy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
-                    return state.mac_dock.handle_nchittest(hwnd, sx, sy);
-                }
-                0x0006 => {
-                    // WM_ACTIVATE: dismiss Top Bar Control Center / Clock Popover when clicking outside
-                    if (wparam.0 & 0xFFFF) == 0 {
-                        state.mac_dock.menu_bar.handle_window_deactivate(hwnd);
-                    }
-                    return LRESULT(0);
-                }
-                0x0100 => {
-                    let act = state.mac_dock.menu_bar.handle_popover_keydown(
-                        hwnd,
-                        wparam.0 as u16,
-                        &state.config,
-                    );
-                    handle_dock_action(state, act);
-                    return LRESULT(0);
-                }
-                0x0102 => {
-                    state
-                        .mac_dock
-                        .handle_popover_char(hwnd, wparam.0 as u32, &state.config);
-                    return LRESULT(0);
-                }
-                0x0021 => {
-                    let m_msg = ((lparam.0 >> 16) & 0xFFFF) as u32;
-                    if m_msg == 0x0204
-                        || m_msg == 0x0205
-                        || hwnd == state.mac_dock.menu_bar.popover_hwnd()
-                    {
-                        return LRESULT(1); // MA_ACTIVATE for menus & Top Bar Sub-UI Popover
-                    }
-                    return LRESULT(3); // WM_MOUSEACTIVATE -> MA_NOACTIVATE
-                }
-                0x0020 => return state.mac_dock.handle_set_cursor(hwnd),
-                0x0014 => return LRESULT(1),
-                0x0200 => {
-                    let act = state.mac_dock.handle_mouse_move(hwnd, &state.config);
-                    handle_dock_action(state, act);
-                    update_dock_timer(state);
-                    return LRESULT(0);
-                }
-                0x02A3 => {
-                    state.mac_dock.handle_mouse_leave(hwnd, &state.config);
-                    update_dock_timer(state);
-                    return LRESULT(0);
-                }
-                0x0201 => {
-                    let lx = (lparam.0 & 0xFFFF) as i16 as f32;
-                    let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                    state.mac_dock.handle_lbutton_down(hwnd, lx, ly, &state.config);
-                    update_dock_timer(state);
-                    return LRESULT(0);
-                }
-                0x0202 => {
-                    let lx = (lparam.0 & 0xFFFF) as i16 as f32;
-                    let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                    let act = state.mac_dock.handle_lbutton_up(hwnd, lx, ly, &mut state.config);
-                    handle_dock_action(state, act);
-                    return LRESULT(0);
-                }
-                0x0208 => {
-                    let lx = (lparam.0 & 0xFFFF) as i16 as f32;
-                    let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                    let act = state.mac_dock.handle_mbutton_up(hwnd, lx, ly, &state.config);
-                    handle_dock_action(state, act);
-                    return LRESULT(0);
-                }
-                0x020A => {
-                    let delta = ((wparam.0 >> 16) & 0xFFFF) as i16;
-                    let sx = (lparam.0 & 0xFFFF) as i16 as i32;
-                    let sy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
-                    let act = state
-                        .mac_dock
-                        .handle_mouse_wheel(hwnd, delta, sx, sy, &mut state.config);
-                    handle_dock_action(state, act);
-                    return LRESULT(0);
-                }
-                0x0204 => {
-                    state.mac_dock.cancel_left_press();
-                    return LRESULT(0);
-                }
-                0x0205 => {
-                    let lx = (lparam.0 & 0xFFFF) as i16 as f32;
-                    let ly = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                    let act = state.mac_dock.handle_rbutton_up(hwnd, lx, ly, &mut state.config);
-                    handle_dock_action(state, act);
-                    return LRESULT(0);
-                }
-                0x0233 => {
-                    // WM_DROPFILES: drag-and-drop .exe/.lnk shortcuts directly onto dock to pin
-                    let act = state
-                        .mac_dock
-                        .handle_drop_files(hwnd, wparam, &mut state.config);
-                    handle_dock_action(state, act);
-                    return LRESULT(0);
-                }
-                0x0010 => return LRESULT(0),
-                0x007B => return LRESULT(0),
-                m if m == WM_APP_TRAY_OVERFLOW_FALLBACK => {
-                    if !state.shutting_down {
-                        state.mac_dock.show_pending_tray_overflow_fallback(&state.config);
-                    }
-                    return LRESULT(0);
-                }
-                _ => return DefWindowProcW(hwnd, msg, wparam, lparam),
-            }
         }
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
@@ -1430,7 +1305,7 @@ unsafe extern "system" fn global_wnd_proc(
                 );
                 state.hooks = [hook_show, hook_loc, hook_fg, hook_min];
                 let win_events_ok = !hook_show.0.is_null() && !hook_fg.0.is_null();
-                state.mac_dock.menu_bar.set_win_event_hooks_active(win_events_ok);
+                state.menu_bar.set_win_event_hooks_active(win_events_ok);
                 state.wts_registered = register_wts_session_notification(state.hidden_hwnd);
 
                 if state.hider.main_taskbar_exists() {
@@ -1477,29 +1352,20 @@ unsafe extern "system" fn global_wnd_proc(
         WM_APP_MAC_DOCK_SYNC => {
             DOCK_SYNC_QUEUED.store(false, Ordering::Release);
             if state.config.mac_dock_enabled {
-                state.mac_dock.invalidate_windows();
+                state.menu_bar.invalidate_windows();
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DOCK_SYNC_DEBOUNCE, 55, None);
-            }
-            LRESULT(0)
-        }
-        WM_APP_DOCK_ICON_READY => {
-            if !state.shutting_down && state.config.mac_dock_enabled {
-                if state.mac_dock.apply_ready_icons() {
-                    state.mac_dock.tick(&state.config);
-                    update_dock_timer(state);
-                }
             }
             LRESULT(0)
         }
         WM_APP_TRAY_OVERFLOW_FALLBACK => {
             if !state.shutting_down {
-                state.mac_dock.show_pending_tray_overflow_fallback(&state.config);
+                state.menu_bar.show_pending_tray_overflow_fallback(&state.config);
             }
             LRESULT(0)
         }
         WM_APP_TRAY_OVERFLOW_DONE => {
             if !state.shutting_down && state.config.mac_dock_enabled {
-                let dock_reserves = state.mac_dock.desired_work_area_reserves(&state.config);
+                let dock_reserves = state.menu_bar.desired_work_area_reserves(&state.config);
                 // Only touch Shell_TrayWnd or rcWork if Explorer actually drifted (never trigger
                 // spurious workarea changes or maximized-window refits after closing `^` overflow!).
                 let mut wa_changed = false;
@@ -1512,9 +1378,9 @@ unsafe extern "system" fn global_wnd_proc(
                         Some(Instant::now() + Duration::from_millis(1200));
                 }
                 if !state.game_mode_active {
-                    state.mac_dock.ensure_panes_topmost();
+                    state.menu_bar.ensure_panes_topmost();
                 }
-                state.mac_dock.mark_dirty_paint();
+                state.menu_bar.mark_dirty_paint();
             }
             LRESULT(0)
         }
@@ -1527,14 +1393,14 @@ unsafe extern "system" fn global_wnd_proc(
 
                 TIMER_DOCK_IDLE_POLL => {
                     if state.config.mac_dock_enabled && state.dock_timer_ms == 0 {
-                        state.mac_dock.tick_idle_poll(&state.config);
+                        state.menu_bar.tick_idle_poll(&state.config);
                         update_dock_timer(state);
                     }
                 }
                 TIMER_DOCK_SYNC_DEBOUNCE => {
                     let _ = KillTimer(Some(state.hidden_hwnd), TIMER_DOCK_SYNC_DEBOUNCE);
                     if state.config.mac_dock_enabled {
-                        state.mac_dock.tick(&state.config);
+                        state.menu_bar.tick(&state.config);
                         update_dock_timer(state);
                     }
                 }
@@ -1545,7 +1411,7 @@ unsafe extern "system" fn global_wnd_proc(
                 }
                 TIMER_DOCK_TICK => {
                     if state.config.mac_dock_enabled {
-                        state.mac_dock.tick(&state.config);
+                        state.menu_bar.tick(&state.config);
                     }
                     update_dock_timer(state);
                 }
@@ -1586,14 +1452,14 @@ unsafe extern "system" fn global_wnd_proc(
                                 if game_fs { "enter_fullscreen_pause" } else { "exit_fullscreen_pause" },
                             );
                             if state.config.mac_dock_enabled {
-                                state.mac_dock.tick(&state.config);
+                                state.menu_bar.tick(&state.config);
                                 update_dock_timer(state);
                             }
                         }
                                             }
                     if state.config.mac_dock_enabled {
                         sync_dock_snapshots(state);
-                        let reserves = state.mac_dock.desired_work_area_reserves(&state.config);
+                        let reserves = state.menu_bar.desired_work_area_reserves(&state.config);
                         let now_wa = Instant::now();
                         let reserves_changed = reserves != state.last_dock_reserves;
                         if should_run_workarea_watchdog(
@@ -1610,7 +1476,7 @@ unsafe extern "system" fn global_wnd_proc(
                             state.last_workarea_watchdog = now_wa;
                         }
                         if !state.game_mode_active {
-                            state.mac_dock.ensure_panes_topmost();
+                            state.menu_bar.ensure_panes_topmost();
                         }
                     }
                     update_viz_timer(state);
@@ -1733,7 +1599,7 @@ unsafe extern "system" fn global_wnd_proc(
             if wp_or_theme_changed && state.config.any_match_wallpaper() {
                 let _ = theme::ensure_wallpaper_palette_for_config(&state.config, true);
                 if state.config.mac_dock_enabled {
-                    state.mac_dock.mark_dirty_paint();
+                    state.menu_bar.mark_dirty_paint();
                 }
             }
             evaluate_mode_and_apply(state, false);
@@ -1742,7 +1608,7 @@ unsafe extern "system" fn global_wnd_proc(
         m if m == WM_POWERBROADCAST_MSG => {
             if !state.shutting_down && is_power_resume_event(wparam.0) {
                 if state.config.mac_dock_enabled && !state.game_mode_active {
-                    state.mac_dock.ensure_panes_topmost();
+                    state.menu_bar.ensure_panes_topmost();
                 }
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DISPLAY_SETTLE, 850, None);
                 diagnostics::record_event("POWER", "resume_reconcile_taskbar_and_dock");
@@ -1752,7 +1618,7 @@ unsafe extern "system" fn global_wnd_proc(
         m if m == WM_WTSSESSION_CHANGE_MSG => {
             if !state.shutting_down && is_session_unlock_or_connect_event(wparam.0) {
                 if state.config.mac_dock_enabled && !state.game_mode_active {
-                    state.mac_dock.ensure_panes_topmost();
+                    state.menu_bar.ensure_panes_topmost();
                 }
                 let _ = SetTimer(Some(state.hidden_hwnd), TIMER_DISPLAY_SETTLE, 700, None);
                 diagnostics::record_event("SESSION", "unlock_reconcile_taskbar_and_dock");
@@ -1813,7 +1679,7 @@ unsafe extern "system" fn global_wnd_proc(
 fn sync_dock_snapshots(state: &mut AppState) {
     sync_media_cc_activity(state);
     let cc = state.media_engine.cc_snapshot();
-    state.mac_dock.sync_tray_snapshot(&cc, &state.config);
+    state.menu_bar.sync_tray_snapshot(&cc, &state.config);
 
     if state.config.w_tray.audio_style == config::TrayAudioMeterStyle::LiveVuEqualizer
         || (state.config.tb_theme.supports_super_dock()
@@ -1825,26 +1691,15 @@ fn sync_dock_snapshots(state: &mut AppState) {
         } else {
             [0.0; 12]
         };
-        state.mac_dock.sync_audio_bands(&bands, state.config.menu_bar_only);
+        state.menu_bar.sync_audio_bands(&bands);
     }
 
     let ms = state.media_engine.media_snapshot();
-    let track = if ms.is_playing && !ms.title.is_empty() {
-        if ms.artist.is_empty() {
-            ms.title.clone()
-        } else {
-            format!("{} - {}", ms.title, ms.artist)
-        }
-    } else {
-        String::new()
-    };
-    // CPU/RAM telemetry belonged to the removed desktop-widget overlay, not the menu bar.
-    state.mac_dock.sync_telemetry_snapshot(0, 0, &track);
-    state.mac_dock.sync_media_status(&ms.title, &ms.artist, ms.is_playing, &state.config);
+    state.menu_bar.sync_media_status(&ms.title, &ms.artist, ms.is_playing, &state.config);
 }
 
 fn sync_media_cc_activity(state: &AppState) {
-    let active = state.mac_dock.menu_bar.is_control_center_popover_open();
+    let active = state.menu_bar.is_control_center_popover_open();
     state.media_engine.set_cc_active(active);
     state.media_engine.set_audio_outputs_active(active);
 }
@@ -1855,7 +1710,7 @@ fn sync_clock_24h_if_changed(state: &mut AppState) {
         state.config.set_clock_24h(cur);
         config::apply_win_clock_24h(cur);
         if state.config.mac_dock_enabled {
-            state.mac_dock.force_clock_refresh(&state.config);
+            state.menu_bar.force_clock_refresh(&state.config);
         }
     }
 }
@@ -1879,7 +1734,7 @@ fn handle_menu_bar_ui_command(state: &mut AppState, cmd: MenuBarUiCommand) {
             sync_clock_24h_if_changed(state);
             schedule_config_save(state);
             evaluate_mode_and_apply(state, true);
-            state.mac_dock.menu_bar.refresh_open_popover_for_config(&state.config);
+            state.menu_bar.refresh_open_popover_for_config(&state.config);
             write_status_snapshot("MENU_BAR", state);
         }
         MenuBarUiCommand::StartupChanged(on) => {
@@ -2017,7 +1872,7 @@ fn update_dock_timer(state: &mut AppState) {
     // PerformanceMode, battery/power saver, or external app focus.
     let dock_fps = state.config.dock_anim_fps();
     let want_ms = if state.config.mac_dock_enabled {
-        state.mac_dock.desired_timer_ms_with_fps(&state.config, dock_fps)
+        state.menu_bar.desired_timer_ms_with_fps(&state.config, dock_fps)
     } else {
         0
     };
@@ -2069,11 +1924,11 @@ fn update_viz_timer(state: &mut AppState) {
 
 fn evaluate_mode_and_apply(state: &mut AppState, _force_style: bool) {
     state.game_mode_active = state.config.game_mode_pause && is_fullscreen_game_or_app_active();
-    let dock_reserves = state.mac_dock.desired_work_area_reserves(&state.config);
+    let dock_reserves = state.menu_bar.desired_work_area_reserves(&state.config);
     sync_dock_snapshots(state);
-    state.mac_dock.sync(&state.config);
+    state.menu_bar.sync(&state.config);
     if !state.game_mode_active {
-        state.mac_dock.ensure_panes_topmost();
+        state.menu_bar.ensure_panes_topmost();
     }
     let wa_changed = TaskbarHider::apply_dock_work_area(&dock_reserves);
     state.last_dock_reserves = dock_reserves;
@@ -2192,8 +2047,8 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     }
     taskbar_hide::mark_os_session_ending();
     state.media_engine.request_stop_no_block();
-    state.mac_dock.disable();
-    state.mac_dock.cleanup();
+    state.menu_bar.disable();
+    state.menu_bar.cleanup();
     crate::dock_themes::clear_luxury_hud_caches();
         }
 
@@ -2214,7 +2069,7 @@ fn restore_on_exit(state: &mut AppState) {
     state.unhook_all();
     // Restore Windows taskbar, workarea, and native surface IMMEDIATELY before slow COM/thread teardown
     mac_dock::restore_tray_cloak_and_alpha();
-    state.mac_dock.disable();
+    state.menu_bar.disable();
     TaskbarHider::uncloak_taskbar_windows();
     TaskbarHider::emergency_restore_windows_taskbar();
     if state.hider.main_taskbar_exists()
@@ -2240,7 +2095,7 @@ fn restore_on_exit(state: &mut AppState) {
                 }
             }
         });
-    state.mac_dock.cleanup();
+    state.menu_bar.cleanup();
     state.media_engine.shutdown();
     crate::dock_themes::clear_luxury_hud_caches();
             if !state.clean_exit_event.0.is_null() {
