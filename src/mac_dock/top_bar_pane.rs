@@ -2509,6 +2509,10 @@ pub(crate) struct MenuBarEngine {
     pub(super) hwnd_aumid_cache: std::collections::HashMap<isize, String>,
     pub(super) shell_hook_msg: u32,
     pub(super) win_event_hooks_active: bool,
+    /// Standalone event-driven monitor reconciliation state.
+    pub(super) dirty_windows: bool,
+    pub(super) last_full_sync: Instant,
+    pub(super) last_idle_check: Instant,
     /// Per-monitor backdrop cache shared by the menu bar and combined dock renderer.
     pub(super) monitor_backdrops: Vec<super::MonitorBackdropPane>,
 }
@@ -2533,6 +2537,8 @@ impl MenuBarEngine {
             backdrop.clear();
         }
         self.proc_cache.clear();
+        self.dirty_windows = true;
+        self.last_full_sync = Instant::now() - Duration::from_secs(60);
         self.graphics.solid_brush = None;
         if let Some(ref target) = self.graphics.dc_rt {
             crate::dock_themes::evict_luxury_hud_rt(target);
@@ -2566,7 +2572,7 @@ impl MenuBarEngine {
     }
 
     /// Fallback full-enumeration interval: event-driven when ShellHook and WinEvent hooks are healthy.
-    pub(super) fn fallback_full_sync_interval(&self) -> Duration {
+    pub(crate) fn fallback_full_sync_interval(&self) -> Duration {
         if self.shell_hook_msg != 0 && self.win_event_hooks_active {
             Duration::from_secs(30)
         } else {
@@ -2574,7 +2580,147 @@ impl MenuBarEngine {
         }
     }
 
-    pub(super) fn new(hinst: HINSTANCE) -> Self {
+    /// Marks the standalone menu-bar monitor inventory stale after a shell or display event.
+    pub(crate) fn invalidate_windows(&mut self) {
+        self.dirty_windows = true;
+    }
+
+    /// Marks every top-bar pane for repaint without touching legacy dock panes.
+    pub(crate) fn mark_dirty_paint(&mut self) {
+        self.top_bar.mark_dirty_paint();
+    }
+
+    /// Applies the event-driven ShellHook path and coalesces monitor/window refreshes.
+    pub(crate) fn handle_shell_hook(
+        &mut self,
+        hook_code: u32,
+        hwnd: HWND,
+        cfg: &AppConfig,
+    ) -> bool {
+        const HSHELL_WINDOWDESTROYED: u32 = 2;
+        const HSHELL_WINDOWACTIVATED: u32 = 4;
+        const HSHELL_RUDEAPPACTIVATED: u32 = 0x8004;
+        const HSHELL_FLASH: u32 = 0x8006;
+
+        let raw = hwnd.0 as isize;
+        if raw != 0 {
+            if hook_code == HSHELL_FLASH {
+                // Preserve the quiet menu-bar behaviour: ignore shell flash highlights.
+            } else if hook_code == HSHELL_WINDOWDESTROYED {
+                self.hwnd_aumid_cache.remove(&raw);
+            } else if hook_code == HSHELL_WINDOWACTIVATED
+                || hook_code == HSHELL_RUDEAPPACTIVATED
+            {
+                self.refresh_foreground_app_label(unsafe { GetForegroundWindow() });
+            }
+        }
+
+        self.dirty_windows = true;
+        self.top_bar.mark_dirty_paint();
+        if self.last_full_sync.elapsed() >= Duration::from_millis(65) {
+            self.tick(cfg);
+            false
+        } else {
+            true
+        }
+    }
+
+    /// Owns the complete standalone menu-bar monitor refresh and tick lifecycle.
+    /// This path never creates DockMonitorPane records or invokes the legacy dock engine.
+    pub(crate) fn tick(&mut self, cfg: &AppConfig) {
+        if !cfg.mac_dock_enabled {
+            if !self.top_bar.panes.is_empty() || self.top_bar.popover.visible {
+                self.disable();
+            }
+            return;
+        }
+
+        let now = Instant::now();
+        let full_sync_due = self.top_bar.panes.is_empty()
+            || self.dirty_windows
+            || now.duration_since(self.last_full_sync) >= self.fallback_full_sync_interval();
+        if full_sync_due {
+            self.reconcile_standalone_monitors(cfg.secondary_display_enabled, &[]);
+            self.last_full_sync = now;
+            self.dirty_windows = false;
+        }
+
+        let mut cursor = POINT::default();
+        let got_cursor = unsafe { GetCursorPos(&mut cursor).is_ok() };
+        self.tick_standalone_monitors(cfg, cursor, got_cursor);
+    }
+
+    /// Low-frequency fallback poll for a quiet standalone menu bar.
+    pub(crate) fn tick_idle_poll(&mut self, cfg: &AppConfig) {
+        if !cfg.mac_dock_enabled {
+            return;
+        }
+        let now = Instant::now();
+        let top_bar_dirty = self.top_bar.panes.iter().any(|pane| pane.dirty);
+        let refresh_due = now.duration_since(self.last_idle_check) >= Duration::from_millis(240);
+        if self.top_bar.panes.is_empty() || self.dirty_windows || top_bar_dirty || refresh_due {
+            self.last_idle_check = now;
+            self.tick(cfg);
+        }
+    }
+
+    /// Explicit sync used after settings, monitor or shell changes.
+    pub(crate) fn sync(&mut self, cfg: &AppConfig) {
+        self.refresh_foreground_app_label(unsafe { GetForegroundWindow() });
+        self.dirty_windows = true;
+        self.top_bar.mark_dirty_paint();
+        self.tick(cfg);
+    }
+
+    /// Applies the system-tray snapshot shared by the menu bar and Control Center.
+    pub(crate) fn sync_tray_snapshot(&mut self, cc: &CcSnapshot, cfg: &AppConfig) {
+        let (changed, qs_changed) = self.top_bar.apply_cc_snapshot(cc);
+        if changed {
+            self.top_bar.mark_dirty_paint();
+        }
+        if (changed || qs_changed) && self.top_bar.popover.visible {
+            self.render_popover(cfg);
+        }
+    }
+
+    /// Applies live audio-band data to the top-bar visualizer.
+    pub(crate) fn sync_audio_bands(&mut self, raw_bands: &[f32; 12]) {
+        if self.top_bar.apply_audio_bands(raw_bands) {
+            self.top_bar.mark_dirty_paint();
+        }
+    }
+
+    /// Applies the latest media session metadata and refreshes an open Control Center.
+    pub(crate) fn sync_media_status(
+        &mut self,
+        title: &str,
+        artist: &str,
+        is_playing: bool,
+        cfg: &AppConfig,
+    ) {
+        if self.top_bar.apply_media_status(title, artist, is_playing)
+            && self.top_bar.popover.visible
+            && self.top_bar.popover.kind == TopBarPopoverKind::ControlCenter
+        {
+            self.render_popover(cfg);
+        }
+    }
+
+    /// Forces the menu-bar clock/layout pass after a locale or clock-format change.
+    pub(crate) fn force_clock_refresh(&mut self, cfg: &AppConfig) {
+        if !self.top_bar.panes.is_empty() {
+            self.top_bar.mark_dirty_paint();
+        }
+        self.tick(cfg);
+    }
+
+    /// The standalone menu bar uses the low-frequency idle poll rather than the dock animation timer.
+    pub(crate) fn desired_timer_ms_with_fps(&self, _cfg: &AppConfig, _effective_fps: u32) -> u32 {
+        0
+    }
+
+    pub(crate) fn new(hinst: HINSTANCE) -> Self {
+        let now = Instant::now();
         Self {
             hinst,
             top_bar: TopBarState::new(),
@@ -2583,6 +2729,9 @@ impl MenuBarEngine {
             hwnd_aumid_cache: std::collections::HashMap::new(),
             shell_hook_msg: unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) },
             win_event_hooks_active: false,
+            dirty_windows: true,
+            last_full_sync: now - Duration::from_secs(60),
+            last_idle_check: now - Duration::from_secs(60),
             monitor_backdrops: Vec::new(),
         }
     }
@@ -2875,7 +3024,7 @@ impl MenuBarEngine {
     }
 
     /// Ticks the standalone menu-bar monitor panes against the shared per-monitor backdrop cache.
-    pub(super) fn tick_standalone_monitors(
+    pub(crate) fn tick_standalone_monitors(
         &mut self,
         cfg: &AppConfig,
         cursor: POINT,
@@ -3055,7 +3204,7 @@ impl MenuBarEngine {
     }
 
     /// Ensures standalone top-bar HWNDs are ready before the shell work area is reserved.
-    pub(super) fn desired_work_area_reserves(
+    pub(crate) fn desired_work_area_reserves(
         &mut self,
         cfg: &AppConfig,
     ) -> Vec<(RECT, crate::taskbar_hide::TaskbarEdge, i32)> {
@@ -3070,7 +3219,7 @@ impl MenuBarEngine {
     }
 
     /// Reasserts topmost placement for visible menu-bar panes and keeps each backdrop behind its HWND.
-    pub(super) fn ensure_panes_topmost(&mut self) {
+    pub(crate) fn ensure_panes_topmost(&mut self) {
         unsafe {
             for pane in &mut self.top_bar.panes {
                 if pane.shown && !pane.hwnd.0.is_null() {
