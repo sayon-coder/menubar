@@ -2606,10 +2606,6 @@ impl MenuBarEngine {
         if raw != 0 && hook_code != HSHELL_FLASH {
             if hook_code == HSHELL_WINDOWDESTROYED {
                 self.hwnd_aumid_cache.remove(&raw);
-            } else if hook_code == HSHELL_WINDOWACTIVATED
-                || hook_code == HSHELL_RUDEAPPACTIVATED
-            {
-                self.refresh_foreground_app_label(unsafe { GetForegroundWindow() });
             }
         }
 
@@ -2638,6 +2634,9 @@ impl MenuBarEngine {
             || self.dirty_windows
             || now.duration_since(self.last_full_sync) >= self.fallback_full_sync_interval();
         if full_sync_due {
+            if self.refresh_foreground_app_label(unsafe { GetForegroundWindow() }) {
+                self.top_bar.mark_dirty_paint();
+            }
             self.reconcile_standalone_monitors(cfg.secondary_display_enabled, &[]);
             self.last_full_sync = now;
             self.dirty_windows = false;
@@ -2664,7 +2663,6 @@ impl MenuBarEngine {
 
     /// Explicit sync used after settings, monitor or shell changes.
     pub(crate) fn sync(&mut self, cfg: &AppConfig) {
-        self.refresh_foreground_app_label(unsafe { GetForegroundWindow() });
         self.dirty_windows = true;
         self.top_bar.mark_dirty_paint();
         self.tick(cfg);
