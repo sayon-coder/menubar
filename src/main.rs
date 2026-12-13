@@ -1505,8 +1505,8 @@ unsafe extern "system" fn global_wnd_proc(
                     };
                     if dock_vu_active {
                         state
-                            .mac_dock
-                            .sync_audio_bands(if audio_on { &bands } else { &[0.0; 12] }, state.config.menu_bar_only);
+                            .menu_bar
+                            .sync_audio_bands(if audio_on { &bands } else { &[0.0; 12] });
                         update_dock_timer(state);
                     }
                     update_viz_timer(state);
