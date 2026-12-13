@@ -3262,15 +3262,17 @@ impl MenuBarEngine {
         monitor: RECT,
         cfg: &AppConfig,
     ) -> usize {
-        crate::glass_menu::track_hmenu_as_glass(
-            self.hinst,
-            menu_hwnd,
-            menu,
-            point,
-            cfg.mac_dock_edge,
-            monitor,
-            self.glass_menu_theme(cfg),
-        )
+        unsafe {
+            crate::glass_menu::track_hmenu_as_glass(
+                self.hinst,
+                menu_hwnd,
+                menu,
+                point,
+                cfg.mac_dock_edge,
+                monitor,
+                self.glass_menu_theme(cfg),
+            )
+        }
     }
 
     fn show_empty_menu(
