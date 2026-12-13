@@ -1359,7 +1359,7 @@ unsafe extern "system" fn global_wnd_proc(
         }
         WM_APP_TRAY_OVERFLOW_FALLBACK => {
             if !state.shutting_down {
-                state.menu_bar.show_pending_tray_overflow_fallback(&state.config);
+                state.menu_bar.show_pending_tray_overflow_fallback(state.hidden_hwnd, &state.config);
             }
             LRESULT(0)
         }
