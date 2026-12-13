@@ -2603,10 +2603,8 @@ impl MenuBarEngine {
         const HSHELL_FLASH: u32 = 0x8006;
 
         let raw = hwnd.0 as isize;
-        if raw != 0 {
-            if hook_code == HSHELL_FLASH {
-                // Preserve the quiet menu-bar behaviour: ignore shell flash highlights.
-            } else if hook_code == HSHELL_WINDOWDESTROYED {
+        if raw != 0 && hook_code != HSHELL_FLASH {
+            if hook_code == HSHELL_WINDOWDESTROYED {
                 self.hwnd_aumid_cache.remove(&raw);
             } else if hook_code == HSHELL_WINDOWACTIVATED
                 || hook_code == HSHELL_RUDEAPPACTIVATED
