@@ -1013,6 +1013,7 @@ struct PinnedDragState {
 mod shared_graphics;
 use self::shared_graphics::SharedGraphicsContext;
 
+#[cfg(test)]
 pub struct MacDockEngine {
     hinst: HINSTANCE,
     icon_cache: HashMap<String, Option<ID2D1Bitmap>>,
@@ -1313,6 +1314,7 @@ fn compute_dock_timer_ms(fast_active: bool, hover_active: bool, ambient_idle: bo
     }
 }
 
+#[cfg(test)]
 impl MacDockEngine {
     pub fn new(hinst: HINSTANCE) -> Self {
         let now = Instant::now();
