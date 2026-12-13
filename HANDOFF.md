@@ -3,7 +3,7 @@
 Last updated: 2026-12-14
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `b8146b66070763709e28e9321d5998fd3d02b8f3`
+Checkpoint before this commit: `272201f5bb44fc1305c482d757128650f0df3237`
 
 ## Product target
 
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `b8146b66070763709e28e9321d5998fd3d02b8f3`
-- Workflow run: [49156559642](https://github.com/sayon-coder/menubar/actions/runs/49156559642)
+- Commit: `272201f5bb44fc1305c482d757128650f0df3237`
+- Workflow run: [49157429847](https://github.com/sayon-coder/menubar/actions/runs/49157429847)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The dedicated `menu_bar_engine.rs` module and direct `AppState` ownership, shared graphics-resource initialization, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, standalone MenuBarEngine tick/idle/sync/ShellHook/snapshot and native host-menu API, direct AppState ownership/startup and WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, right-click request routing, menu-bar disable/cleanup ownership, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test-only `MacDockEngine`/compatibility adapters, shared graphics-resource initialization, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, standalone MenuBarEngine tick/idle/sync/ShellHook/snapshot and native host-menu API, direct AppState ownership/startup and WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, right-click request routing, menu-bar disable/cleanup ownership, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -77,7 +77,7 @@ The dedicated `menu_bar_engine.rs` module and direct `AppState` ownership, share
 
 ## Progress in this continuation
 
-- Gated the dormant `MacDockEngine` struct/implementation and all four `top_bar_pane.rs` compatibility-adapter impl blocks behind `#[cfg(test)]`. The standalone app has no production references to that legacy engine; this prevents the bottom-dock engine implementation from being compiled into the shipping runtime while retaining its existing unit/regression tests. The shared `MenuBarEngine`, `TopBarPane`, `SharedGraphicsContext`, monitor backdrops and taskbar recovery paths remain in production. Windows MSVC CI is pending for this slice.
+- Gated the dormant `MacDockEngine` struct/implementation and all four `top_bar_pane.rs` compatibility-adapter impl blocks behind `#[cfg(test)]`. The standalone app has no production references to that legacy engine; this prevents the bottom-dock engine implementation from being compiled into the shipping runtime while retaining its existing unit/regression tests. The shared `MenuBarEngine`, `TopBarPane`, `SharedGraphicsContext`, monitor backdrops and taskbar recovery paths remain in production. Verified by Windows MSVC CI run [49157429847](https://github.com/sayon-coder/menubar/actions/runs/49157429847).
 - Extracted `MenuBarEngine`, its host-input result types and its standalone lifecycle/render/sync/host-command implementation from `top_bar_pane.rs` into the dedicated `src/mac_dock/menu_bar_engine.rs` module. `top_bar_pane.rs` now owns the pane/popover state and legacy combined-mode adapters only; `AppState` imports the runtime engine from its own module. No runtime logic or resource ownership was changed. Verified by Windows MSVC CI run [49156559642](https://github.com/sayon-coder/menubar/actions/runs/49156559642).
 - CI follow-up for the direct `AppState.menu_bar` switch: the first MSVC compile found one missed multiline field reference in `TIMER_VIZ_TICK` (`state.mac_dock.sync_audio_bands`). Repointed the call to `state.menu_bar.sync_audio_bands` and removed the legacy `menu_bar_only` argument. Windows run [49154073217](https://github.com/sayon-coder/menubar/actions/runs/49154073217) failed only at this unresolved field and did not reach unit tests; this correction requires a fresh Windows CI run.
 - Replaced `AppState.mac_dock: MacDockEngine` with `AppState.menu_bar: MenuBarEngine`. Startup now constructs only the standalone top-bar owner; top-bar WndProc/ShellHook routing, WinEvent HWND filtering, idle/full-sync timers, tray/audio/media snapshots, work-area/topmost updates, config refresh and shutdown all call `MenuBarEngine` directly. Removed the app's legacy bottom-dock HWND message route and dock-icon-ready notification/worker path. The old `MacDockEngine` implementation remains in the module for legacy helpers/tests but is no longer instantiated by the AutumnBar app runtime. Verified by Windows MSVC CI run [49154410959](https://github.com/sayon-coder/menubar/actions/runs/49154410959).
