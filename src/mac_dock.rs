@@ -146,7 +146,6 @@ use crate::taskbar_hide::{
 use crate::menu_bar_palette::effective_menu_bar_palette;
 use crate::theme::ThemePalette;
 
-#[cfg(test)]
 pub const MAC_DOCK_WND_CLASS: PCWSTR = w!("AutumnMacDockWnd");
 
 const IDM_DOCK_FOCUS: usize = 4101;
@@ -493,7 +492,6 @@ impl Drop for DibSurface {
     }
 }
 
-#[cfg(test)]
 pub fn register_mac_dock_class(
     hinst: HINSTANCE,
     wnd_proc: unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
@@ -8504,6 +8502,7 @@ impl MacDockEngine {
     }
 }
 
+#[cfg(test)]
 fn resolve_slot_brand_rgb(slot: &DockSlotKind, cfg: &AppConfig) -> Option<(u8, u8, u8)> {
     if let Some(rgb) = cfg.w_apps.custom_glow_rgb {
         return Some(unpack_rgb(rgb));
@@ -8612,6 +8611,7 @@ fn format_top_bar_clock(cfg: &AppConfig) -> String {
 /// ANY Super-Taskbar / Virtual Dock theme when `SurfaceMode::Blur` or `SurfaceMode::Acrylic` is
 /// selected (inset by 2px so native `DWMWCP_ROUND` sits 100% inside the anti-aliased rim,
 /// NEVER pokes out, and NEVER extends above the dock!).
+#[cfg(test)]
 fn collect_dock_acrylic_pills(
     pane: &DockMonitorPane,
     cfg: &AppConfig,
@@ -8742,6 +8742,7 @@ fn format_dock_clock(cfg: &AppConfig) -> (String, String, u32, u32, u32) {
     (time_str, date_str, h24, minute, second)
 }
 
+#[cfg(test)]
 fn build_unique_slot_keys(slots: &[DockSlotKind]) -> Vec<String> {
     let mut seen: HashMap<String, usize> = HashMap::with_capacity(slots.len());
     slots
@@ -8759,6 +8760,7 @@ fn build_unique_slot_keys(slots: &[DockSlotKind]) -> Vec<String> {
         .collect()
 }
 
+#[cfg(test)]
 fn slot_id_key(s: &DockSlotKind) -> String {
     match s {
         DockSlotKind::StartLauncher => "sys:start".to_string(),
@@ -8783,6 +8785,7 @@ fn slot_id_key(s: &DockSlotKind) -> String {
     }
 }
 
+#[cfg(test)]
 fn slot_meta(s: &DockSlotKind, fg_hwnd: HWND) -> (String, usize, bool) {
     match s {
         DockSlotKind::StartLauncher => ("Start / Apps".to_string(), 0, false),
@@ -8840,6 +8843,7 @@ fn normalize_exe_alias(exe: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn running_launch_target(exe_path: &str, windows: &[WinEntry]) -> String {
     if let Some(w) = windows.first().filter(|w| !w.aumid.is_empty()) {
         let low = exe_path.to_ascii_lowercase();
@@ -8878,6 +8882,7 @@ fn aumid_family(aumid: &str) -> String {
         .to_ascii_lowercase()
 }
 
+#[cfg(test)]
 fn window_matches_pinned(pin_name: &str, pin_path: &str, target_exe: &str, w: &WinEntry) -> bool {
     let pin_aumid = aumid_from_pin_path(pin_path);
     let wkey = normalize_exe_alias(&canonical_exe_name(&w.exe_path));
@@ -9293,6 +9298,7 @@ fn collect_foreground_window(
     }
 }
 
+#[cfg(test)]
 fn collect_running_windows(
     proc_cache: &mut HashMap<u32, (String, String)>,
     hwnd_aumid_cache: &mut HashMap<isize, String>,
@@ -9461,6 +9467,7 @@ fn collect_running_windows(
     out
 }
 
+#[cfg(test)]
 unsafe fn load_window_bitmap(
     wic: &IWICImagingFactory,
     rt: &ID2D1DCRenderTarget,
@@ -9844,6 +9851,7 @@ unsafe fn shell_path_to_pbgra(
     None
 }
 
+#[cfg(test)]
 unsafe fn decode_dock_icon_pbgra(
     wic: &IWICImagingFactory,
     req: &DockIconReq,
@@ -10037,6 +10045,7 @@ fn derive_dropped_pin_name(path: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn is_pinned_slot_kind(s: &DockSlotKind) -> bool {
     matches!(
         s,
@@ -10044,6 +10053,7 @@ fn is_pinned_slot_kind(s: &DockSlotKind) -> bool {
     )
 }
 
+#[cfg(test)]
 fn compute_drop_pin_insert_index(
     layout: &[DockLayoutSlot],
     slots: &[DockSlotKind],
@@ -10064,6 +10074,7 @@ fn compute_drop_pin_insert_index(
     pinned_len
 }
 
+#[cfg(test)]
 fn compute_drag_reorder_target(
     layout: &[DockLayoutSlot],
     slots: &[DockSlotKind],
@@ -10204,6 +10215,7 @@ fn dock_user_spacer_span(base_sz: f32, u: f32) -> f32 {
     (base_sz * 0.20).clamp(8.0 * u, 13.0 * u)
 }
 
+#[cfg(test)]
 fn dock_slots_contain_hwnd(slots: &[DockSlotKind], target: HWND) -> bool {
     if target.0.is_null() {
         return false;
@@ -10221,6 +10233,7 @@ fn dock_slots_contain_hwnd(slots: &[DockSlotKind], target: HWND) -> bool {
 /// active dock app when focus temporarily moves to Studio/Desktop/Dock, and falls back to the first
 /// running dock app while AutumnDeck Studio itself is foreground so clicking `Active App` previews
 /// immediately.
+#[cfg(test)]
 fn resolve_effective_dock_active_hwnd(
     slots: &[DockSlotKind],
     raw_fg: HWND,
@@ -10309,6 +10322,7 @@ fn dock_clock_slot_span(cfg: &AppConfig, u: f32) -> f32 {
     (base_clk + sec_extra) * scale
 }
 
+#[cfg(test)]
 fn compress_wide_app_slots_for_span(
     slots: &[DockSlotKind],
     slot_widths: &mut [f32],
@@ -10400,6 +10414,7 @@ fn dock_cross_metrics(cfg: &AppConfig, u: f32) -> (DockVisualSpec, bool, f32, f3
 /// opens, restores, or focuses the app (cycling between multiple windows if present) and
 /// NEVER minimizes it! (Minimizing remains available via right-click -> Minimize, middle-click
 /// action, or the window's own `-` button.)
+#[cfg(test)]
 fn activate_or_toggle_windows(windows: &[WinEntry]) {
     if windows.is_empty() {
         return;
@@ -14922,6 +14937,7 @@ fn format_lang_tag_from_lcid(lang_id: u32) -> (String, String, String) {
     ("ENG".to_string(), "US".to_string(), "ENG (US) — English (United States)".to_string())
 }
 
+#[cfg(test)]
 fn query_active_hkl_for_window(
     panes: &[DockMonitorPane],
     top_bar_panes: &[TopBarPane],
@@ -15041,6 +15057,7 @@ fn apply_keyboard_layout_to_window(target_fg: HWND, hkl_raw: isize) {
     let _ = (target_fg, hkl_raw);
 }
 
+#[cfg(test)]
 fn query_active_input_lang_tag(
     panes: &[DockMonitorPane],
     top_bar_panes: &[TopBarPane],
