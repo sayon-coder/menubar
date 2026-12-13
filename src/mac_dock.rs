@@ -146,6 +146,7 @@ use crate::taskbar_hide::{
 use crate::menu_bar_palette::effective_menu_bar_palette;
 use crate::theme::ThemePalette;
 
+#[cfg(test)]
 pub const MAC_DOCK_WND_CLASS: PCWSTR = w!("AutumnMacDockWnd");
 
 const IDM_DOCK_FOCUS: usize = 4101;
@@ -314,6 +315,7 @@ pub enum MacDockAction {
 }
 
 #[derive(Clone, PartialEq)]
+#[cfg(test)]
 struct WinEntry {
     hwnd: HWND,
     title: String,
@@ -324,6 +326,7 @@ struct WinEntry {
 }
 
 #[derive(Clone, PartialEq)]
+#[cfg(test)]
 enum DockSlotKind {
     StartLauncher,
     SearchButton,
@@ -370,6 +373,7 @@ enum DockSlotKind {
 }
 
 #[derive(Clone)]
+#[cfg(test)]
 struct DockLayoutSlot {
     slot_idx: usize,
     is_divider: bool,
@@ -489,6 +493,7 @@ impl Drop for DibSurface {
     }
 }
 
+#[cfg(test)]
 pub fn register_mac_dock_class(
     hinst: HINSTANCE,
     wnd_proc: unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
@@ -506,6 +511,7 @@ pub fn register_mac_dock_class(
 }
 
 #[inline]
+#[cfg(test)]
 pub fn effective_pane_dock_edge(cfg: &AppConfig, _is_primary: bool) -> MacDockEdge {
     // AutumnBar uses one shared edge setting; secondary panes no longer carry
     // a separate legacy bottom-dock placement override.
@@ -513,6 +519,7 @@ pub fn effective_pane_dock_edge(cfg: &AppConfig, _is_primary: bool) -> MacDockEd
 }
 
 #[inline]
+#[cfg(test)]
 fn pane_effective_config<'a>(
     cfg: &'a AppConfig,
     _is_primary: bool,
@@ -523,6 +530,7 @@ fn pane_effective_config<'a>(
 
 pub(crate) mod menu_bar_engine;
 pub(crate) mod top_bar_pane;
+#[cfg(test)]
 use self::top_bar_pane::TopBarPane;
 
 struct MonitorBackdropCache {
@@ -571,6 +579,7 @@ impl MonitorBackdropPane {
     }
 }
 
+#[cfg(test)]
 struct DockMonitorPane {
     is_primary: bool,
     mon_rect: RECT,
@@ -617,6 +626,7 @@ struct DockMonitorPane {
 /// (e.g. 200%–250% hover zoom) overlaps neighboring slots to its left or right, clicking
 /// its left/right side MUST resolve to the front-most magnified icon rather than whichever
 /// adjacent neighbor appears earlier in linear `0..N` order.
+#[cfg(test)]
 fn pick_topmost_dock_slot_hit(
     layout: &[DockLayoutSlot],
     hovered_idx: Option<usize>,
@@ -659,6 +669,7 @@ fn pick_topmost_dock_slot_hit(
     best.map(|(idx, _)| idx)
 }
 
+#[cfg(test)]
 impl DockMonitorPane {
     fn new(mon_rect: RECT, is_primary: bool) -> Self {
         Self {
@@ -927,6 +938,7 @@ impl DockMonitorPane {
     }
 }
 
+#[cfg(test)]
 struct DockIconReq {
     cache_key: String,
     app_name: String,
@@ -939,16 +951,19 @@ struct DockIconReq {
     is_pinned: bool,
 }
 
+#[cfg(test)]
 struct DockIconDecoded {
     cache_key: String,
     pbgra: Option<(u32, u32, Vec<u8>)>,
 }
 
+#[cfg(test)]
 struct DockIconWorker {
     req_tx: mpsc::Sender<DockIconReq>,
     res_rx: mpsc::Receiver<DockIconDecoded>,
 }
 
+#[cfg(test)]
 impl DockIconWorker {
     fn spawn(notify_hwnd: HWND, notify_msg: u32) -> Self {
         let (req_tx, req_rx) = mpsc::channel::<DockIconReq>();
@@ -999,6 +1014,7 @@ impl DockIconWorker {
 
 
 #[derive(Clone, Debug)]
+#[cfg(test)]
 struct PinnedDragState {
     pane_hwnd: HWND,
     from_pin_idx: usize,
