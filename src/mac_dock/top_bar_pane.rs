@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(test)]
 use super::menu_bar_engine::MenuBarPaneReleaseOutcome;
 
 pub(super) struct TopBarPopoverState {
@@ -3158,12 +3159,14 @@ impl TopBarState {
     }
 }
 
+#[cfg(test)]
 impl super::MacDockEngine {
     pub(super) fn render_top_popover(&mut self, cfg: &AppConfig) {
         self.menu_bar.render_popover(cfg);
     }
 }
 
+#[cfg(test)]
 impl super::MacDockEngine {
     pub fn handle_top_bar_nchittest(&self, hwnd: HWND, sx: i32, sy: i32) -> LRESULT {
         self.menu_bar.top_bar.handle_nchittest(hwnd, sx, sy)
@@ -3279,6 +3282,7 @@ impl super::MacDockEngine {
     }
 }
 
+#[cfg(test)]
 impl super::MacDockEngine {
     pub fn owns_top_bar_hwnd(&self, hwnd: HWND) -> bool {
         self.menu_bar.top_bar.owns_hwnd(hwnd)
@@ -3301,6 +3305,7 @@ impl super::MacDockEngine {
     }
 }
 
+#[cfg(test)]
 impl super::MacDockEngine {
     pub fn is_control_center_popover_open(&self) -> bool {
         self.menu_bar.top_bar.is_control_center_popover_open()
