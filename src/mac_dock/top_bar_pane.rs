@@ -2491,6 +2491,7 @@ fn dpi_scale_from_dpi(dpi: u32) -> f32 {
 
 #[cfg(test)]
 mod dpi_tests {
+    use super::super::menu_bar_engine::MenuBarEngine;
     use super::{
         dpi_scale_from_dpi, ControlCenterPage, D2D_RECT_F, MacDockAction, MacDockEdge,
         TopBarPane, TopBarPaneReleaseContext, TopBarState, TopBarPaneHostCommand,
