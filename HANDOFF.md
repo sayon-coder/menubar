@@ -3,7 +3,7 @@
 Last updated: 2026-12-14
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `7c31e9f53247ec33a5b535782376a28d422010b7`
+Checkpoint before this commit: `b8146b66070763709e28e9321d5998fd3d02b8f3`
 
 ## Product target
 
@@ -19,7 +19,7 @@ Required behaviour:
 
 ## Verified state at checkpoint
 
-- The original oversized AutumnDeck source tree has been reduced to **33 tracked files, approximately 2.84 MiB** (sum of tracked Git blob sizes; not the release executable size or installed size).
+- The original oversized AutumnDeck source tree has been reduced to **34 tracked files, approximately 2.84 MiB** (sum of tracked Git blob sizes; not the release executable size or installed size).
 - `README.md` and `assets/screenshots/` are absent.
 - Removed legacy wallpaper playback and wallpaper shaders, old Studio/settings UI, updater, smart rules, desktop-widget/Horology/Rainmeter/suite renderers, old TaskbarStyler renderer and TAP DLL build.
 - `src/menu_bar_ui.rs` is the active lightweight native settings window.
@@ -34,12 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `b6f027c87151523852514d3d8bda65c4e76154e8`
-- Workflow run: [49154410959](https://github.com/sayon-coder/menubar/actions/runs/49154410959)
+- Commit: `b8146b66070763709e28e9321d5998fd3d02b8f3`
+- Workflow run: [49156559642](https://github.com/sayon-coder/menubar/actions/runs/49156559642)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
-The shared graphics-resource initialization module, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, standalone MenuBarEngine tick/idle/sync/ShellHook/snapshot and native host-menu API, direct AppState ownership/startup and WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, right-click request routing, menu-bar disable/cleanup ownership, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
+The dedicated `menu_bar_engine.rs` module and direct `AppState` ownership, shared graphics-resource initialization, MenuBarEngine ownership of the single `SharedGraphicsContext`, per-monitor backdrop cache, process/AUMID lookup caches and ShellHook/WinEvent health state, DirectWrite ownership change, pane-owned surface painter, MenuBarEngine-owned indexed pane presentation and popover lifecycle, stored `HINSTANCE`, per-monitor tick entry point and standalone monitor loop/reconciliation, combined-only monitor reconciliation, standalone work-area reserves and topmost reassertion, foreground application label update, ShellHook/WinEvent lifecycle state, standalone MenuBarEngine tick/idle/sync/ShellHook/snapshot and native host-menu API, direct AppState ownership/startup and WndProc routing for top-bar HWND ownership/hit-test/cursor/activation/popover keyboard/refresh and pointer move/leave/down/wheel, popover and pane left-button release, right-click request routing, menu-bar disable/cleanup ownership, TopBarState layout/hover/dirty-signature tick, input/click state, popover keyboard/password-entry and mouse-wheel state, context-menu targeting, pane release metadata, unified popover routing and item actions are verified on Windows MSVC.
 
 ## Licensing constraints — preserve unless rights are cleared
 
@@ -52,7 +52,9 @@ The shared graphics-resource initialization module, MenuBarEngine ownership of t
 | File | Purpose / preservation rule |
 |---|---|
 | `src/main.rs` | Win32 message loop, lifecycle, tray, system hooks, top-bar timers, work-area reservation and recovery coordination. Native taskbar mode/auto-hide scheduling has been removed. |
-| `src/mac_dock.rs` | **Shared legacy engine.** Hosts the active top bar and Quick Settings, but still contains the old bottom dock, pinned-app model, drag/drop, hover/slot logic and dock menus. The DWM thumbnail-preview subsystem has been removed. Extract top-bar paths before deleting this file. |
+| `src/mac_dock/menu_bar_engine.rs` | Active standalone MenuBarEngine runtime: menu-bar HWND/render/tick lifecycle, tray/media snapshots, host actions, native MenuDock and hidden-tray routes. Keep. |
+| `src/mac_dock/top_bar_pane.rs` | Active TopBarPane and TopBarState, popover state, geometry, input transitions and painting. Legacy MacDockEngine adapters remain at the bottom pending removal. Keep the standalone state/render dependencies. |
+| `src/mac_dock.rs` | Shared support plus dormant `MacDockEngine` and bottom-dock renderer: pinned-app model, drag/drop, hover/slot logic and dock menus. The app no longer constructs this engine. Remove the dock-only implementation after shared top-bar helper dependencies are extracted. |
 | `src/dock_themes.rs` | Contains active top-bar acrylic/theme/layout/popover helpers mixed with large bottom-dock art/material/rendering code. Keep the top-bar paths. |
 | `src/menu_bar_ui.rs` | Active native settings UI. Keep. |
 | `src/menu_bar_palette.rs` | Active top-bar palette/visualizer. Keep. |
@@ -75,7 +77,7 @@ The shared graphics-resource initialization module, MenuBarEngine ownership of t
 
 ## Progress in this continuation
 
-- Extracted `MenuBarEngine`, its host-input result types and its standalone lifecycle/render/sync/host-command implementation from `top_bar_pane.rs` into the dedicated `src/mac_dock/menu_bar_engine.rs` module. `top_bar_pane.rs` now owns the pane/popover state and legacy combined-mode adapters only; `AppState` imports the runtime engine from its own module. No runtime logic or resource ownership was changed. Windows MSVC CI is pending for this module-boundary slice.
+- Extracted `MenuBarEngine`, its host-input result types and its standalone lifecycle/render/sync/host-command implementation from `top_bar_pane.rs` into the dedicated `src/mac_dock/menu_bar_engine.rs` module. `top_bar_pane.rs` now owns the pane/popover state and legacy combined-mode adapters only; `AppState` imports the runtime engine from its own module. No runtime logic or resource ownership was changed. Verified by Windows MSVC CI run [49156559642](https://github.com/sayon-coder/menubar/actions/runs/49156559642).
 - CI follow-up for the direct `AppState.menu_bar` switch: the first MSVC compile found one missed multiline field reference in `TIMER_VIZ_TICK` (`state.mac_dock.sync_audio_bands`). Repointed the call to `state.menu_bar.sync_audio_bands` and removed the legacy `menu_bar_only` argument. Windows run [49154073217](https://github.com/sayon-coder/menubar/actions/runs/49154073217) failed only at this unresolved field and did not reach unit tests; this correction requires a fresh Windows CI run.
 - Replaced `AppState.mac_dock: MacDockEngine` with `AppState.menu_bar: MenuBarEngine`. Startup now constructs only the standalone top-bar owner; top-bar WndProc/ShellHook routing, WinEvent HWND filtering, idle/full-sync timers, tray/audio/media snapshots, work-area/topmost updates, config refresh and shutdown all call `MenuBarEngine` directly. Removed the app's legacy bottom-dock HWND message route and dock-icon-ready notification/worker path. The old `MacDockEngine` implementation remains in the module for legacy helpers/tests but is no longer instantiated by the AutumnBar app runtime. Verified by Windows MSVC CI run [49154410959](https://github.com/sayon-coder/menubar/actions/runs/49154410959).
 - CI follow-up for the new native host-action adapter: the first Windows MSVC compile found one E0133 at `MenuBarEngine::track_menu` because `track_hmenu_as_glass` is unsafe. Wrapped that Win32 menu-tracking call in an explicit `unsafe` block; the initial failed run did not reach unit tests. The corrected source passed Windows MSVC run [49153302192](https://github.com/sayon-coder/menubar/actions/runs/49153302192).
