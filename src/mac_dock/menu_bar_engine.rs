@@ -1,6 +1,6 @@
 use super::*;
 use super::top_bar_pane::{
-    TopBarContextMenuRequest, TopBarPaneHostCommand, TopBarPopoverClickRoute,
+    TopBarContextMenuRequest, TopBarPane, TopBarPaneHostCommand, TopBarPopoverClickRoute,
     TopBarPopoverHostCommand, TopBarRenderTarget, TopBarState,
 };
 
