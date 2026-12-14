@@ -1,4 +1,46 @@
-use super::*;
+use std::ffi::c_void;
+use std::time::{Duration, Instant};
+
+use windows::core::w;
+use windows::Win32::Foundation::RECT;
+use windows::Win32::Graphics::Direct2D::Common::{
+    D2D1_ALPHA_MODE_PREMULTIPLIED,
+    D2D1_PIXEL_FORMAT,
+    D2D_SIZE_U,
+};
+use windows::Win32::Graphics::Direct2D::{
+    D2D1CreateFactory,
+    D2D1_BITMAP_PROPERTIES,
+    ID2D1DCRenderTarget,
+    ID2D1Factory,
+    ID2D1SolidColorBrush,
+    D2D1_FACTORY_TYPE_SINGLE_THREADED,
+    D2D1_RENDER_TARGET_PROPERTIES,
+    D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+    D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
+};
+use windows::Win32::Graphics::DirectWrite::{
+    DWriteCreateFactory,
+    IDWriteFactory,
+    IDWriteTextFormat,
+    DWRITE_FACTORY_TYPE_SHARED,
+    DWRITE_FONT_STRETCH_NORMAL,
+    DWRITE_FONT_STYLE_NORMAL,
+    DWRITE_FONT_WEIGHT_REGULAR,
+    DWRITE_FONT_WEIGHT_SEMI_BOLD,
+    DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    DWRITE_TEXT_ALIGNMENT_CENTER,
+    DWRITE_TEXT_ALIGNMENT_LEADING,
+    DWRITE_WORD_WRAPPING_NO_WRAP,
+};
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Imaging::{CLSID_WICImagingFactory, IWICImagingFactory};
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+
+use crate::config::AppConfig;
+use crate::liquid_backdrop::LiquidBackdropContext;
+use super::backdrop_cache::MonitorBackdropCache;
+use super::menu_bar_clock_font_px;
 
 pub(super) struct SharedGraphicsContext {
     pub(super) d2d: Option<ID2D1Factory>,
