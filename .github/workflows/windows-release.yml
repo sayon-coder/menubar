@@ -29,13 +29,24 @@ jobs:
       - name: Compile AutumnBar version resource
         shell: pwsh
         run: |
-          $kitRoot = Join-Path ([Environment]::GetEnvironmentVariable("ProgramFiles(x86)")) "Windows Kits\10\bin"
-          $rc = Get-ChildItem -Path $kitRoot -Filter rc.exe -Recurse -ErrorAction Stop |
+          $kitsRoot = Join-Path ([Environment]::GetEnvironmentVariable("ProgramFiles(x86)")) "Windows Kits\10"
+          $binRoot = Join-Path $kitsRoot "bin"
+          $includeRoot = Join-Path $kitsRoot "Include"
+          $rc = Get-ChildItem -Path $binRoot -Filter rc.exe -Recurse -ErrorAction Stop |
             Where-Object { $_.FullName -match "\\x64\\rc\.exe$" } |
             Sort-Object -Property FullName -Descending |
             Select-Object -First 1
+          $winver = Get-ChildItem -Path $includeRoot -Filter winver.h -Recurse -ErrorAction Stop |
+            Where-Object { $_.FullName -match "\\um\\winver\.h$" } |
+            Sort-Object -Property FullName -Descending |
+            Select-Object -First 1
           if (-not $rc) { throw "Windows SDK x64 resource compiler was not found." }
-          & $rc.FullName /nologo /fo assets\AutumnBar.res assets\AutumnBar.rc
+          if (-not $winver) { throw "Windows SDK winver.h was not found." }
+          $um = Split-Path $winver.FullName -Parent
+          $versionRoot = Split-Path $um -Parent
+          $shared = Join-Path $versionRoot "shared"
+          $ucrt = Join-Path $versionRoot "ucrt"
+          & $rc.FullName /nologo /I $um /I $shared /I $ucrt /fo assets\AutumnBar.res assets\AutumnBar.rc
           if ($LASTEXITCODE -ne 0) { throw "AutumnBar resource compilation failed." }
 
       - name: Build AutumnBar executable

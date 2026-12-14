@@ -18,14 +18,26 @@ try {
     if (-not $rcPath) {
         $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
         if ($pf86) {
-            $kitRoot = Join-Path $pf86 "Windows Kits\10\bin"
-            if (Test-Path $kitRoot) {
-                $rcFile = Get-ChildItem -Path $kitRoot -Filter rc.exe -Recurse -ErrorAction SilentlyContinue |
+            $kitsRoot = Join-Path $pf86 "Windows Kits\10"
+            $binRoot = Join-Path $kitsRoot "bin"
+            $includeRoot = Join-Path $kitsRoot "Include"
+            if (Test-Path $binRoot) {
+                $rcFile = Get-ChildItem -Path $binRoot -Filter rc.exe -Recurse -ErrorAction SilentlyContinue |
                     Where-Object { $_.FullName -match "\\x64\\rc\.exe$" } |
                     Sort-Object -Property FullName -Descending |
                     Select-Object -First 1
                 if ($rcFile) { $rcPath = $rcFile.FullName }
             }
+            $winver = if (Test-Path $includeRoot) {
+                Get-ChildItem -Path $includeRoot -Filter winver.h -Recurse -ErrorAction SilentlyContinue |
+                    Where-Object { $_.FullName -match "\\um\\winver\.h$" } |
+                    Sort-Object -Property FullName -Descending |
+                    Select-Object -First 1
+            } else { $null }
+            $um = if ($winver) { Split-Path $winver.FullName -Parent } else { $null }
+            $versionRoot = if ($um) { Split-Path $um -Parent } else { $null }
+            $shared = if ($versionRoot) { Join-Path $versionRoot "shared" } else { $null }
+            $ucrt = if ($versionRoot) { Join-Path $versionRoot "ucrt" } else { $null }
         }
     }
 
@@ -33,7 +45,7 @@ try {
         $rcFile = Join-Path $PSScriptRoot "assets\$rcBase.rc"
         $resFile = Join-Path $PSScriptRoot "assets\$rcBase.res"
         if ($rcPath -and (Test-Path $rcFile)) {
-            & $rcPath /nologo "/fo$resFile" $rcFile
+            & $rcPath /nologo /I $um /I $shared /I $ucrt /fo $resFile $rcFile
             if ($LASTEXITCODE -ne 0) {
                 throw "Resource compilation failed for $rcBase.rc (exit $LASTEXITCODE)."
             }
