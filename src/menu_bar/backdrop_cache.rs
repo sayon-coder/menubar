@@ -43,7 +43,7 @@ impl MonitorBackdropPane {
         }
     }
 
-    fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         self.backdrop.clear();
     }
 }
