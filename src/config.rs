@@ -188,36 +188,6 @@ impl TaskbarVizStyle {
             TaskbarVizStyle::HoverSynthGrid => "hover_synth",
         }
     }
-    pub fn is_interactive(self) -> bool {
-        matches!(
-            self,
-            TaskbarVizStyle::HoverSnow
-                | TaskbarVizStyle::HoverFire
-                | TaskbarVizStyle::HoverWater
-                | TaskbarVizStyle::HoverSakura
-                | TaskbarVizStyle::HoverCosmic
-                | TaskbarVizStyle::HoverPlasma
-                | TaskbarVizStyle::HoverMacWave
-                | TaskbarVizStyle::HoverMercury
-                | TaskbarVizStyle::HoverHydroBubbles
-                | TaskbarVizStyle::HoverQuantum
-                | TaskbarVizStyle::HoverBiolum
-                | TaskbarVizStyle::HoverSynthGrid
-        )
-    }
-    pub fn is_ambient_live(self) -> bool {
-        self.is_interactive()
-            || matches!(
-                self,
-                TaskbarVizStyle::AuroraFlow
-                    | TaskbarVizStyle::CyberScan
-                    | TaskbarVizStyle::EmberDrift
-                    | TaskbarVizStyle::ChromeSweep
-                    | TaskbarVizStyle::StarlightPulse
-                    | TaskbarVizStyle::AmbientGlow
-            )
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "bars" | "eq" | "equalizer" => TaskbarVizStyle::EqualizerBars,
@@ -532,6 +502,7 @@ impl TaskbarTheme {
         TaskbarTheme::AlabasterBrassDock,
     ];
 
+    #[cfg(test)]
     pub const VIRTUAL_DOCK_THEMES: [TaskbarTheme; 64] = [
         TaskbarTheme::TourbillonNoirDock,
         TaskbarTheme::KyotoHinokiDock,
@@ -967,6 +938,7 @@ impl TaskbarTheme {
         }
     }
 
+    #[cfg(test)]
     pub fn badge(self) -> &'static str {
         match self {
             TaskbarTheme::Os26LiquidGlassLight => "Light Glass",
@@ -1068,6 +1040,7 @@ impl TaskbarTheme {
         }
     }
 
+    #[cfg(test)]
     pub fn subtitle(self) -> &'static str {
         match self {
             TaskbarTheme::Os26LiquidGlassLight => {
@@ -1340,6 +1313,7 @@ impl TaskbarTheme {
         )
     }
 
+    #[cfg(test)]
     pub fn uses_icon_pads(self) -> bool {
         matches!(
             self,
@@ -1363,6 +1337,7 @@ impl TaskbarTheme {
 
     /// True for zero-bar Windhawk tile/circle themes where app icons float as independent
     /// individual tiles directly over the desktop wallpaper (no enclosing bar behind `cap_idx == 0`).
+    #[cfg(test)]
     pub fn is_independent_tile_dock(self) -> bool {
         matches!(
             self,
@@ -2075,18 +2050,6 @@ impl DockLayoutKind {
         }
     }
 
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            DockLayoutKind::FishEyeShelf => "Fish-Eye Shelf",
-            DockLayoutKind::MultiIslandBar => "Multi-Island",
-            DockLayoutKind::FullEdgeTaskbar => "Full-Edge Bar",
-            DockLayoutKind::IndependentOrbs => "Floating Orbs",
-            DockLayoutKind::InlineMorphRail => "Inline Morph",
-            DockLayoutKind::HudConsoleDeck => "HUD Console",
-        }
-    }
-
     pub fn from_opt_str(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "fisheye" | "shelf" => Some(DockLayoutKind::FishEyeShelf),
@@ -2115,16 +2078,6 @@ impl DockShelfShape {
             DockShelfShape::Chamfer => "chamfer",
             DockShelfShape::Tile => "tile",
             DockShelfShape::FloatingZero => "zero",
-        }
-    }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            DockShelfShape::Pill => "Rounded Pill",
-            DockShelfShape::Chamfer => "Chamfer Tech",
-            DockShelfShape::Tile => "Sharp Tile",
-            DockShelfShape::FloatingZero => "Zero Shelf",
         }
     }
 
@@ -2164,21 +2117,6 @@ impl DockIndicatorStyle {
             DockIndicatorStyle::EmberSpark => "ember",
             DockIndicatorStyle::GeometricMixed => "geo_mix",
             DockIndicatorStyle::AquaOrb => "aqua_orb",
-        }
-    }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            DockIndicatorStyle::CircleDot => "Circle Dot",
-            DockIndicatorStyle::Diamond => "Diamond",
-            DockIndicatorStyle::PillBar => "Pill Bar",
-            DockIndicatorStyle::SquareStamp => "Square Stamp",
-            DockIndicatorStyle::PhosphorCaret => "CRT Caret",
-            DockIndicatorStyle::Star4 => "4-Pt Star",
-            DockIndicatorStyle::EmberSpark => "Ember Spark",
-            DockIndicatorStyle::GeometricMixed => "Bauhaus Mix",
-            DockIndicatorStyle::AquaOrb => "Aqua Orb",
         }
     }
 
@@ -2370,19 +2308,6 @@ impl DockSlotCardStyle {
         }
     }
 
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            DockSlotCardStyle::InheritTheme => "Theme Default",
-            DockSlotCardStyle::MatchDockIcons => "Match Dock Icons",
-            DockSlotCardStyle::GlassPill => "Glass Pill",
-            DockSlotCardStyle::ChamferOctagon => "Chamfer Octagon",
-            DockSlotCardStyle::FloatingOrb => "Floating Orb",
-            DockSlotCardStyle::FlatTile => "Flat Tile",
-            DockSlotCardStyle::MinimalNone => "Minimal (No Card)",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "dock_match" | "match_dock" | "dock_icons" | "split_match" => {
@@ -2418,17 +2343,6 @@ impl DockRunningLabelMode {
         }
     }
 
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            DockRunningLabelMode::InheritTheme => "Theme Default",
-            DockRunningLabelMode::IconOnly => "Icons Only",
-            DockRunningLabelMode::ActiveAppOnly => "Active Window Title",
-            DockRunningLabelMode::AllRunningApps => "All Window Titles",
-            DockRunningLabelMode::HoverExpandMorph => "Expand Title on Hover",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "icon_only" | "icons" => DockRunningLabelMode::IconOnly,
@@ -2457,17 +2371,6 @@ impl DockDividerStyle {
             DockDividerStyle::CyberNotch => "cyber_notch",
             DockDividerStyle::GlowingDiamond => "glow_diamond",
             DockDividerStyle::BlankGap => "blank_gap",
-        }
-    }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            DockDividerStyle::InheritTheme => "Theme Default",
-            DockDividerStyle::ThinLine => "Vertical Line",
-            DockDividerStyle::CyberNotch => "Cyber Brackets",
-            DockDividerStyle::GlowingDiamond => "Glowing Diamond",
-            DockDividerStyle::BlankGap => "Clean Space Gap",
         }
     }
 
@@ -2506,19 +2409,6 @@ impl DockClockEngine {
         }
     }
 
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            DockClockEngine::InheritTheme => "Theme Default",
-            DockClockEngine::StackedDigital => "Stacked Digital",
-            DockClockEngine::SingleLinePill => "Single-Line Pill",
-            DockClockEngine::NixieTubeGlow => "Nixie Cathode Tube",
-            DockClockEngine::AnalogChronograph => "Analog Chronograph",
-            DockClockEngine::TerminalMatrix => "Terminal CRT",
-            DockClockEngine::BinaryMatrix => "Binary BCD Matrix",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "stacked" | "digital" => DockClockEngine::StackedDigital,
@@ -2548,15 +2438,6 @@ impl DockClockWheelAction {
         }
     }
 
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            DockClockWheelAction::AdjustVolume => "Scroll: System Volume",
-            DockClockWheelAction::CycleTimezoneOffset => "Scroll: World Timezone",
-            DockClockWheelAction::None => "Scroll: Off",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "timezone" | "tz" => DockClockWheelAction::CycleTimezoneOffset,
@@ -2581,16 +2462,6 @@ impl TrayAudioMeterStyle {
             TrayAudioMeterStyle::LiveVuEqualizer => "live_vu",
             TrayAudioMeterStyle::VolumePercentText => "pct_text",
             TrayAudioMeterStyle::RadialArc => "radial_arc",
-        }
-    }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            TrayAudioMeterStyle::SpeakerGlyph => "Speaker Wave",
-            TrayAudioMeterStyle::LiveVuEqualizer => "Live 4-Bar VU EQ",
-            TrayAudioMeterStyle::VolumePercentText => "Volume % Readout",
-            TrayAudioMeterStyle::RadialArc => "Radial Dial Arc",
         }
     }
 
@@ -2622,16 +2493,6 @@ impl TrayBatteryMeterStyle {
         }
     }
 
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            TrayBatteryMeterStyle::HorizontalCell => "Battery Cell",
-            TrayBatteryMeterStyle::RadialRingGauge => "Radial Ring Gauge",
-            TrayBatteryMeterStyle::PercentOnly => "Percentage Text",
-            TrayBatteryMeterStyle::Hidden => "Hidden",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "ring" | "radial" => TrayBatteryMeterStyle::RadialRingGauge,
@@ -2657,16 +2518,6 @@ impl TrayNetMeterStyle {
             TrayNetMeterStyle::LiveThroughputText => "speed",
             TrayNetMeterStyle::MinimalDot => "dot",
             TrayNetMeterStyle::Hidden => "hidden",
-        }
-    }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            TrayNetMeterStyle::SignalBars => "Signal Bars",
-            TrayNetMeterStyle::LiveThroughputText => "Live Telemetry Tag",
-            TrayNetMeterStyle::MinimalDot => "Status Beacon",
-            TrayNetMeterStyle::Hidden => "Hidden",
         }
     }
 
@@ -2722,16 +2573,6 @@ impl HudWingShape {
         }
     }
 
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            HudWingShape::InheritTheme => "Theme Default",
-            HudWingShape::ChamferTech => "Chamfered Cockpit",
-            HudWingShape::RoundedCapsule => "Rounded Glass Pill",
-            HudWingShape::MinimalUnderline => "Minimal Neon Bar",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "chamfer" | "tech" => HudWingShape::ChamferTech,
@@ -2755,15 +2596,6 @@ impl HudTelemetryContent {
             HudTelemetryContent::ActiveWindowTitle => "title",
             HudTelemetryContent::TitleAndCpuRam => "cpu_ram",
             HudTelemetryContent::TitleAndMediaTrack => "media",
-        }
-    }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            HudTelemetryContent::ActiveWindowTitle => "Active Window Title",
-            HudTelemetryContent::TitleAndCpuRam => "Title + Live CPU & RAM",
-            HudTelemetryContent::TitleAndMediaTrack => "Title + Now Playing Track",
         }
     }
 
@@ -3143,6 +2975,7 @@ impl AppConfig {
     }
 
     /// Active animation frame interval (ms) derived from `self.anim_fps`.
+    #[cfg(test)]
     pub fn anim_frame_ms(&self) -> u32 {
         Self::anim_frame_ms_for(self.anim_fps)
     }
@@ -3169,6 +3002,7 @@ impl AppConfig {
         self.tb_match_wallpaper = false;
     }
 
+    #[cfg(test)]
     pub fn reset_quick_settings_sections(&mut self) {
         self.qs_show_connectivity = true;
         self.qs_show_toggles = true;
@@ -3181,6 +3015,7 @@ impl AppConfig {
         self.qs_show_settings_btn = true;
     }
 
+    #[cfg(test)]
     pub fn qs_visible_section_count(&self) -> usize {
         usize::from(self.qs_show_connectivity)
             + usize::from(self.qs_show_toggles)
@@ -3223,6 +3058,7 @@ impl AppConfig {
 
     /// True when the Status Menu Bar is stacked directly underneath the bottom dock and locked
     /// to its auto-hide / edge-hover reveal cycle.
+    #[cfg(test)]
     pub fn is_bottom_stacked_top_bar(&self) -> bool {
         self.is_clean_top_bar_active()
             && self.clean_top_bar_edge == CleanTopBarEdge::BottomStacked
@@ -3253,6 +3089,7 @@ impl AppConfig {
     /// Switches a `Live & Crystal` or `OS & Iconic Docks` theme between Native Windows Taskbar
     /// mode (`enable = false`) and Virtual Super-Dock mode (`enable = true`, unlocking 24-96 px
     /// icon scaling, App Name font size, custom icons, centered Unified Pill, and Top Bar).
+    #[cfg(test)]
     pub fn set_super_dock_mode(&mut self, enable: bool) {
         if !self.tb_theme.supports_super_dock() {
             return;
@@ -3268,6 +3105,7 @@ impl AppConfig {
 
     /// Resets dock size, label font, glass opacity, Top Bar defaults, and module overrides back to
     /// the active theme's curated defaults while keeping `self.tb_theme`.
+    #[cfg(test)]
     pub fn reset_dock_style_keep_theme(&mut self) {
         let cur_theme = self.tb_theme;
         let cur_edge = self.mac_dock_edge;
@@ -3302,6 +3140,7 @@ impl AppConfig {
 
     /// Sets `mac_dock_edge` while keeping the Clean & Minimal Top Bar on the opposite horizontal
     /// edge whenever both would otherwise share `Top` or `Bottom`.
+    #[cfg(test)]
     pub fn set_mac_dock_edge_smart(&mut self, edge: MacDockEdge) {
         self.mac_dock_edge = edge;
         if self.is_clean_top_bar_active() {
@@ -3355,14 +3194,17 @@ impl AppConfig {
     }
 
     /// Target frame interval (ms) for active audio spectrum visualizers (taskbar & music widget).
+    #[cfg(test)]
     pub fn viz_audio_frame_ms(&self) -> u32 {
         self.anim_frame_ms()
     }
 
     /// Target frame interval (ms) for the Dynamic Island music visualizer.
+    #[cfg(test)]
     pub fn viz_island_frame_ms(&self) -> u32 {
         self.anim_frame_ms()
     }
+    #[cfg(test)]
     pub fn reset_dock_widget_overrides(&mut self) {
         self.w_shelf = DockShelfFrameConfig::default();
         self.w_apps = DockAppWidgetConfig::default();
@@ -3375,6 +3217,7 @@ impl AppConfig {
         self.tb_match_wallpaper
     }
 
+    #[cfg(test)]
     pub fn apply_taskbar_theme_preset(&mut self, theme: TaskbarTheme) {
         self.tb_theme = theme;
         let (pill, surf, tint, amber, viz) = theme.preview_preset();
@@ -3484,6 +3327,7 @@ impl AppConfig {
         }
     }
 
+    #[cfg(test)]
     pub fn set_tb_viz_color_mode(&mut self, mode: VizColorMode) {
         self.tb_viz_color_mode = mode;
         self.tb_match_wallpaper = mode == VizColorMode::MatchWallpaper;
