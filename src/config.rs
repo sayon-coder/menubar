@@ -51,6 +51,7 @@ impl MacDockEdge {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             MacDockEdge::Bottom => "Bottom Edge",
@@ -125,6 +126,7 @@ impl SurfaceMode {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             SurfaceMode::ClearTint => "Clear Glass",
@@ -457,6 +459,7 @@ impl TaskbarThemeFolder {
         }
     }
 
+#[cfg(test)]
     pub fn card_meta(self) -> (&'static str, &'static str, TaskbarTheme) {
         match self {
             TaskbarThemeFolder::ArtisanCollector => (
@@ -912,6 +915,7 @@ impl TaskbarTheme {
         TaskbarTheme::VuPeakStudio,
     ];
 
+#[cfg(test)]
     pub fn in_folder(folder: TaskbarThemeFolder) -> &'static [TaskbarTheme] {
         match folder {
             TaskbarThemeFolder::ArtisanCollector => &Self::ARTISAN_COLLECTOR_FOLDER,
@@ -2092,6 +2096,7 @@ impl TaskbarTheme {
     }
 }
 
+#[cfg(test)]
 pub const DOCK_SPACER_PATH: &str = "__autumn_spacer__";
 
 #[derive(Clone, PartialEq, Eq)]
@@ -2102,10 +2107,12 @@ pub struct AppShortcut {
     pub offset_y: i32,
 }
 
+#[cfg(test)]
 pub fn is_dock_spacer_pin(pin: &AppShortcut) -> bool {
     pin.path.eq_ignore_ascii_case(DOCK_SPACER_PATH)
 }
 
+#[cfg(test)]
 pub fn make_dock_spacer_pin() -> AppShortcut {
     AppShortcut {
         name: "Spacer".to_string(),
@@ -2310,6 +2317,7 @@ impl CleanTopBarEdge {
         matches!(self, CleanTopBarEdge::Bottom | CleanTopBarEdge::BottomStacked)
     }
 
+#[cfg(test)]
     pub fn toggle(self) -> Self {
         match self {
             CleanTopBarEdge::Top => CleanTopBarEdge::Bottom,
@@ -2447,6 +2455,7 @@ impl DockLayoutKind {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             DockLayoutKind::FishEyeShelf => "Fish-Eye Shelf",
@@ -2496,6 +2505,7 @@ impl DockShelfShape {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             DockShelfShape::Pill => "Rounded Pill",
@@ -2556,6 +2566,7 @@ impl DockIndicatorStyle {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             DockIndicatorStyle::CircleDot => "Circle Dot",
@@ -2863,6 +2874,7 @@ impl DockSlotCardStyle {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             DockSlotCardStyle::InheritTheme => "Theme Default",
@@ -2918,6 +2930,7 @@ impl DockRunningLabelMode {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             DockRunningLabelMode::InheritTheme => "Theme Default",
@@ -2967,6 +2980,7 @@ impl DockDividerStyle {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             DockDividerStyle::InheritTheme => "Theme Default",
@@ -3022,6 +3036,7 @@ impl DockClockEngine {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             DockClockEngine::InheritTheme => "Theme Default",
@@ -3069,6 +3084,7 @@ impl DockClockWheelAction {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             DockClockWheelAction::AdjustVolume => "Scroll: System Volume",
@@ -3111,6 +3127,7 @@ impl TrayAudioMeterStyle {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             TrayAudioMeterStyle::SpeakerGlyph => "Speaker Wave",
@@ -3155,6 +3172,7 @@ impl TrayBatteryMeterStyle {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             TrayBatteryMeterStyle::HorizontalCell => "Battery Cell",
@@ -3199,6 +3217,7 @@ impl TrayNetMeterStyle {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             TrayNetMeterStyle::SignalBars => "Signal Bars",
@@ -3240,6 +3259,7 @@ impl HudWingMode {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             HudWingMode::InheritTheme => "Theme Default",
@@ -3282,6 +3302,7 @@ impl HudWingShape {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             HudWingShape::InheritTheme => "Theme Default",
@@ -3323,6 +3344,7 @@ impl HudTelemetryContent {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             HudTelemetryContent::ActiveWindowTitle => "Active Window Title",
@@ -3368,6 +3390,7 @@ impl StartBadgeStyle {
         }
     }
 
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             StartBadgeStyle::InheritTheme => "Theme Default",
@@ -3390,6 +3413,7 @@ impl StartBadgeStyle {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg(test)]
 pub enum TaskbarWidgetTab {
     ShelfFrame,
     AppDock,
@@ -3399,7 +3423,9 @@ pub enum TaskbarWidgetTab {
     Utilities,
 }
 
+#[cfg(test)]
 impl TaskbarWidgetTab {
+#[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             TaskbarWidgetTab::ShelfFrame => "Shelf & Frame",
@@ -3455,11 +3481,13 @@ impl Default for DockShelfFrameConfig {
 
 impl DockShelfFrameConfig {
     #[inline]
+#[cfg(test)]
     pub fn is_all_elements_off(&self) -> bool {
         !self.show_plate && !self.show_rim && !self.show_art
     }
 }
 
+#[cfg(test)]
 pub const MAX_PINNED_APPS: usize = 32;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3518,6 +3546,7 @@ impl Default for DockAppWidgetConfig {
 
 impl DockAppWidgetConfig {
     #[inline]
+#[cfg(test)]
     pub fn is_all_elements_off(&self) -> bool {
         !self.show_icons && !self.show_cards && !self.show_indicators && !self.show_separators
     }
@@ -3565,6 +3594,7 @@ impl Default for DockClockWidgetConfig {
 
 impl DockClockWidgetConfig {
     #[inline]
+#[cfg(test)]
     pub fn is_all_elements_off(&self) -> bool {
         !self.show_time && !self.show_date
     }
@@ -3693,6 +3723,7 @@ impl Default for DockHudWidgetConfig {
 
 impl DockHudWidgetConfig {
     #[inline]
+#[cfg(test)]
     pub fn is_all_elements_off(&self) -> bool {
         !self.show_telemetry && !self.show_active_app
     }
@@ -3731,6 +3762,7 @@ impl Default for DockUtilityWidgetConfig {
 
 impl DockUtilityWidgetConfig {
     #[inline]
+#[cfg(test)]
     pub fn is_all_elements_off(&self) -> bool {
         !self.show_start
             && !self.show_search
@@ -4203,6 +4235,7 @@ impl AppConfig {
         self.tb_match_wallpaper = mode == VizColorMode::MatchWallpaper;
     }
 
+#[cfg(test)]
     pub fn set_tb_match_wallpaper(&mut self, on: bool) {
         self.tb_match_wallpaper = on;
         if on {
@@ -4224,6 +4257,7 @@ fn parse_hex_rgb(val: &str) -> Option<u32> {
 }
 
 #[derive(Clone, Copy, Default)]
+#[cfg(test)]
 pub struct WinTaskbarPrefs {
     pub align_center: bool,
     pub show_task_view: bool,
@@ -4263,6 +4297,7 @@ pub fn resolve_app_data_dir(
     (base.join("AutumnDeck"), false)
 }
 
+#[cfg(test)]
 fn migrate_data_tree(src_dir: &Path, dst_dir: &Path, cfg: &AppConfig) -> Result<(), String> {
     fs::create_dir_all(dst_dir)
         .map_err(|e| format!("Cannot create data folder {}: {}", dst_dir.display(), e))?;
@@ -4296,6 +4331,7 @@ fn migrate_data_tree(src_dir: &Path, dst_dir: &Path, cfg: &AppConfig) -> Result<
 /// Switches `exe_dir` into strict Portable Mode: creates `portable.txt`, copies active
 /// settings/themes/wallpapers/diagnostics from `src_data_dir` into `<exe_dir>\Data\`,
 /// and keeps everything self-contained beside the executable.
+#[cfg(test)]
 pub fn enable_portable_mode_in(
     exe_dir: &Path,
     src_data_dir: &Path,
@@ -4315,6 +4351,7 @@ pub fn enable_portable_mode_in(
 /// Switches `exe_dir` back from Portable Mode to `dst_data_dir` (`%APPDATA%\AutumnDeck`),
 /// migrating Data files over and removing `portable.txt` (archiving `.\Data\config.ini`
 /// so auto-detection stays off without losing any backup).
+#[cfg(test)]
 pub fn disable_portable_mode_in(
     exe_dir: &Path,
     dst_data_dir: &Path,
@@ -4337,6 +4374,7 @@ pub fn disable_portable_mode_in(
     Ok(dst_data_dir.to_path_buf())
 }
 
+#[cfg(test)]
 pub fn set_portable_mode_enabled(enable: bool, cfg: &AppConfig) -> Result<PathBuf, String> {
     if is_msix_packaged() {
         return Err(
@@ -4387,6 +4425,7 @@ pub fn status_snapshot_path() -> PathBuf {
     }
 }
 
+#[cfg(test)]
 pub fn portable_data_dir_display() -> String {
     if is_portable_mode() {
         let p = app_data_dir();
@@ -4447,10 +4486,12 @@ pub fn migrate_legacy_appdata_if_needed() {
     }
 }
 
+#[cfg(test)]
 pub fn pill_cache_path() -> PathBuf {
     app_data_dir().join("pill_cache.ini")
 }
 
+#[cfg(test)]
 pub fn pill_cache_entry_key(bar_rect: RECT, pill_mode: PillMode, u: f32) -> String {
     let dpi_key = (u * 100.0).round() as i32;
     format!(
@@ -4459,6 +4500,7 @@ pub fn pill_cache_entry_key(bar_rect: RECT, pill_mode: PillMode, u: f32) -> Stri
     )
 }
 
+#[cfg(test)]
 fn parse_pill_cache_rects(raw: &str) -> Option<Vec<RECT>> {
     let mut out = Vec::new();
     for part in raw.split(';') {
@@ -4478,6 +4520,7 @@ fn parse_pill_cache_rects(raw: &str) -> Option<Vec<RECT>> {
     if out.is_empty() { None } else { Some(out) }
 }
 
+#[cfg(test)]
 pub fn load_pill_cache_from(text: &str, bar_rect: RECT, pill_mode: PillMode, u: f32) -> Option<Vec<RECT>> {
     let expected = pill_cache_entry_key(bar_rect, pill_mode, u);
     for line in text.lines() {
@@ -4496,6 +4539,7 @@ pub fn load_pill_cache_from(text: &str, bar_rect: RECT, pill_mode: PillMode, u: 
     None
 }
 
+#[cfg(test)]
 pub fn merge_pill_cache_text(
     existing: &str,
     bar_rect: RECT,
@@ -4541,11 +4585,13 @@ pub fn merge_pill_cache_text(
     out
 }
 
+#[cfg(test)]
 pub fn load_pill_cache(bar_rect: RECT, pill_mode: PillMode, u: f32) -> Option<Vec<RECT>> {
     let text = fs::read_to_string(pill_cache_path()).ok()?;
     load_pill_cache_from(&text, bar_rect, pill_mode, u)
 }
 
+#[cfg(test)]
 pub fn save_pill_cache(bar_rect: RECT, pill_mode: PillMode, u: f32, pills: &[RECT]) {
     if pills.is_empty() {
         return;
@@ -5336,6 +5382,7 @@ pub fn self_exe_path() -> PathBuf {
     }
 }
 
+#[cfg(test)]
 pub fn resolve_resources_dir() -> Option<PathBuf> {
     let exe = self_exe_path();
     let dir = exe.parent()?;
@@ -5625,6 +5672,7 @@ pub fn set_startup_enabled(enable: bool) {
 }
 
 /// Refreshes active Windows startup Run key & Scheduled Task arguments when `start_minimized` flips.
+#[cfg(test)]
 pub fn sync_startup_minimized_arg(start_minimized: bool) {
     if is_portable_mode() || is_msix_packaged() || !has_run_key() {
         return;
@@ -5675,6 +5723,7 @@ pub fn upgrade_startup_to_fast_logon(start_minimized: bool) {
     }
 }
 
+#[cfg(test)]
 const REG_EXPLORER_ADV: PCWSTR =
     w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
 
@@ -5706,6 +5755,7 @@ fn read_hkcu_dword(subkey: PCWSTR, value_name: &str, default_val: u32) -> u32 {
     }
 }
 
+#[cfg(test)]
 fn write_hkcu_dword(subkey: PCWSTR, value_name: &str, value: u32) -> bool {
     unsafe {
         let mut hk = HKEY::default();
@@ -5731,6 +5781,7 @@ fn write_hkcu_dword(subkey: PCWSTR, value_name: &str, value: u32) -> bool {
     }
 }
 
+#[cfg(test)]
 pub fn read_win_taskbar_prefs() -> WinTaskbarPrefs {
     let align_center = read_hkcu_dword(REG_EXPLORER_ADV, "TaskbarAl", 1) != 0;
     let show_task_view = read_hkcu_dword(REG_EXPLORER_ADV, "ShowTaskViewButton", 1) != 0;
@@ -5755,6 +5806,7 @@ pub fn get_native_autohide() -> bool {
     }
 }
 
+#[cfg(test)]
 pub fn apply_win_explorer_pref_checked(value_name: &str, value: u32) -> bool {
     if write_hkcu_dword(REG_EXPLORER_ADV, value_name, value) {
         notify_tray_settings_changed();
@@ -5764,10 +5816,12 @@ pub fn apply_win_explorer_pref_checked(value_name: &str, value: u32) -> bool {
     }
 }
 
+#[cfg(test)]
 pub fn apply_win_explorer_pref(value_name: &str, value: u32) {
     let _ = apply_win_explorer_pref_checked(value_name, value);
 }
 
+#[cfg(test)]
 pub fn notify_tray_settings_changed() {
     unsafe {
         let tray_param = w!("TraySettings");
@@ -5858,6 +5912,7 @@ pub fn apply_win_clock_24h(use_24h: bool) {
     }
 }
 
+#[cfg(test)]
 pub fn ensure_windows_transparency_enabled() {
     let sub = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
     if read_hkcu_dword(sub, "EnableTransparency", 1) == 0 {
