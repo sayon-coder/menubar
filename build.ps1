@@ -86,6 +86,10 @@ try {
     if (Test-Path $legacyWatchdog) { Remove-Item $legacyWatchdog -Force -ErrorAction SilentlyContinue }
 
     $item = Get-Item $out
+    $versionInfo = $item.VersionInfo
+    if ($versionInfo.ProductName -ne "AutumnBar" -or $versionInfo.OriginalFilename -ne "AutumnBar.exe") {
+        throw "The built executable is missing the expected AutumnBar version resource."
+    }
     Write-Host "BUILD_OK file=$($item.Name) size=$($item.Length)"
     Get-FileHash $out -Algorithm SHA256
 } finally {

@@ -36,15 +36,24 @@ jobs:
       - name: Build AutumnBar
         run: cargo build --release --locked --bin AutumnBar
 
-      - name: Verify standalone executable
+      - name: Verify standalone executable and product metadata
         shell: pwsh
         run: |
           $exe = "target/release/AutumnBar.exe"
           if (-not (Test-Path $exe)) {
             throw "Expected executable was not produced: $exe"
           }
+          $bins = @(Get-ChildItem "target/release" -File -Filter "*.exe")
+          if ($bins.Count -ne 1 -or $bins[0].Name -ne "AutumnBar.exe") {
+            throw "Expected exactly one shipping executable (AutumnBar.exe); found: $($bins.Name -join ', ')"
+          }
           $item = Get-Item $exe
+          $version = $item.VersionInfo
+          if ($version.ProductName -ne "AutumnBar" -or $version.OriginalFilename -ne "AutumnBar.exe") {
+            throw "The executable's embedded Windows version resource is incorrect: ProductName='$($version.ProductName)', OriginalFilename='$($version.OriginalFilename)'."
+          }
           Write-Host "AutumnBar executable: $($item.Length) bytes"
+          Write-Host "ProductName: $($version.ProductName); OriginalFilename: $($version.OriginalFilename)"
           Get-FileHash $exe -Algorithm SHA256
 
       - name: Upload standalone executable
