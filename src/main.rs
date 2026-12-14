@@ -858,7 +858,7 @@ fn main() {
             }
             let _ = CloseHandle(mutex_handle);
         }
-        crate::dock_themes::clear_luxury_hud_caches();
+        // Legacy dock theme caches are excluded from the standalone menu-bar runtime.
                             CoUninitialize();
         EXIT_CLEANUP_FINISHED.store(true, Ordering::SeqCst);
     }

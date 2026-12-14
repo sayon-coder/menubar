@@ -4108,6 +4108,7 @@ impl AppConfig {
     }
 
     #[inline]
+    #[cfg(test)]
     pub fn is_dock_all_elements_off(&self) -> bool {
         self.w_shelf.is_all_elements_off()
             && self.w_apps.is_all_elements_off()

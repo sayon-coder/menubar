@@ -62,9 +62,7 @@ impl MenuBarEngine {
         self.dirty_windows = true;
         self.last_full_sync = Instant::now() - Duration::from_secs(60);
         self.graphics.solid_brush = None;
-        if let Some(ref target) = self.graphics.dc_rt {
-            crate::dock_themes::evict_luxury_hud_rt(target);
-        }
+        // Legacy dock/Luxury HUD caches are test-only; release the top-bar target directly.
         self.graphics.dc_rt = None;
         self.top_bar.vol_osd_until = None;
     }

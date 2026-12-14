@@ -3959,6 +3959,7 @@ pub unsafe fn draw_custom_pill_backdrop(
     rt.DrawRoundedRectangle(&rr, br, 1.0 * u, None);
 }
 
+#[cfg(test)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Os26KeycapCacheKey {
     rt_ptr: usize,
@@ -3976,6 +3977,7 @@ struct Os26KeycapCacheKey {
     custom_bg_key: u32,
 }
 
+#[cfg(test)]
 struct Os26KeycapCacheEntry {
     key: Os26KeycapCacheKey,
     pad: f32,
@@ -3983,6 +3985,7 @@ struct Os26KeycapCacheEntry {
     last_used: u64,
 }
 
+#[cfg(test)]
 struct Os26KeycapCacheStore {
     stamp: u64,
     entries: Vec<Os26KeycapCacheEntry>,
@@ -3991,6 +3994,7 @@ struct Os26KeycapCacheStore {
 #[cfg(test)]
 const MAX_OS26_KEYCAP_CACHE: usize = 32;
 
+#[cfg(test)]
 thread_local! {
     static OS26_KEYCAP_CACHE: RefCell<Os26KeycapCacheStore> = const {
         RefCell::new(Os26KeycapCacheStore {
@@ -4000,6 +4004,7 @@ thread_local! {
     };
 }
 
+#[cfg(test)]
 fn evict_os26_keycap_cache_ptr(ptr: usize) {
     OS26_KEYCAP_CACHE.with(|c| {
         if let Ok(mut store) = c.try_borrow_mut() {
@@ -11039,10 +11044,12 @@ impl LuxHudCacheStore {
     }
 }
 
+#[cfg(test)]
 thread_local! {
     static LUX_HUD_CACHE: RefCell<LuxHudCacheStore> = const { RefCell::new(LuxHudCacheStore::new()) };
 }
 
+#[cfg(test)]
 pub fn evict_luxury_hud_rt(rt: &ID2D1RenderTarget) {
     let ptr = rt.as_raw() as usize;
     LUX_HUD_CACHE.with(|c| {
@@ -11054,6 +11061,7 @@ pub fn evict_luxury_hud_rt(rt: &ID2D1RenderTarget) {
 }
 
 /// Clears thread-local D2D caches (`LUX_HUD_CACHE` and `OS26_KEYCAP_CACHE`) prior to COM teardown.
+#[cfg(test)]
 pub fn clear_luxury_hud_caches() {
     LUX_HUD_CACHE.with(|c| {
         if let Ok(mut store) = c.try_borrow_mut() {
