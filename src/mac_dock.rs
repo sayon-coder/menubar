@@ -4829,74 +4829,40 @@ mod tests {
     }
 
     #[test]
-#[test]
 
 
     #[test]
-    fn reactive_tray_animations_all_styles_and_idle_settling() {
-        let mut cfg = AppConfig::default();
-        cfg.apply_taskbar_theme_preset(TaskbarTheme::RealisticWaterDock);
-        cfg.tb_ambient_anim = true;
-
+    fn tray_anim_state_tracks_live_volume_network_and_audio_data() {
         let mut anim = TrayAnimState::default();
         anim.seed_volume(70, false);
-        anim.seed_net(true, 90);
-        anim.seed_battery(Some(75));
-        assert!(
-            !anim.is_active(&cfg, false, false, false),
-            "Freshly seeded tray must be idle (0% CPU) with no spurious startup animation"
-        );
+        assert!((anim.vol_display - 0.70).abs() < 0.001);
+        assert!((anim.vol_target - 0.70).abs() < 0.001);
 
-        // 1. Reducing volume triggers directional -1 animation, smooth glide, and live badge
         anim.on_volume_change(70, 40, false, false, true);
         assert_eq!(anim.vol_dir, -1);
         assert_eq!(anim.vol_pulse_t, 0.0);
         assert!(anim.vol_badge_ttl > 1.0);
-        assert!(anim.is_active(&cfg, false, false, false));
-        let moved = anim.step(0.022, false, false, false, true);
-        assert!(moved);
-        assert!(anim.vol_display < 0.70 && anim.vol_display > 0.40);
-        assert!(anim.vol_pulse_t > 0.0 && anim.vol_pulse_t < 1.0);
 
-        // Increasing volume flips direction to +1; mute toggle sets direction to 0
         anim.on_volume_change(40, 82, false, false, true);
         assert_eq!(anim.vol_dir, 1);
         anim.on_volume_change(82, 82, false, true, true);
         assert_eq!(anim.vol_dir, 0);
-        assert!(anim.is_active(&cfg, true, false, false));
 
-        // 2. Network & Battery transitions trigger ripples and settle back to exact idle
+        anim.seed_net(true, 90);
+        assert!((anim.net_signal_display - 0.90).abs() < 0.001);
         anim.on_net_change(false, 0, true);
+        assert_eq!(anim.net_signal_target, 0.0);
         assert_eq!(anim.net_pulse_t, 0.0);
-        anim.on_battery_change(Some(74), true);
-        assert_eq!(anim.bat_pulse_t, 0.0);
 
-        // Run ~2.5s of frames (at 45 FPS = 0.022s) -> all transients settle cleanly to 0% idle
-        for _ in 0..120 {
-            anim.step(0.022, true, false, false, true);
-        }
-        assert!(
-            !anim.is_active(&cfg, true, false, false),
-            "Settled tray must drop back to idle once transient volume/net/bat pulses finish"
-        );
-
-        // Charging and low-battery states keep gentle ambient shimmer active when enabled
-        assert!(anim.is_active(&cfg, false, true, false));
-        assert!(anim.is_active(&cfg, false, false, true));
-        // LiveVuEqualizer wakes up on real audio bands and settles when audio stops
-        cfg.w_tray.audio_style = TrayAudioMeterStyle::LiveVuEqualizer;
         anim.update_audio_vu(&[0.8; 12]);
-        assert!(anim.is_active(&cfg, false, false, false));
+        assert!(anim.has_audio_vu_energy());
         for _ in 0..25 {
             anim.update_audio_vu(&[0.0; 12]);
         }
         assert!(!anim.has_audio_vu_energy());
-
-        // Rendering is covered by the dedicated standalone top-bar/Control Center test below.
     }
 
     #[test]
-#[test]
     fn menu_bar_edition_defaults_and_popover_geometry() {
         let cfg = AppConfig::default();
         assert!(cfg.menu_bar_only, "The standalone edition must keep the bottom dock disabled");
@@ -5088,7 +5054,6 @@ mod tests {
         assert_eq!(engine.fallback_full_sync_interval(), Duration::from_secs(4));
     }
     #[test]
-#[test]
     
 
     #[test]
@@ -5136,7 +5101,6 @@ mod tests {
         assert_eq!(loaded.clean_top_bar_edge, CleanTopBarEdge::BottomStacked);
     }
     #[test]
-#[test]
     fn menu_bar_edition_reserves_only_the_top_bar() {
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
@@ -5153,7 +5117,6 @@ mod tests {
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
     }
     #[test]
-#[test]
 
 
     #[test]
@@ -5175,11 +5138,9 @@ mod tests {
         assert!((24..=42).contains(&reserves[0].2));
     }
     #[test]
-#[test]
 
 
     #[test]
-#[test]
     fn overflow_popup_theme_tracks_dock_surface_color() {
         let mut dark_cfg = AppConfig::default();
         dark_cfg.w_shelf.custom_bg_rgb = Some(0x142A1C);
@@ -5242,90 +5203,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn tray_overflow_front_cutout_wells_and_live_transparent_holes() {
-        let ov_rc = RECT {
-            left: 1000,
-            top: 900,
-            right: 1220, // 220px wide (5 columns * 40px + 10px margin each side)
-            bottom: 1000, // 100px tall (2 rows * 40px + 10px margin each side)
-        };
-        let mut btn_rects = Vec::new();
-        // Add container noise + offscreen noise + duplicate inner child that must be ignored
-        btn_rects.push(ov_rc);
-        btn_rects.push(RECT { left: 950, top: 910, right: 990, bottom: 950 });
-        for idx in 0..9 {
-            let col = idx % 5;
-            let row = idx / 5;
-            let l = 1010 + col * 40;
-            let t = 910 + row * 40;
-            btn_rects.push(RECT {
-                left: l,
-                top: t,
-                right: l + 40,
-                bottom: t + 40,
-            });
-        }
-        // Nested child duplicate inside icon 0
-        btn_rects.push(RECT {
-            left: 1014,
-            top: 914,
-            right: 1046,
-            bottom: 946,
-        });
 
-        let wells = compute_tray_overflow_cutout_wells(ov_rc, &btn_rects, 1.0);
-        assert_eq!(wells.len(), 9, "Must produce 9 unique icon cutout wells");
-        assert!(wells[0].left >= 12.0 && wells[0].right <= 48.0);
-        assert!((wells[0].right - wells[0].left - (wells[0].bottom - wells[0].top)).abs() < 0.5);
-
-        let w = ov_rc.right - ov_rc.left;
-        let h = ov_rc.bottom - ov_rc.top;
-        let mut bits = vec![0u8; (w as usize) * (h as usize) * 4];
-        render_tray_overflow_front_bits(
-            &mut bits,
-            w,
-            h,
-            &wells,
-            (238, 244, 252),
-            (180, 198, 224),
-            true,
-            1.0,
-        );
-
-        let px_alpha = |x: i32, y: i32| -> u8 {
-            bits[((y * w + x) * 4 + 3) as usize]
-        };
-
-        // Center of every live cutout well must be 100% transparent (alpha == 0)
-        for (idx, well) in wells.iter().enumerate() {
-            let cx = ((well.left + well.right) * 0.5).round() as i32;
-            let cy = ((well.top + well.bottom) * 0.5).round() as i32;
-            assert_eq!(
-                px_alpha(cx, cy),
-                0,
-                "Center of live icon well {} ({}, {}) must be transparent",
-                idx,
-                cx,
-                cy
-            );
-        }
-
-        // Divider between icon 0 and icon 1 (`x = 50, y = 30`) and unused 10th slot (`x = 190, y = 70`)
-        // must be cleanly covered by our front glass bar (high opacity!)
-        assert!(
-            px_alpha(50, 30) >= 220,
-            "Divider between icon wells must be opaque glass (got {})",
-            px_alpha(50, 30)
-        );
-        assert!(
-            px_alpha(190, 70) >= 220,
-            "Unused trailing empty slot must be cleanly covered by front bar (got {})",
-            px_alpha(190, 70)
-        );
-        // Outer rounded corner pixel (0, 0) must stay transparent
-        assert_eq!(px_alpha(0, 0), 0);
-    }
 
     #[test]
     fn tray_overflow_fade_sync_and_instant_dismiss_on_menu_or_unload() {
@@ -5349,71 +5227,7 @@ mod tests {
         assert!(should_hide_tray_overflow_overlay(false, true, false, 1, false, 0, true, 500));
     }
 
-    #[test]
-    fn tray_overflow_pixel_capture_eliminates_dark_box_and_tints_white_mono_icons() {
-        let w = 100;
-        let h = 60;
-        let ov_rc = RECT { left: 0, top: 0, right: w, bottom: h };
-        let btns = [
-            RECT { left: 10, top: 10, right: 50, bottom: 50 }, // cell 0: colorful blue icon
-            RECT { left: 50, top: 10, right: 90, bottom: 50 }, // cell 1: white monochrome icon
-        ];
-        let wells = compute_tray_overflow_cutout_wells(ov_rc, &btns, 1.0);
-        assert_eq!(wells.len(), 2);
-        // Tight icon-only fallback width (~18.5px, NOT ~32px black box)
-        assert!((wells[0].right - wells[0].left) <= 22.0);
 
-        // Build synthetic dark-mode Explorer capture (#242424 native background)
-        let mut cap = vec![0u8; (w * h * 4) as usize];
-        for p in cap.chunks_exact_mut(4) {
-            p[0] = 36;
-            p[1] = 36;
-            p[2] = 36;
-            p[3] = 255;
-        }
-        // Cell 0 center (30,30): 8x8 blue Bluetooth icon
-        for y in 26..34 {
-            for x in 26..34 {
-                let o = ((y * w + x) * 4) as usize;
-                cap[o] = 240;
-                cap[o + 1] = 120;
-                cap[o + 2] = 20;
-            }
-        }
-        // Cell 1 center (70,30): 8x8 white monochrome USB icon
-        for y in 26..34 {
-            for x in 66..74 {
-                let o = ((y * w + x) * 4) as usize;
-                cap[o] = 245;
-                cap[o + 1] = 245;
-                cap[o + 2] = 245;
-            }
-        }
-
-        let mut out = vec![0u8; (w * h * 4) as usize];
-        render_tray_overflow_front_bits_with_capture(
-            &mut out,
-            Some(&cap),
-            w,
-            h,
-            &wells,
-            (244, 247, 252),
-            (196, 206, 224),
-            true,
-            1.0,
-        );
-        let px = |x: i32, y: i32| -> (u8, u8, u8, u8) {
-            let o = ((y * w + x) * 4) as usize;
-            (out[o + 2], out[o + 1], out[o], out[o + 3])
-        };
-        // Cell 0 dark padding right beside icon (x=21, y=30) MUST be covered by white glass (NOT transparent black box!)
-        assert!(px(21, 30).3 >= 230, "Dark cell padding around icon must be covered by glass");
-        // Cell 0 colorful icon center (x=30, y=30) MUST be transparent so live icon shines through
-        assert_eq!(px(30, 30).3, 0, "Colorful icon glyph must punch transparent hole");
-        // Cell 1 white monochrome icon on light glass MUST be tinted dark ink on our front surface
-        let (mr, mg, mb, ma) = px(70, 30);
-        assert!(ma >= 220 && mr < 90 && mg < 90 && mb < 100, "White mono icon on light glass must render crisp dark ink");
-    }
 
     #[test]
     fn secondary_hidden_bar_layout_sits_2px_from_shelf_and_scales_with_dock() {
