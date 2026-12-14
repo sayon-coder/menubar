@@ -2,7 +2,6 @@
 
 mod config;
 mod bar_render_support;
-mod dcomp_surface;
 mod diagnostics;
 mod dock_themes;
 mod glass_menu;
