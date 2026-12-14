@@ -324,6 +324,7 @@ struct WinEntry {
 }
 
 #[derive(Clone, PartialEq)]
+#[cfg(test)]
 enum DockSlotKind {
     StartLauncher,
     SearchButton,
@@ -370,6 +371,7 @@ enum DockSlotKind {
 }
 
 #[derive(Clone)]
+#[cfg(test)]
 struct DockLayoutSlot {
     slot_idx: usize,
     is_divider: bool,
@@ -571,6 +573,7 @@ impl MonitorBackdropPane {
     }
 }
 
+#[cfg(test)]
 struct DockMonitorPane {
     is_primary: bool,
     mon_rect: RECT,
@@ -617,6 +620,7 @@ struct DockMonitorPane {
 /// (e.g. 200%–250% hover zoom) overlaps neighboring slots to its left or right, clicking
 /// its left/right side MUST resolve to the front-most magnified icon rather than whichever
 /// adjacent neighbor appears earlier in linear `0..N` order.
+#[cfg(test)]
 fn pick_topmost_dock_slot_hit(
     layout: &[DockLayoutSlot],
     hovered_idx: Option<usize>,
@@ -659,6 +663,7 @@ fn pick_topmost_dock_slot_hit(
     best.map(|(idx, _)| idx)
 }
 
+#[cfg(test)]
 impl DockMonitorPane {
     fn new(mon_rect: RECT, is_primary: bool) -> Self {
         Self {
@@ -927,6 +932,7 @@ impl DockMonitorPane {
     }
 }
 
+#[cfg(test)]
 struct DockIconReq {
     cache_key: String,
     app_name: String,
@@ -939,16 +945,19 @@ struct DockIconReq {
     is_pinned: bool,
 }
 
+#[cfg(test)]
 struct DockIconDecoded {
     cache_key: String,
     pbgra: Option<(u32, u32, Vec<u8>)>,
 }
 
+#[cfg(test)]
 struct DockIconWorker {
     req_tx: mpsc::Sender<DockIconReq>,
     res_rx: mpsc::Receiver<DockIconDecoded>,
 }
 
+#[cfg(test)]
 impl DockIconWorker {
     fn spawn(notify_hwnd: HWND, notify_msg: u32) -> Self {
         let (req_tx, req_rx) = mpsc::channel::<DockIconReq>();
@@ -999,6 +1008,7 @@ impl DockIconWorker {
 
 
 #[derive(Clone, Debug)]
+#[cfg(test)]
 struct PinnedDragState {
     pane_hwnd: HWND,
     from_pin_idx: usize,
@@ -8488,6 +8498,7 @@ impl MacDockEngine {
     }
 }
 
+#[cfg(test)]
 fn resolve_slot_brand_rgb(slot: &DockSlotKind, cfg: &AppConfig) -> Option<(u8, u8, u8)> {
     if let Some(rgb) = cfg.w_apps.custom_glow_rgb {
         return Some(unpack_rgb(rgb));
@@ -8596,6 +8607,7 @@ fn format_top_bar_clock(cfg: &AppConfig) -> String {
 /// ANY Super-Taskbar / Virtual Dock theme when `SurfaceMode::Blur` or `SurfaceMode::Acrylic` is
 /// selected (inset by 2px so native `DWMWCP_ROUND` sits 100% inside the anti-aliased rim,
 /// NEVER pokes out, and NEVER extends above the dock!).
+#[cfg(test)]
 fn collect_dock_acrylic_pills(
     pane: &DockMonitorPane,
     cfg: &AppConfig,
@@ -8726,6 +8738,7 @@ fn format_dock_clock(cfg: &AppConfig) -> (String, String, u32, u32, u32) {
     (time_str, date_str, h24, minute, second)
 }
 
+#[cfg(test)]
 fn build_unique_slot_keys(slots: &[DockSlotKind]) -> Vec<String> {
     let mut seen: HashMap<String, usize> = HashMap::with_capacity(slots.len());
     slots
@@ -8743,6 +8756,7 @@ fn build_unique_slot_keys(slots: &[DockSlotKind]) -> Vec<String> {
         .collect()
 }
 
+#[cfg(test)]
 fn slot_id_key(s: &DockSlotKind) -> String {
     match s {
         DockSlotKind::StartLauncher => "sys:start".to_string(),
@@ -8767,6 +8781,7 @@ fn slot_id_key(s: &DockSlotKind) -> String {
     }
 }
 
+#[cfg(test)]
 fn slot_meta(s: &DockSlotKind, fg_hwnd: HWND) -> (String, usize, bool) {
     match s {
         DockSlotKind::StartLauncher => ("Start / Apps".to_string(), 0, false),
@@ -9828,6 +9843,7 @@ unsafe fn shell_path_to_pbgra(
     None
 }
 
+#[cfg(test)]
 unsafe fn decode_dock_icon_pbgra(
     wic: &IWICImagingFactory,
     req: &DockIconReq,
@@ -9968,6 +9984,7 @@ unsafe fn hicon_to_d2d(
     wic_src_to_d2d(wic, rt, &src, false)
 }
 
+#[cfg(test)]
 fn is_pinnable_drop_path(path: &str) -> bool {
     let t = path.trim();
     if t.is_empty() {
@@ -9987,6 +10004,7 @@ fn is_pinnable_drop_path(path: &str) -> bool {
     )
 }
 
+#[cfg(test)]
 fn derive_dropped_pin_name(path: &str) -> String {
     let t = path.trim();
     if t.len() > 17 && t[..17].eq_ignore_ascii_case("shell:appsfolder\\") {
@@ -10021,6 +10039,7 @@ fn derive_dropped_pin_name(path: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn is_pinned_slot_kind(s: &DockSlotKind) -> bool {
     matches!(
         s,
@@ -10028,6 +10047,7 @@ fn is_pinned_slot_kind(s: &DockSlotKind) -> bool {
     )
 }
 
+#[cfg(test)]
 fn compute_drop_pin_insert_index(
     layout: &[DockLayoutSlot],
     slots: &[DockSlotKind],
@@ -10048,6 +10068,7 @@ fn compute_drop_pin_insert_index(
     pinned_len
 }
 
+#[cfg(test)]
 fn compute_drag_reorder_target(
     layout: &[DockLayoutSlot],
     slots: &[DockSlotKind],
@@ -10079,6 +10100,7 @@ fn compute_drag_reorder_target(
     best_idx.min(pinned_len.saturating_sub(1))
 }
 
+#[cfg(test)]
 fn reorder_pinned_app(pinned: &mut Vec<AppShortcut>, from_idx: usize, to_idx: usize) -> bool {
     if from_idx >= pinned.len() || to_idx >= pinned.len() || from_idx == to_idx {
         return false;
@@ -10088,6 +10110,7 @@ fn reorder_pinned_app(pinned: &mut Vec<AppShortcut>, from_idx: usize, to_idx: us
     true
 }
 
+#[cfg(test)]
 fn pin_dropped_items_at(
     cfg: &mut AppConfig,
     items: &[(String, String)],
@@ -10188,6 +10211,7 @@ fn dock_user_spacer_span(base_sz: f32, u: f32) -> f32 {
     (base_sz * 0.20).clamp(8.0 * u, 13.0 * u)
 }
 
+#[cfg(test)]
 fn dock_slots_contain_hwnd(slots: &[DockSlotKind], target: HWND) -> bool {
     if target.0.is_null() {
         return false;
@@ -10205,6 +10229,7 @@ fn dock_slots_contain_hwnd(slots: &[DockSlotKind], target: HWND) -> bool {
 /// active dock app when focus temporarily moves to Studio/Desktop/Dock, and falls back to the first
 /// running dock app while AutumnDeck Studio itself is foreground so clicking `Active App` previews
 /// immediately.
+#[cfg(test)]
 fn resolve_effective_dock_active_hwnd(
     slots: &[DockSlotKind],
     raw_fg: HWND,
@@ -10293,6 +10318,7 @@ fn dock_clock_slot_span(cfg: &AppConfig, u: f32) -> f32 {
     (base_clk + sec_extra) * scale
 }
 
+#[cfg(test)]
 fn compress_wide_app_slots_for_span(
     slots: &[DockSlotKind],
     slot_widths: &mut [f32],
