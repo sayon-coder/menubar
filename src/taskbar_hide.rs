@@ -1,8 +1,16 @@
 use crate::config::to_wide;
 use std::ffi::c_void;
 use std::mem::size_of;
-use windows::core::{BOOL, PCWSTR};
-use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::core::{
+    BOOL,
+    PCWSTR,
+};
+use windows::Win32::Foundation::{
+    HWND,
+    LPARAM,
+    RECT,
+    WPARAM,
+};
 use windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute,
     DwmSetWindowAttribute,
@@ -14,14 +22,12 @@ use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors,
     GetMonitorInfoW,
     InvalidateRect,
-    MonitorFromPoint,
     MonitorFromWindow,
     RedrawWindow,
     SetWindowRgn,
     HDC,
     HMONITOR,
     MONITORINFO,
-    MONITOR_DEFAULTTOPRIMARY,
     MONITOR_DEFAULTTONEAREST,
     RDW_ALLCHILDREN,
     RDW_INVALIDATE,
@@ -36,11 +42,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW,
     GetClassNameW,
     GetForegroundWindow,
-    GetGUIThreadInfo,
-    GetWindow,
     GetWindowLongW,
     GetWindowRect,
-    GetWindowTextLengthW,
     GetWindowThreadProcessId,
     IsHungAppWindow,
     IsIconic,
@@ -52,12 +55,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos,
     ShowWindowAsync,
     SystemParametersInfoW,
-    GUITHREADINFO,
-    GUI_INMENUMODE,
-    GUI_POPUPMENUMODE,
     GWL_EXSTYLE,
     GWL_STYLE,
-    GW_OWNER,
     HWND_BROADCAST,
     HWND_TOPMOST,
     SMTO_ABORTIFHUNG,
@@ -75,9 +74,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_SETTINGCHANGE,
     WS_CAPTION,
     WS_EX_APPWINDOW,
-    WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
-    WS_EX_TRANSPARENT,
 };
 
 const SPI_SETWORKAREA_PARAM: usize = 47;
