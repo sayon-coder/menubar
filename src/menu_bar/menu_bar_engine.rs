@@ -654,7 +654,7 @@ impl MenuBarEngine {
             &mut self.hwnd_aumid_cache,
         );
         let full_title = super::foreground_app_full_title(foreground.as_ref());
-        let app_title = super::truncate_title(&full_title, 22);
+        let app_title = super::helpers::truncate_title(&full_title, 22);
         let changed = self.top_bar.fg_full_title != full_title
             || self.top_bar.fg_app_title != app_title;
         self.top_bar.fg_full_title = full_title;
