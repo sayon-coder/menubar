@@ -1,4 +1,3 @@
-use std::ffi::c_void;
 use std::fs;
 use std::io::Write;
 use std::mem::size_of;
@@ -6,27 +5,39 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use windows::core::{s, w, Interface, PCWSTR};
+use windows::core::{s, w, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Storage::FileSystem::{
-    MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+    MoveFileExW,
+    MOVEFILE_REPLACE_EXISTING,
+    MOVEFILE_WRITE_THROUGH,
 };
-use windows::Win32::System::LibraryLoader::{
-    GetModuleFileNameW, GetModuleHandleW, GetProcAddress,
-};
+use windows::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
-    RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE,
-    REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
+    RegCloseKey,
+    RegCreateKeyExW,
+    RegDeleteValueW,
+    RegOpenKeyExW,
+    RegQueryValueExW,
+    RegSetValueExW,
+    HKEY,
+    HKEY_CURRENT_USER,
+    HKEY_LOCAL_MACHINE,
+    KEY_READ,
+    KEY_WRITE,
+    REG_DWORD,
+    REG_EXPAND_SZ,
+    REG_OPTION_NON_VOLATILE,
+    REG_SZ,
+    REG_VALUE_TYPE,
 };
-use windows::Win32::UI::Controls::Dialogs::{
-    ChooseColorW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW,
-};
-use windows::Win32::UI::Shell::{
-    SHAppBarMessage, APPBARDATA,
-};
+use windows::Win32::UI::Controls::Dialogs::{ChooseColorW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW};
+use windows::Win32::UI::Shell::{SHAppBarMessage, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, SendNotifyMessageW, HWND_BROADCAST, SMTO_ABORTIFHUNG,
+    FindWindowW,
+    SendNotifyMessageW,
+    HWND_BROADCAST,
+    SMTO_ABORTIFHUNG,
     WM_SETTINGCHANGE,
 };
 

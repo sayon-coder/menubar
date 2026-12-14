@@ -3,26 +3,62 @@ use std::cell::RefCell;
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use windows::core::{Interface};
-#[cfg(test)]
-use windows::core::{PCWSTR};
+
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_COLOR_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_CLOSED,
-    D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP, D2D_RECT_F, D2D_SIZE_F,
+    D2D1_COLOR_F,
+    D2D1_FIGURE_BEGIN_FILLED,
+    D2D1_FIGURE_BEGIN_HOLLOW,
+    D2D1_FIGURE_END_CLOSED,
+    D2D1_FIGURE_END_OPEN,
+    D2D1_GRADIENT_STOP,
+    D2D_RECT_F,
+    D2D_SIZE_F,
 };
-use windows::Win32::Graphics::Direct2D::{ID2D1Bitmap, ID2D1DCRenderTarget, ID2D1Factory, ID2D1Geometry, ID2D1LinearGradientBrush, ID2D1RenderTarget, ID2D1SolidColorBrush, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_ELLIPSE, D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_LAYER_OPTIONS_NONE, D2D1_LAYER_PARAMETERS, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_ROUNDED_RECT, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE};
+use windows::Win32::Graphics::Direct2D::{
+    ID2D1Bitmap,
+    ID2D1DCRenderTarget,
+    ID2D1Factory,
+    ID2D1Geometry,
+    ID2D1LinearGradientBrush,
+    ID2D1RenderTarget,
+    ID2D1SolidColorBrush,
+    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+    D2D1_ARC_SEGMENT,
+    D2D1_ARC_SIZE_LARGE,
+    D2D1_ARC_SIZE_SMALL,
+    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+    D2D1_ELLIPSE,
+    D2D1_EXTEND_MODE_CLAMP,
+    D2D1_GAMMA_2_2,
+    D2D1_LAYER_OPTIONS_NONE,
+    D2D1_LAYER_PARAMETERS,
+    D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
+    D2D1_ROUNDED_RECT,
+    D2D1_SWEEP_DIRECTION_CLOCKWISE,
+    D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
+};
 #[cfg(test)]
-use windows::Win32::Graphics::Direct2D::{ID2D1BitmapBrush, ID2D1Layer, ID2D1PathGeometry, ID2D1RadialGradientBrush, ID2D1StrokeStyle, D2D1_BITMAP_BRUSH_PROPERTIES, D2D1_CAP_STYLE_ROUND, D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES, D2D1_STROKE_STYLE_PROPERTIES};
+use windows::Win32::Graphics::Direct2D::{
+    ID2D1Layer,
+    ID2D1PathGeometry,
+    ID2D1RadialGradientBrush,
+    D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE,
+    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
+};
 use windows::Win32::Graphics::DirectWrite::{IDWriteTextFormat, DWRITE_MEASURING_MODE_NATURAL};
-#[cfg(test)]
-use windows::Win32::Graphics::DirectWrite::{IDWriteFactory, IDWriteFontCollection, IDWriteTextLayout, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_REGULAR, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP};
+
 use windows_numerics::{Matrix3x2, Vector2};
 
 use crate::config::{AppConfig, TaskbarTheme};
 #[cfg(test)]
-use crate::config::{DockClockEngine, DockDividerStyle, DockSlotCardStyle, HudWingMode, MacDockEdge};
-pub use crate::config::{
-    DockArtLayer, DockIndicatorStyle, DockLayoutKind, DockShelfShape,
+use crate::config::{
+    DockClockEngine,
+    DockDividerStyle,
+    DockSlotCardStyle,
+    HudWingMode,
+    MacDockEdge,
 };
+pub use crate::config::{DockArtLayer, DockIndicatorStyle, DockLayoutKind, DockShelfShape};
 use crate::theme::ThemePalette;
 
 pub unsafe fn draw_d2d_text(

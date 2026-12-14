@@ -470,7 +470,7 @@ mod tests {
             "autumn_diag_test_{}",
             std::process::id()
         ));
-        let mut cfg = AppConfig::default();
+        let cfg = AppConfig::default();
         record_event("TEST", "diagnostic bundle unit verification");
 
         let path = export_support_bundle_to(&tmp_dir, &cfg, false, false)

@@ -3,7 +3,7 @@ use std::mem::size_of;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
-use windows::core::{w, Interface, PCWSTR};
+use windows::core::{Interface, PCWSTR};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Direct2D::Common::D2D1_COLOR_F;
 use windows::Win32::Graphics::Gdi::{
