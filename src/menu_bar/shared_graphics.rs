@@ -2,6 +2,7 @@ use std::ffi::c_void;
 use std::time::{Duration, Instant};
 
 use windows::core::w;
+use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D1_ALPHA_MODE_PREMULTIPLIED,
     D2D1_PIXEL_FORMAT,
