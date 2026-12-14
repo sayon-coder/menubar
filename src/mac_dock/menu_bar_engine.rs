@@ -1,6 +1,6 @@
 use super::*;
 use super::top_bar_pane::{
-    TopBarContextMenuRequest, TopBarPaneHostCommand, TopBarPopoverClickRoute,
+    TopBarPaneHostCommand, TopBarPopoverClickRoute,
     TopBarPopoverHostCommand, TopBarRenderTarget, TopBarState,
 };
 
@@ -115,8 +115,6 @@ impl MenuBarEngine {
         cfg: &AppConfig,
     ) -> bool {
         const HSHELL_WINDOWDESTROYED: u32 = 2;
-        const HSHELL_WINDOWACTIVATED: u32 = 4;
-        const HSHELL_RUDEAPPACTIVATED: u32 = 0x8004;
         const HSHELL_FLASH: u32 = 0x8006;
 
         let raw = hwnd.0 as isize;
@@ -332,18 +330,6 @@ impl MenuBarEngine {
             action: result.action,
             mark_all_dirty: result.mark_all_dirty,
         }
-    }
-
-    /// Resolves right-click hit testing, active monitor target and native menu anchor.
-    /// MenuBarEngine owns the request; the legacy parent still executes the existing menu host.
-    pub(super) fn context_menu_request(
-        &mut self,
-        hwnd: HWND,
-        lx: f32,
-        ly: f32,
-        cfg: &AppConfig,
-    ) -> Option<TopBarContextMenuRequest> {
-        self.top_bar.context_menu_request(hwnd, lx, ly, cfg)
     }
 
     /// Handles pointer release on the popover surface, including its routed host commands.
@@ -1084,16 +1070,6 @@ impl MenuBarEngine {
             }
         };
         MenuBarInputResult { action, mark_all_dirty: false }
-    }
-
-    pub(crate) fn handle_context_menu_release(
-        &mut self,
-        hwnd: HWND,
-        lx: f32,
-        ly: f32,
-        cfg: &mut AppConfig,
-    ) -> MacDockAction {
-        self.handle_context_menu(hwnd, lx, ly, cfg)
     }
 
     pub(crate) fn show_pending_tray_overflow_fallback(
