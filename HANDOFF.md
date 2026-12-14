@@ -3,7 +3,7 @@
 Last updated: 2026-12-14
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `272201f5bb44fc1305c482d757128650f0df3237`
+Checkpoint before this commit: `23e0cdbbcb4d78360020fc1fca99ace635e44067`
 
 ## Product target
 
@@ -77,7 +77,7 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 
 ## Progress in this continuation
 
-- Gated the legacy bottom-dock pane model and its private data dependencies to tests: `DockMonitorPane`, `DockLayoutSlot`, `DockSlotKind`, `WinEntry`, dock icon worker/requests, pinned-drag state, dock-only pane hit/layout helpers, edge/config helpers and the old dock HWND class registration. The standalone engine retains the shared `DibSurface`, `MonitorBackdropCache`/`MonitorBackdropPane`, `TrayBarSpec`, `MacDockAction` and the active top-bar module. Windows MSVC CI is pending for this slice.
+- The attempted `#[cfg(test)]` gate on legacy pane/model helpers was reverted after Windows CI exposed production references to those symbols (run [49158123172](https://github.com/sayon-coder/menubar/actions/runs/49158123172), 83 compiler errors). Keep these helpers available until their remaining production dependencies are removed or the helpers are extracted into a correctly scoped module.
 - Gated the dormant `MacDockEngine` struct/implementation and all four `top_bar_pane.rs` compatibility-adapter impl blocks behind `#[cfg(test)]`. The standalone app has no production references to that legacy engine; this prevents the bottom-dock engine implementation from being compiled into the shipping runtime while retaining its existing unit/regression tests. The shared `MenuBarEngine`, `TopBarPane`, `SharedGraphicsContext`, monitor backdrops and taskbar recovery paths remain in production. Verified by Windows MSVC CI run [49157429847](https://github.com/sayon-coder/menubar/actions/runs/49157429847).
 - Extracted `MenuBarEngine`, its host-input result types and its standalone lifecycle/render/sync/host-command implementation from `top_bar_pane.rs` into the dedicated `src/mac_dock/menu_bar_engine.rs` module. `top_bar_pane.rs` now owns the pane/popover state and legacy combined-mode adapters only; `AppState` imports the runtime engine from its own module. No runtime logic or resource ownership was changed. Verified by Windows MSVC CI run [49156559642](https://github.com/sayon-coder/menubar/actions/runs/49156559642).
 - CI follow-up for the direct `AppState.menu_bar` switch: the first MSVC compile found one missed multiline field reference in `TIMER_VIZ_TICK` (`state.mac_dock.sync_audio_bands`). Repointed the call to `state.menu_bar.sync_audio_bands` and removed the legacy `menu_bar_only` argument. Windows run [49154073217](https://github.com/sayon-coder/menubar/actions/runs/49154073217) failed only at this unresolved field and did not reach unit tests; this correction requires a fresh Windows CI run.
