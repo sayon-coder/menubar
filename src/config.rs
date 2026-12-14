@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use windows::core::{s, w, PCWSTR};
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, WPARAM};
 use windows::Win32::Storage::FileSystem::{
     MoveFileExW,
     MOVEFILE_REPLACE_EXISTING,
@@ -3389,31 +3389,6 @@ impl StartBadgeStyle {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[cfg(test)]
-pub enum TaskbarWidgetTab {
-    ShelfFrame,
-    AppDock,
-    Clock,
-    SystemTray,
-    HudWing,
-    Utilities,
-}
-
-#[cfg(test)]
-impl TaskbarWidgetTab {
-    pub fn label(self) -> &'static str {
-        match self {
-            TaskbarWidgetTab::ShelfFrame => "Shelf & Frame",
-            TaskbarWidgetTab::AppDock => "App Dock",
-            TaskbarWidgetTab::Clock => "Clock",
-            TaskbarWidgetTab::SystemTray => "System Tray",
-            TaskbarWidgetTab::HudWing => "HUD Wing",
-            TaskbarWidgetTab::Utilities => "Utilities",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DockShelfFrameConfig {
     pub theme_override: Option<TaskbarTheme>,
     pub layout_override: Option<DockLayoutKind>,
@@ -4215,14 +4190,6 @@ fn parse_hex_rgb(val: &str) -> Option<u32> {
     u32::from_str_radix(s, 16).ok().map(|v| v & 0x00FF_FFFF)
 }
 
-#[derive(Clone, Copy, Default)]
-#[cfg(test)]
-pub struct WinTaskbarPrefs {
-    pub align_center: bool,
-    pub show_task_view: bool,
-    pub show_widgets: bool,
-}
-
 static PORTABLE_CLI_FLAG: AtomicBool = AtomicBool::new(false);
 
 pub fn set_portable_cli_flag(enabled: bool) {
@@ -4333,35 +4300,6 @@ pub fn disable_portable_mode_in(
     Ok(dst_data_dir.to_path_buf())
 }
 
-#[cfg(test)]
-pub fn set_portable_mode_enabled(enable: bool, cfg: &AppConfig) -> Result<PathBuf, String> {
-    if is_msix_packaged() {
-        return Err(
-            "Microsoft Store builds manage data inside the store package sandbox.".to_string(),
-        );
-    }
-    if !enable && portable_cli_flag() {
-        return Err(
-            "Started with --portable CLI flag; remove --portable to switch to AppData.".to_string(),
-        );
-    }
-    let exe = self_exe_path();
-    let Some(exe_dir) = exe.parent() else {
-        return Err("Unable to determine AutumnDeck executable directory.".to_string());
-    };
-    let appdata_base = std::env::var("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("."));
-    let roaming_dir = appdata_base.join("AutumnDeck");
-    if enable {
-        let dst = enable_portable_mode_in(exe_dir, &roaming_dir, cfg)?;
-        disable_startup_sync();
-        Ok(dst)
-    } else {
-        disable_portable_mode_in(exe_dir, &roaming_dir, cfg)
-    }
-}
-
 pub fn is_portable_mode() -> bool {
     let exe = self_exe_path();
     let appdata = std::env::var("APPDATA").ok().map(PathBuf::from);
@@ -4381,21 +4319,6 @@ pub fn status_snapshot_path() -> PathBuf {
         dir.join("autumn_deck_status.txt")
     } else {
         std::env::temp_dir().join("autumn_deck_status.txt")
-    }
-}
-
-#[cfg(test)]
-pub fn portable_data_dir_display() -> String {
-    if is_portable_mode() {
-        let p = app_data_dir();
-        let s = p.to_string_lossy().into_owned();
-        if s.len() > 42 {
-            "<exe_dir>\\Data".to_string()
-        } else {
-            s
-        }
-    } else {
-        "%APPDATA%\\AutumnDeck".to_string()
     }
 }
 
@@ -4445,123 +4368,6 @@ pub fn migrate_legacy_appdata_if_needed() {
     }
 }
 
-#[cfg(test)]
-pub fn pill_cache_path() -> PathBuf {
-    app_data_dir().join("pill_cache.ini")
-}
-
-#[cfg(test)]
-pub fn pill_cache_entry_key(bar_rect: RECT, pill_mode: PillMode, u: f32) -> String {
-    let dpi_key = (u * 100.0).round() as i32;
-    format!(
-        "{},{},{},{}|{}|{}",
-        bar_rect.left, bar_rect.top, bar_rect.right, bar_rect.bottom, pill_mode.as_str(), dpi_key
-    )
-}
-
-#[cfg(test)]
-fn parse_pill_cache_rects(raw: &str) -> Option<Vec<RECT>> {
-    let mut out = Vec::new();
-    for part in raw.split(';') {
-        let nums: Vec<i32> = part
-            .split(',')
-            .filter_map(|n| n.trim().parse::<i32>().ok())
-            .collect();
-        if nums.len() == 4 && nums[2] > nums[0] && nums[3] > nums[1] {
-            out.push(RECT {
-                left: nums[0],
-                top: nums[1],
-                right: nums[2],
-                bottom: nums[3],
-            });
-        }
-    }
-    if out.is_empty() { None } else { Some(out) }
-}
-
-#[cfg(test)]
-pub fn load_pill_cache_from(text: &str, bar_rect: RECT, pill_mode: PillMode, u: f32) -> Option<Vec<RECT>> {
-    let expected = pill_cache_entry_key(bar_rect, pill_mode, u);
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if let Some((k, v)) = trimmed.split_once('=') {
-            if k.trim() == expected {
-                return parse_pill_cache_rects(v);
-            }
-        }
-    }
-    // Backward compatibility with legacy single-bar 2-line format
-    let mut lines = text.lines();
-    if lines.next()?.trim() == expected {
-        return parse_pill_cache_rects(lines.next()?);
-    }
-    None
-}
-
-#[cfg(test)]
-pub fn merge_pill_cache_text(
-    existing: &str,
-    bar_rect: RECT,
-    pill_mode: PillMode,
-    u: f32,
-    pills: &[RECT],
-) -> String {
-    let key = pill_cache_entry_key(bar_rect, pill_mode, u);
-    let rects: Vec<String> = pills
-        .iter()
-        .map(|r| format!("{},{},{},{}", r.left, r.top, r.right, r.bottom))
-        .collect();
-    let new_line = format!("{}={}", key, rects.join(";"));
-
-    let mut entries: Vec<(String, String)> = Vec::new();
-    let raw_lines: Vec<&str> = existing.lines().collect();
-    if raw_lines.len() == 2 && !raw_lines[0].contains('=') && !raw_lines[1].contains('=') {
-        let k0 = raw_lines[0].trim();
-        let v0 = raw_lines[1].trim();
-        if !k0.is_empty() && !v0.is_empty() {
-            entries.push((k0.to_string(), format!("{}={}", k0, v0)));
-        }
-    } else {
-        for line in raw_lines {
-            let t = line.trim();
-            if let Some((k, _)) = t.split_once('=') {
-                let kt = k.trim();
-                if !kt.is_empty() && kt != key {
-                    entries.push((kt.to_string(), t.to_string()));
-                }
-            }
-        }
-    }
-    entries.retain(|(k, _)| k != &key);
-    entries.insert(0, (key, new_line));
-    entries.truncate(8);
-    let mut out: String = entries
-        .into_iter()
-        .map(|(_, l)| l)
-        .collect::<Vec<_>>()
-        .join("\n");
-    out.push('\n');
-    out
-}
-
-#[cfg(test)]
-pub fn load_pill_cache(bar_rect: RECT, pill_mode: PillMode, u: f32) -> Option<Vec<RECT>> {
-    let text = fs::read_to_string(pill_cache_path()).ok()?;
-    load_pill_cache_from(&text, bar_rect, pill_mode, u)
-}
-
-#[cfg(test)]
-pub fn save_pill_cache(bar_rect: RECT, pill_mode: PillMode, u: f32, pills: &[RECT]) {
-    if pills.is_empty() {
-        return;
-    }
-    let dir = app_data_dir();
-    let _ = fs::create_dir_all(&dir);
-    let path = pill_cache_path();
-    let existing = fs::read_to_string(&path).unwrap_or_default();
-    let updated = merge_pill_cache_text(&existing, bar_rect, pill_mode, u, pills);
-    let _ = fs::write(path, updated);
-}
 /// AutumnBar is menu-bar-only; a fresh profile starts without inherited bottom-dock pins.
 pub fn config_path() -> PathBuf {
     app_data_dir().join("config.ini")
@@ -5321,21 +5127,6 @@ pub fn self_exe_path() -> PathBuf {
     }
 }
 
-#[cfg(test)]
-pub fn resolve_resources_dir() -> Option<PathBuf> {
-    let exe = self_exe_path();
-    let dir = exe.parent()?;
-    for cand in [
-        dir.join("@Resources"),
-        dir.parent().map(|p| p.join("@Resources")).unwrap_or_default(),
-    ] {
-        if !cand.as_os_str().is_empty() && cand.is_dir() {
-            return Some(cand);
-        }
-    }
-    None
-}
-
 const REG_RUN_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 const REG_TASK_KEY: PCWSTR =
     w!(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\AutumnDeck");
@@ -5610,22 +5401,6 @@ pub fn set_startup_enabled(enable: bool) {
     let _ = set_startup_enabled_checked(enable);
 }
 
-/// Refreshes active Windows startup Run key & Scheduled Task arguments when `start_minimized` flips.
-#[cfg(test)]
-pub fn sync_startup_minimized_arg(start_minimized: bool) {
-    if is_portable_mode() || is_msix_packaged() || !has_run_key() {
-        return;
-    }
-    let exe = self_exe_path();
-    let (run_val, _, _, _) = build_startup_launch_spec_with_minimized(&exe, None, start_minimized);
-    write_run_key(&run_val);
-    std::thread::spawn(move || {
-        if has_logon_task() {
-            let _ = register_logon_task(&exe, start_minimized);
-        }
-    });
-}
-
 /// Synchronously removes both HKCU Run key and the Windows Logon Scheduled Task.
 /// Used by `--uninstall-cleanup` so Inno Setup never leaves orphan startup entries.
 pub fn disable_startup_sync() {
@@ -5662,9 +5437,7 @@ pub fn upgrade_startup_to_fast_logon(start_minimized: bool) {
     }
 }
 
-#[cfg(test)]
-const REG_EXPLORER_ADV: PCWSTR =
-    w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
+
 
 fn read_hkcu_dword(subkey: PCWSTR, value_name: &str, default_val: u32) -> u32 {
     unsafe {
@@ -5694,44 +5467,6 @@ fn read_hkcu_dword(subkey: PCWSTR, value_name: &str, default_val: u32) -> u32 {
     }
 }
 
-#[cfg(test)]
-fn write_hkcu_dword(subkey: PCWSTR, value_name: &str, value: u32) -> bool {
-    unsafe {
-        let mut hk = HKEY::default();
-        let res = RegCreateKeyExW(
-            HKEY_CURRENT_USER,
-            subkey,
-            None,
-            PCWSTR::null(),
-            REG_OPTION_NON_VOLATILE,
-            KEY_WRITE,
-            None,
-            &mut hk,
-            None,
-        );
-        if res.is_err() {
-            return false;
-        }
-        let wname = to_wide(value_name);
-        let bytes = value.to_le_bytes();
-        let ok = RegSetValueExW(hk, PCWSTR(wname.as_ptr()), None, REG_DWORD, Some(&bytes)).is_ok();
-        let _ = RegCloseKey(hk);
-        ok
-    }
-}
-
-#[cfg(test)]
-pub fn read_win_taskbar_prefs() -> WinTaskbarPrefs {
-    let align_center = read_hkcu_dword(REG_EXPLORER_ADV, "TaskbarAl", 1) != 0;
-    let show_task_view = read_hkcu_dword(REG_EXPLORER_ADV, "ShowTaskViewButton", 1) != 0;
-    let show_widgets = read_hkcu_dword(REG_EXPLORER_ADV, "TaskbarDa", 1) != 0;
-    WinTaskbarPrefs {
-        align_center,
-        show_task_view,
-        show_widgets,
-    }
-}
-
 pub fn get_native_autohide() -> bool {
     unsafe {
         let main = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()).unwrap_or_default();
@@ -5742,47 +5477,6 @@ pub fn get_native_autohide() -> bool {
         };
         let state = SHAppBarMessage(ABM_GETSTATE_CMD, &mut abd);
         (state & (ABS_AUTOHIDE_FLAG as usize)) != 0
-    }
-}
-
-#[cfg(test)]
-pub fn apply_win_explorer_pref_checked(value_name: &str, value: u32) -> bool {
-    if write_hkcu_dword(REG_EXPLORER_ADV, value_name, value) {
-        notify_tray_settings_changed();
-        true
-    } else {
-        false
-    }
-}
-
-#[cfg(test)]
-pub fn apply_win_explorer_pref(value_name: &str, value: u32) {
-    let _ = apply_win_explorer_pref_checked(value_name, value);
-}
-
-#[cfg(test)]
-pub fn notify_tray_settings_changed() {
-    unsafe {
-        let tray_param = w!("TraySettings");
-        let _ = SendNotifyMessageW(
-            HWND_BROADCAST,
-            WM_SETTINGCHANGE,
-            WPARAM(0),
-            LPARAM(tray_param.as_ptr() as isize),
-        );
-        let main = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()).unwrap_or_default();
-        if !main.0.is_null() {
-            let mut res = 0usize;
-            let _ = windows::Win32::UI::WindowsAndMessaging::SendMessageTimeoutW(
-                main,
-                WM_SETTINGCHANGE,
-                WPARAM(0),
-                LPARAM(tray_param.as_ptr() as isize),
-                SMTO_ABORTIFHUNG,
-                150,
-                Some(&mut res),
-            );
-        }
     }
 }
 
@@ -5848,14 +5542,6 @@ pub fn apply_win_clock_24h(use_24h: bool) {
                 );
             }
         }
-    }
-}
-
-#[cfg(test)]
-pub fn ensure_windows_transparency_enabled() {
-    let sub = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-    if read_hkcu_dword(sub, "EnableTransparency", 1) == 0 {
-        let _ = write_hkcu_dword(sub, "EnableTransparency", 1);
     }
 }
 
