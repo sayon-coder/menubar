@@ -242,7 +242,6 @@ pub enum CcAction {
     MediaPlayPause,
     MediaNext,
     ToggleWifi,
-    OpenWifiList,
     RefreshWifiList,
     ConnectWifi {
         ssid: String,
@@ -252,7 +251,6 @@ pub enum CcAction {
     },
     DisconnectWifi,
     ToggleBt,
-    OpenBtList,
     RefreshBtList,
     ToggleBtDevice {
         name: String,
@@ -260,7 +258,6 @@ pub enum CcAction {
         connect: bool,
     },
     ToggleAirplane,
-    OpenAccessibility,
     ToggleEnergySaver,
     ToggleCaptions,
     ToggleNightLight,
@@ -273,7 +270,6 @@ pub enum CcAction {
     SetVolume(u8),
     ToggleMute,
     SetAudioOutput(String),
-    OpenTileSettings(usize),
 }
 
 struct SharedState {
@@ -1107,10 +1103,6 @@ fn execute_single_action(
                 let _ = set_wifi_radio_wlan(!cur);
             }
         }
-        CcAction::OpenWifiList => {
-            heavy.wifi_status_msg.clear();
-            heavy.wifi_networks = scan_and_list_wifi_networks(true);
-        }
         CcAction::RefreshWifiList => {
             heavy.wifi_status_msg.clear();
             heavy.wifi_networks = scan_and_list_wifi_networks(true);
@@ -1144,7 +1136,7 @@ fn execute_single_action(
             }
             heavy.bt_status_msg.clear();
         }
-        CcAction::OpenBtList | CcAction::RefreshBtList => {
+        CcAction::RefreshBtList => {
             heavy.bt_status_msg.clear();
             heavy.bt_devices = enumerate_bluetooth_devices();
         }
@@ -1213,13 +1205,6 @@ fn execute_single_action(
             ) {
                 open_uri("ms-settings:network-airplanemode");
             }
-        }
-        CcAction::OpenAccessibility => {
-            thread::spawn(|| {
-                if !invoke_quick_settings_tile(&["Accessibility", "QA_Accessibility"], false) {
-                    open_uri("ms-settings:easeofaccess");
-                }
-            });
         }
         CcAction::ToggleEnergySaver => {
             if !try_toggle_system_setting_bool(
@@ -1291,21 +1276,6 @@ fn execute_single_action(
         CcAction::ToggleMute => {
             let (cur, muted) = get_master_volume();
             set_master_volume(cur, Some(!muted));
-        }
-        CcAction::OpenTileSettings(idx) => {
-            let uri = match idx {
-                0 => "ms-settings:network-wifi",
-                1 => "ms-settings:bluetooth",
-                2 => "ms-settings:network-airplanemode",
-                3 => "ms-settings:easeofaccess",
-                4 => "ms-settings:batterysaver",
-                5 => "ms-settings:easeofaccess-closedcaptioning",
-                6 => "ms-settings:nightlight",
-                7 => "ms-settings:network-mobilehotspot",
-                8 => "ms-settings:crossdevice",
-                _ => "ms-settings:display",
-            };
-            open_uri(uri);
         }
         _ => {}
     }
@@ -4008,9 +3978,7 @@ fn run_wasapi_loopback_worker(
     }
 }
 
-// =========================================================================
-// Native Rust UI Automation Quick Settings Flyout Helper (Accessibility / Bluetooth)
-// =========================================================================
+// Used by desktop-player window classification.
 unsafe fn hwnd_class_name(hwnd: HWND) -> String {
     let mut buf = [0u16; 128];
     let n = GetClassNameW(hwnd, &mut buf);
@@ -4018,392 +3986,6 @@ unsafe fn hwnd_class_name(hwnd: HWND) -> String {
         String::from_utf16_lossy(&buf[..n as usize])
     } else {
         String::new()
-    }
-}
-
-unsafe fn collect_shell_host_pids() -> HashSet<u32> {
-    let mut pids = HashSet::new();
-    if let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) {
-        let mut pe = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        if Process32FirstW(snap, &mut pe).is_ok() {
-            loop {
-                let end = pe
-                    .szExeFile
-                    .iter()
-                    .position(|&c| c == 0)
-                    .unwrap_or(pe.szExeFile.len());
-                let exe = String::from_utf16_lossy(&pe.szExeFile[..end]).to_ascii_lowercase();
-                if exe == "shellhost.exe" || exe == "shellexperiencehost.exe" {
-                    pids.insert(pe.th32ProcessID);
-                }
-                if Process32NextW(snap, &mut pe).is_err() {
-                    break;
-                }
-            }
-        }
-        let _ = CloseHandle(snap);
-    }
-    pids
-}
-
-fn is_excluded_shell_cls(cls: &str) -> bool {
-    matches!(
-        cls.to_ascii_lowercase().as_str(),
-        "shell_traywnd"
-            | "shell_secondarytraywnd"
-            | "progman"
-            | "workerw"
-            | "notifyiconoverflowwindow"
-            | "topleveloverflowwindow"
-            | "taskbarframe"
-    )
-}
-
-unsafe fn push_hwnd_and_xaml_children(
-    uia: &IUIAutomation,
-    hwnd: HWND,
-    seen: &mut HashSet<isize>,
-    roots: &mut Vec<IUIAutomationElement>,
-) {
-    if hwnd.0.is_null() || !seen.insert(hwnd.0 as isize) {
-        return;
-    }
-    if let Ok(el) = uia.ElementFromHandle(hwnd) {
-        roots.push(el);
-    }
-
-    struct ChildCtx {
-        children: Vec<HWND>,
-    }
-    unsafe extern "system" fn enum_child_cb(ch: HWND, lparam: LPARAM) -> BOOL {
-        if IsWindowVisible(ch).as_bool() {
-            let cls = hwnd_class_name(ch).to_ascii_lowercase();
-            if cls.contains("inputsite")
-                || cls.contains("corewindow")
-                || cls.contains("bridge")
-                || cls.contains("xaml")
-            {
-                let ctx = &mut *(lparam.0 as *mut ChildCtx);
-                ctx.children.push(ch);
-            }
-        }
-        BOOL(1)
-    }
-
-    let mut ctx = ChildCtx {
-        children: Vec::new(),
-    };
-    let _ = EnumChildWindows(
-        Some(hwnd),
-        Some(enum_child_cb),
-        LPARAM(&mut ctx as *mut _ as isize),
-    );
-    for ch in ctx.children {
-        if seen.insert(ch.0 as isize) {
-            if let Ok(cel) = uia.ElementFromHandle(ch) {
-                roots.push(cel);
-            }
-        }
-    }
-}
-
-unsafe fn find_qs_roots(uia: &IUIAutomation) -> Vec<IUIAutomationElement> {
-    let mut roots = Vec::new();
-    let mut seen = HashSet::new();
-
-    if let Ok(cc) = FindWindowW(w!("ControlCenterWindow"), PCWSTR::null()) {
-        if !cc.0.is_null() && IsWindowVisible(cc).as_bool() {
-            push_hwnd_and_xaml_children(uia, cc, &mut seen, &mut roots);
-        }
-    }
-
-    let host_pids = collect_shell_host_pids();
-    struct TopCtx {
-        pids: HashSet<u32>,
-        found: Vec<HWND>,
-    }
-    unsafe extern "system" fn enum_top_cb(hw: HWND, lparam: LPARAM) -> BOOL {
-        if !IsWindowVisible(hw).as_bool() {
-            return BOOL(1);
-        }
-        let cls = hwnd_class_name(hw);
-        if is_excluded_shell_cls(&cls) {
-            return BOOL(1);
-        }
-        let ctx = &mut *(lparam.0 as *mut TopCtx);
-        if cls.eq_ignore_ascii_case("ControlCenterWindow") {
-            ctx.found.push(hw);
-            return BOOL(1);
-        }
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(hw, Some(&mut pid));
-        if ctx.pids.contains(&pid) {
-            ctx.found.push(hw);
-        }
-        BOOL(1)
-    }
-
-    let mut top_ctx = TopCtx {
-        pids: host_pids,
-        found: Vec::new(),
-    };
-    let _ = EnumWindows(
-        Some(enum_top_cb),
-        LPARAM(&mut top_ctx as *mut _ as isize),
-    );
-    for hw in top_ctx.found {
-        push_hwnd_and_xaml_children(uia, hw, &mut seen, &mut roots);
-    }
-    roots
-}
-
-unsafe fn element_has_pattern(el: &IUIAutomationElement, require_invoke_only: bool) -> bool {
-    let has_tog = el.GetCurrentPattern(UIA_TogglePatternId).is_ok();
-    let has_inv = el.GetCurrentPattern(UIA_InvokePatternId).is_ok();
-    if require_invoke_only {
-        has_inv && !has_tog
-    } else {
-        has_tog || has_inv
-    }
-}
-
-unsafe fn resolve_qs_pattern_element(
-    uia: &IUIAutomation,
-    el: &IUIAutomationElement,
-    require_invoke_only: bool,
-) -> Option<IUIAutomationElement> {
-    if let Ok(walker) = uia.ControlViewWalker() {
-        let mut cur = Some(el.clone());
-        for _ in 0..4 {
-            let Some(c) = cur else {
-                break;
-            };
-            if element_has_pattern(&c, require_invoke_only) {
-                return Some(c);
-            }
-            cur = walker.GetParentElement(&c).ok();
-        }
-    } else if element_has_pattern(el, require_invoke_only) {
-        return Some(el.clone());
-    }
-
-    if let Ok(true_cond) = uia.CreateTrueCondition() {
-        if let Ok(sub) = el.FindAll(TreeScope_Descendants, &true_cond) {
-            let cnt = sub.Length().unwrap_or(0);
-            for i in 0..cnt {
-                if let Ok(ch) = sub.GetElement(i) {
-                    if element_has_pattern(&ch, require_invoke_only) {
-                        return Some(ch);
-                    }
-                }
-            }
-        }
-    }
-    None
-}
-
-unsafe fn search_qs_target(
-    uia: &IUIAutomation,
-    roots: &[IUIAutomationElement],
-    candidates: &[&str],
-    require_invoke_only: bool,
-) -> (Option<IUIAutomationElement>, Option<IUIAutomationElement>) {
-    let Ok(true_cond) = uia.CreateTrueCondition() else {
-        return (None, None);
-    };
-    let mut rect_fallback: Option<IUIAutomationElement> = None;
-
-    for root in roots {
-        let Ok(all) = root.FindAll(TreeScope_Descendants, &true_cond) else {
-            continue;
-        };
-        let cnt = all.Length().unwrap_or(0);
-        if cnt == 0 {
-            continue;
-        }
-        for &cand in candidates {
-            let cand_l = cand.to_ascii_lowercase();
-            for i in 0..cnt {
-                let Ok(el) = all.GetElement(i) else {
-                    continue;
-                };
-                let name = el
-                    .CurrentName()
-                    .map(|b| b.to_string().to_ascii_lowercase())
-                    .unwrap_or_default();
-                let aid = el
-                    .CurrentAutomationId()
-                    .map(|b| b.to_string().to_ascii_lowercase())
-                    .unwrap_or_default();
-                if name.is_empty() && aid.is_empty() {
-                    continue;
-                }
-                if name.contains(&cand_l) || aid.contains(&cand_l) {
-                    if let Some(resolved) =
-                        resolve_qs_pattern_element(uia, &el, require_invoke_only)
-                    {
-                        return (Some(resolved), rect_fallback);
-                    }
-                    if rect_fallback.is_none() {
-                        if let Ok(r) = el.CurrentBoundingRectangle() {
-                            let w = r.right - r.left;
-                            let h = r.bottom - r.top;
-                            if w > 10 && h > 10 && w < 420 {
-                                rect_fallback = Some(el);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    (None, rect_fallback)
-}
-
-fn invoke_quick_settings_tile(candidates: &[&str], require_invoke_only: bool) -> bool {
-    unsafe {
-        let com_ok = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        let res = (|| -> Option<bool> {
-            let uia: IUIAutomation =
-                CoCreateInstance(&CUIAutomation, None, CLSCTX_ALL).ok()?;
-            let mut roots = find_qs_roots(&uia);
-            let mut has_target_already = false;
-            if !roots.is_empty() {
-                let (t0, rf0) = search_qs_target(&uia, &roots, candidates, require_invoke_only);
-                if t0.is_some() || rf0.is_some() {
-                    has_target_already = true;
-                } else {
-                    // If Quick Settings is currently open on another L2 subpage (e.g. Wi-Fi list),
-                    // click its Back button to return to the Quick Settings home grid first.
-                    let (back_btn, _) = search_qs_target(&uia, &roots, &["L2Page_BackButton"], true);
-                    if let Some(btn) = back_btn {
-                        if let Ok(unk) = btn.GetCurrentPattern(UIA_InvokePatternId) {
-                            if let Ok(inv) = unk.cast::<IUIAutomationInvokePattern>() {
-                                if inv.Invoke().is_ok() {
-                                    thread::sleep(Duration::from_millis(180));
-                                    roots = find_qs_roots(&uia);
-                                    has_target_already = !roots.is_empty();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if roots.is_empty() || !has_target_already {
-                let cc_vis = FindWindowW(w!("ControlCenterWindow"), PCWSTR::null())
-                    .map(|hw| !hw.0.is_null() && IsWindowVisible(hw).as_bool())
-                    .unwrap_or(false);
-                if !cc_vis {
-                    open_uri("ms-controlcenter:");
-                    for i in 0..42 {
-                        thread::sleep(Duration::from_millis(30));
-                        roots = find_qs_roots(&uia);
-                        if !roots.is_empty() {
-                            let (t, rf) =
-                                search_qs_target(&uia, &roots, candidates, require_invoke_only);
-                            if t.is_some() || rf.is_some() {
-                                break;
-                            }
-                        }
-                        if i == 8 && roots.is_empty() {
-                            send_win_chord_ext(0x41); // Win+A fallback
-                        }
-                    }
-                }
-            }
-            if roots.is_empty() {
-                return Some(false);
-            }
-
-            let mut target: Option<IUIAutomationElement> = None;
-            let mut rect_fb: Option<IUIAutomationElement> = None;
-            for _ in 0..14 {
-                roots = find_qs_roots(&uia);
-                let (t, rf) = search_qs_target(&uia, &roots, candidates, require_invoke_only);
-                if t.is_some() {
-                    target = t;
-                    rect_fb = rf;
-                    break;
-                }
-                if rect_fb.is_none() {
-                    rect_fb = rf;
-                }
-                thread::sleep(Duration::from_millis(30));
-            }
-
-            // If not on Page 1, try clicking Next page / Page 2
-            if target.is_none() && rect_fb.is_none() {
-                let (next_btn, _) =
-                    search_qs_target(&uia, &roots, &["Next page", "Page 2"], true);
-                if let Some(btn) = next_btn {
-                    if let Ok(unk) = btn.GetCurrentPattern(UIA_InvokePatternId) {
-                        if let Ok(inv) = unk.cast::<IUIAutomationInvokePattern>() {
-                            if inv.Invoke().is_ok() {
-                                thread::sleep(Duration::from_millis(160));
-                                roots = find_qs_roots(&uia);
-                                let (t, rf) = search_qs_target(
-                                    &uia,
-                                    &roots,
-                                    candidates,
-                                    require_invoke_only,
-                                );
-                                target = t;
-                                rect_fb = rf;
-                            }
-                        }
-                    }
-                }
-            }
-
-            let el = target.or(rect_fb)?;
-            if let Ok(unk) = el.GetCurrentPattern(UIA_ScrollItemPatternId) {
-                if let Ok(scr) = unk.cast::<IUIAutomationScrollItemPattern>() {
-                    if scr.ScrollIntoView().is_ok() {
-                        thread::sleep(Duration::from_millis(45));
-                    }
-                }
-            }
-
-            if !require_invoke_only {
-                if let Ok(unk) = el.GetCurrentPattern(UIA_TogglePatternId) {
-                    if let Ok(tog) = unk.cast::<IUIAutomationTogglePattern>() {
-                        if tog.Toggle().is_ok() {
-                            return Some(true);
-                        }
-                    }
-                }
-            }
-            if let Ok(unk) = el.GetCurrentPattern(UIA_InvokePatternId) {
-                if let Ok(inv) = unk.cast::<IUIAutomationInvokePattern>() {
-                    if inv.Invoke().is_ok() {
-                        return Some(true);
-                    }
-                }
-            }
-
-            if let Ok(r) = el.CurrentBoundingRectangle() {
-                let w = r.right - r.left;
-                let h = r.bottom - r.top;
-                if w > 0 && h > 0 {
-                    let mut orig = POINT::default();
-                    let _ = GetCursorPos(&mut orig);
-                    let _ = SetCursorPos(r.left + w / 2, r.top + h / 2);
-                    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-                    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-                    let _ = SetCursorPos(orig.x, orig.y);
-                    return Some(true);
-                }
-            }
-            Some(false)
-        })()
-        .unwrap_or(false);
-        if com_ok {
-            CoUninitialize();
-        }
-        res
     }
 }
 
