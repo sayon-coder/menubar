@@ -50,6 +50,17 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::Shell::{
     ShellExecuteW,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput,
+    INPUT,
+    INPUT_0,
+    INPUT_KEYBOARD,
+    KEYBDINPUT,
+    KEYBD_EVENT_FLAGS,
+    KEYEVENTF_KEYUP,
+    VIRTUAL_KEY,
+    VK_LWIN,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY,
     AllowSetForegroundWindow,
@@ -79,6 +90,7 @@ use super::{
     MacDockAction,
     send_win_chord,
 };
+use super::types::MacDockAction;
 use super::shared_graphics::SharedGraphicsContext;
 use super::top_bar_pane::{
     TopBarPane,
@@ -1457,4 +1469,62 @@ impl MenuBarEngine {
     }
 
 
+}
+
+
+/// Sends a Windows-key chord from the menu-bar engine without exposing keyboard injection to the host.
+fn send_win_chord(vk_byte: u16) {
+    let seq = [
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VK_LWIN,
+                    wScan: 0,
+                    dwFlags: KEYBD_EVENT_FLAGS(0),
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        },
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VIRTUAL_KEY(vk_byte),
+                    wScan: 0,
+                    dwFlags: KEYBD_EVENT_FLAGS(0),
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        },
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VIRTUAL_KEY(vk_byte),
+                    wScan: 0,
+                    dwFlags: KEYEVENTF_KEYUP,
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        },
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VK_LWIN,
+                    wScan: 0,
+                    dwFlags: KEYEVENTF_KEYUP,
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        },
+    ];
+    unsafe {
+        let _ = SendInput(&seq, size_of::<INPUT>() as i32);
+    }
 }
