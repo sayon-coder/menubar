@@ -127,14 +127,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::types::MacDockAction;
+use super::types::{TrayAnimState, TrayBarSpec};
 use super::shared_graphics::SharedGraphicsContext;
 use super::{
     DibSurface,
     MAC_DOCK_WND_CLASS,
     MonitorBackdropCache,
     MonitorBackdropPane,
-    TrayAnimState,
-    TrayBarSpec,
     format_top_bar_clock,
     is_tray_overflow_active,
     rgba,
