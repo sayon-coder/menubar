@@ -76,6 +76,7 @@ pub unsafe fn draw_d2d_text(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg(test)]
 pub enum TaskbarWidgetId {
     ShelfFrame,
     AppDock,
@@ -145,6 +146,7 @@ pub fn resolve_shelf_spec(cfg: &AppConfig) -> DockVisualSpec {
     s
 }
 
+#[cfg(test)]
 pub fn resolve_widget_spec(cfg: &AppConfig, widget: TaskbarWidgetId) -> (TaskbarTheme, DockVisualSpec) {
     let shelf = resolve_shelf_spec(cfg);
     match widget {
@@ -200,6 +202,7 @@ pub fn resolve_widget_spec(cfg: &AppConfig, widget: TaskbarWidgetId) -> (Taskbar
     }
 }
 
+#[cfg(test)]
 fn is_art_ambient_live(art: DockArtLayer) -> bool {
     matches!(
         art,
@@ -226,11 +229,13 @@ fn is_art_ambient_live(art: DockArtLayer) -> bool {
     )
 }
 
+#[cfg(test)]
 pub fn is_ambient_animated(theme: TaskbarTheme) -> bool {
     let s = dock_spec(theme);
     s.ambient_animated && is_art_ambient_live(s.art)
 }
 
+#[cfg(test)]
 pub fn is_ambient_animated_cfg(cfg: &AppConfig) -> bool {
     if !cfg.tb_ambient_anim
         || cfg.is_dock_all_elements_off()
@@ -3141,6 +3146,7 @@ unsafe fn create_grad(
     create_grad_rt(rt, start, end, stops)
 }
 
+#[cfg(test)]
 unsafe fn create_radial_grad_rt(
     rt: &ID2D1RenderTarget,
     center: Vector2,
@@ -3161,6 +3167,7 @@ unsafe fn create_radial_grad_rt(
     rt.CreateRadialGradientBrush(&props, None, &col).ok()
 }
 
+#[cfg(test)]
 unsafe fn create_radial_grad(
     rt: &ID2D1DCRenderTarget,
     center: Vector2,
@@ -3268,6 +3275,7 @@ pub fn bind_active_dock_backdrop_wp(
 }
 
 #[inline]
+#[cfg(test)]
 pub fn active_dock_wp_tint() -> Option<DockWallpaperTint> {
     ACTIVE_DOCK_WP_TINT.with(|c| c.get())
 }
@@ -3278,11 +3286,13 @@ pub fn is_live_hw_blur_active() -> bool {
 }
 
 #[inline]
+#[cfg(test)]
 pub fn has_active_dock_backdrop() -> bool {
     ACTIVE_DOCK_BACKDROP.with(|c| c.borrow().is_some())
 }
 
 #[inline]
+#[cfg(test)]
 pub fn active_dock_tint_alpha_for(theme: TaskbarTheme) -> u8 {
     ACTIVE_DOCK_TINT_ALPHA
         .with(|c| c.get())
@@ -3290,6 +3300,7 @@ pub fn active_dock_tint_alpha_for(theme: TaskbarTheme) -> u8 {
 }
 
 #[inline]
+#[cfg(test)]
 pub fn active_dock_card_alpha() -> f32 {
     ACTIVE_DOCK_CARD_ALPHA.with(|c| c.get()).clamp(0.0, 1.0)
 }
@@ -3420,6 +3431,7 @@ pub unsafe fn draw_backdrop_blurred_rrect(
 
 /// Blits the screen-aligned Gaussian-blurred desktop wallpaper clipped smoothly inside a circle/ellipse.
 /// Yields cleanly to live Windows 11 GPU Host Backdrop Blur when active behind the window.
+#[cfg(test)]
 pub unsafe fn draw_backdrop_blurred_ellipse(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -3778,6 +3790,7 @@ pub fn shade_rgb(c: (u8, u8, u8), delta: i16) -> (u8, u8, u8) {
     )
 }
 
+#[cfg(test)]
 fn pack_rgb_u32(c: (u8, u8, u8)) -> u32 {
     ((c.0 as u32) << 16) | ((c.1 as u32) << 8) | (c.2 as u32)
 }
@@ -3786,6 +3799,7 @@ fn pack_rgb_u32(c: (u8, u8, u8)) -> u32 {
 /// shelf, right-side tray capsule, or clock capsule by blending its rendered fill RGB/alpha
 /// over the wallpaper edge color. Prevents dark-on-dark invisible glyphs (e.g. `OS26 Liquid Glass Light`
 /// over a dark/black wallpaper or low glass opacity) and light-on-light invisible glyphs.
+#[cfg(test)]
 pub fn effective_dock_surface_luma(
     cfg: &AppConfig,
     spec: &DockVisualSpec,
@@ -3879,6 +3893,7 @@ pub fn effective_dock_surface_luma(
 
 /// Ensures foreground text/icon ink stays razor-sharp against `bg_luma` unless the user
 /// explicitly picked a custom foreground color.
+#[cfg(test)]
 pub fn ensure_readable_ink(
     fg: (u8, u8, u8),
     muted: (u8, u8, u8),
@@ -3900,6 +3915,7 @@ pub fn ensure_readable_ink(
 
 /// Draws a sleek custom-colored rounded pill / tile backdrop (vertical sheen gradient + hairline rim).
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_custom_pill_backdrop(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -3972,6 +3988,7 @@ struct Os26KeycapCacheStore {
     entries: Vec<Os26KeycapCacheEntry>,
 }
 
+#[cfg(test)]
 const MAX_OS26_KEYCAP_CACHE: usize = 32;
 
 thread_local! {
@@ -3992,6 +4009,7 @@ fn evict_os26_keycap_cache_ptr(ptr: usize) {
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 unsafe fn paint_os26_keycap_procedural_rt(
     rt: &ID2D1RenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -4183,6 +4201,7 @@ unsafe fn paint_os26_keycap_procedural_rt(
 /// bitmap per `(size, state, tint, opacity)` so dock hover repaints blit via 1 cached DrawBitmap
 /// instead of re-allocating 5 COM gradients + 2 software radial gradients per icon every frame.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_os26_liquid_glass_keycap(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -4370,6 +4389,7 @@ pub unsafe fn draw_os26_liquid_glass_keycap(
 /// Renders ONE sleek unified photorealistic floating tray+clock capsule for barless
 /// `IndependentOrbs` Clean & Minimal themes (matching Windhawk `Matter`, `Bubbles`, `Pills`, etc.).
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_unified_floating_tray_capsule(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -4516,6 +4536,7 @@ pub unsafe fn draw_unified_floating_tray_capsule(
     }
 }
 
+#[cfg(test)]
 pub unsafe fn chamfer_geo(
     d2d: &ID2D1Factory,
     r: D2D_RECT_F,
@@ -4543,6 +4564,7 @@ pub unsafe fn chamfer_geo(
     Some(geo)
 }
 
+#[cfg(test)]
 unsafe fn push_shelf_clip(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -4585,6 +4607,7 @@ unsafe fn push_shelf_clip(
     None
 }
 
+#[cfg(test)]
 unsafe fn pop_shelf_clip(rt: &ID2D1DCRenderTarget, layer_opt: Option<(ID2D1Layer, ID2D1Geometry)>) {
     if layer_opt.is_some() {
         rt.PopLayer();
@@ -4594,6 +4617,7 @@ unsafe fn pop_shelf_clip(rt: &ID2D1DCRenderTarget, layer_opt: Option<(ID2D1Layer
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_dock_shelf_and_art(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -4626,6 +4650,7 @@ pub unsafe fn draw_dock_shelf_and_art(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_dock_shelf_and_art_with_ripple(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -5041,6 +5066,7 @@ pub unsafe fn draw_dock_shelf_and_art_with_ripple(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_standalone_orb_node(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -5502,6 +5528,7 @@ pub unsafe fn draw_standalone_orb_node(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 unsafe fn draw_internal_art(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -6909,6 +6936,7 @@ unsafe fn draw_internal_art(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 unsafe fn draw_shelf_rims(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -6993,6 +7021,7 @@ unsafe fn draw_shelf_rims(
     }
 }
 
+#[cfg(test)]
 pub unsafe fn draw_dock_divider(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -7030,6 +7059,7 @@ pub unsafe fn draw_dock_divider(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_dock_slot_fx(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -7645,6 +7675,7 @@ pub unsafe fn draw_dock_slot_fx(
 
 /// Computes indicator anchor strictly inside `shelf_r` for barless `IndependentOrbs` docks
 /// so running diamonds/dots never protrude outside the layered canvas bounds.
+#[cfg(test)]
 pub fn independent_orb_indicator_anchor(
     cx: f32,
     cy: f32,
@@ -7679,6 +7710,7 @@ pub fn independent_orb_indicator_anchor(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 unsafe fn draw_indicator_dots_or_diamonds(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -7777,6 +7809,7 @@ unsafe fn draw_indicator_dots_or_diamonds(
 
 /// True for Windhawk squircle-tile themes (`Matter`, `Squircle`, `Pills`, `RosePine`, `Catppuccin`)
 /// whose crisp running indicator pill sits cleanly INSIDE the bottom cushion of each tile.
+#[cfg(test)]
 pub fn uses_inside_tile_pill_indicator(theme: TaskbarTheme) -> bool {
     matches!(
         theme,
@@ -7790,6 +7823,7 @@ pub fn uses_inside_tile_pill_indicator(theme: TaskbarTheme) -> bool {
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 unsafe fn draw_inside_tile_pill_indicator(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -7849,6 +7883,7 @@ unsafe fn draw_inside_tile_pill_indicator(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_dock_indicator(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -7942,6 +7977,7 @@ pub unsafe fn draw_dock_indicator(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_dock_divider_styled(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -8006,6 +8042,7 @@ pub unsafe fn draw_dock_divider_styled(
 /// Computes `(card_rect, corner_radius, is_circle)` so split tray/clock/app cards in
 /// `DockSlotCardStyle::MatchDockIcons` share the exact proportions and corner geometry
 /// of the active dock theme's app icons.
+#[cfg(test)]
 pub(crate) fn resolve_dock_match_card_geometry(
     theme: TaskbarTheme,
     base_rect: D2D_RECT_F,
@@ -8077,6 +8114,7 @@ pub(crate) fn resolve_dock_match_card_geometry(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 unsafe fn draw_dock_icon_matched_card(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -8570,6 +8608,7 @@ unsafe fn draw_dock_icon_matched_card(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_dock_slot_fx_styled(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -8980,6 +9019,7 @@ pub unsafe fn draw_dock_slot_fx_styled(
 /// Normalizes custom slot card bounds (`GlassPill`, `FlatTile`, `ChamferOctagon`, `FloatingOrb`,
 /// `MatchDockIcons`) for compact zoomed app icons so magnified square icons never render wide
 /// horizontal pill artifacts behind them while wide labeled taskbar buttons keep full width.
+#[cfg(test)]
 pub(crate) fn normalize_compact_app_card_rect(
     slot_rect: D2D_RECT_F,
     icon_cx: f32,
@@ -9010,6 +9050,7 @@ pub(crate) fn normalize_compact_app_card_rect(
 /// Prevents compact app icons (no text label) from rendering elongated horizontal
 /// background boxes poking out left/right behind magnified icons across all FullBar /
 /// InlineMorph / HudConsoleDeck layouts (including `PillMode::FullBar` and layout overrides).
+#[cfg(test)]
 pub(crate) fn resolve_compact_app_slot_rect(
     slot_rect: D2D_RECT_F,
     icon_cx: f32,
@@ -9058,6 +9099,7 @@ pub(crate) fn resolve_compact_app_slot_rect(
 
 #[allow(clippy::too_many_arguments)]
 
+#[cfg(test)]
 pub unsafe fn draw_dock_clock_module(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -9400,6 +9442,7 @@ pub unsafe fn draw_dock_clock_module(
 }
 
 /// Relative WCAG 2.1 luminance in `0.0..=1.0`.
+#[cfg(test)]
 pub fn wcag_relative_luminance(c: (u8, u8, u8)) -> f32 {
     let lin = |v: u8| {
         let s = v as f32 / 255.0;
@@ -9413,6 +9456,7 @@ pub fn wcag_relative_luminance(c: (u8, u8, u8)) -> f32 {
 }
 
 /// WCAG 2.1 contrast ratio in `1.0..=21.0`.
+#[cfg(test)]
 pub fn wcag_contrast_ratio(a: (u8, u8, u8), b: (u8, u8, u8)) -> f32 {
     let la = wcag_relative_luminance(a);
     let lb = wcag_relative_luminance(b);
@@ -9437,6 +9481,7 @@ pub fn is_dock_surface_transparent(cfg: &AppConfig) -> bool {
 
 /// Resolves dock-matched `(bg, border, fg)` RGBA tuples for hover tooltips with guaranteed
 /// WCAG >= 4.5:1 text legibility (preventing invisible dark-on-dark empty tooltip boxes!).
+#[cfg(test)]
 pub fn resolve_dock_tooltip_colors(
     cfg: &AppConfig,
 ) -> ((u8, u8, u8, f32), (u8, u8, u8, f32), (u8, u8, u8, f32)) {
@@ -9495,6 +9540,7 @@ pub fn resolve_dock_tooltip_colors(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_dock_tooltip(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -9524,6 +9570,7 @@ pub unsafe fn draw_dock_tooltip(
 }
 
 /// Draws recognizable miniature Windows 11 app icons inside Studio Clean & Minimal dock preview cards.
+#[cfg(test)]
 unsafe fn draw_clean_preview_glyph(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -9745,6 +9792,7 @@ unsafe fn draw_clean_preview_glyph(
 
 /// Structurally accurate Studio preview thumbnails reflecting each theme's real desktop architecture!
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_dock_preview_card(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -10453,6 +10501,7 @@ pub unsafe fn draw_dock_preview_card(
 // =========================================================================
 
 #[inline]
+#[cfg(test)]
 fn lux_fnv1a_step(h: u64, v: u64) -> u64 {
     let mut x = h ^ v;
     x = x.wrapping_mul(0x100000001b3);
@@ -10460,6 +10509,7 @@ fn lux_fnv1a_step(h: u64, v: u64) -> u64 {
 }
 
 #[inline]
+#[cfg(test)]
 fn lux_hash_bytes(mut h: u64, bytes: &[u8]) -> u64 {
     for &b in bytes {
         h ^= b as u64;
@@ -10469,6 +10519,7 @@ fn lux_hash_bytes(mut h: u64, bytes: &[u8]) -> u64 {
 }
 
 #[inline]
+#[cfg(test)]
 fn lux_col_key(c: D2D1_COLOR_F) -> u64 {
     let r = (c.r.clamp(0.0, 1.0) * 255.0).round() as u64;
     let g = (c.g.clamp(0.0, 1.0) * 255.0).round() as u64;
@@ -10478,6 +10529,7 @@ fn lux_col_key(c: D2D1_COLOR_F) -> u64 {
 }
 
 #[inline]
+#[cfg(test)]
 pub fn lerp_d2d_color(a: D2D1_COLOR_F, b: D2D1_COLOR_F, t: f32) -> D2D1_COLOR_F {
     let t = t.clamp(0.0, 1.0);
     D2D1_COLOR_F {
@@ -10490,6 +10542,7 @@ pub fn lerp_d2d_color(a: D2D1_COLOR_F, b: D2D1_COLOR_F, t: f32) -> D2D1_COLOR_F 
 
 /// Formats `0..=999` + `'%'` directly into a stack UTF-16 buffer with zero heap allocation.
 #[inline]
+#[cfg(test)]
 pub fn fmt_pct_u16(pct: f32, buf: &mut [u16; 16]) -> usize {
     let v = pct.clamp(0.0, 999.0).round() as u32;
     let mut n = fmt_u32_u16(v, buf);
@@ -10502,6 +10555,7 @@ pub fn fmt_pct_u16(pct: f32, buf: &mut [u16; 16]) -> usize {
 
 /// Formats temperature `0..=999` + `'°'` directly into a stack UTF-16 buffer with zero heap allocation.
 #[inline]
+#[cfg(test)]
 pub fn fmt_temp_c_u16(temp_c: f32, with_unit: bool, buf: &mut [u16; 16]) -> usize {
     let v = temp_c.clamp(0.0, 999.0).round() as u32;
     let mut n = fmt_u32_u16(v, buf);
@@ -10517,6 +10571,7 @@ pub fn fmt_temp_c_u16(temp_c: f32, with_unit: bool, buf: &mut [u16; 16]) -> usiz
 }
 
 #[inline]
+#[cfg(test)]
 fn fmt_u32_u16(mut v: u32, buf: &mut [u16; 16]) -> usize {
     let mut rev = [0u16; 8];
     let mut r_len = 0usize;
@@ -11004,6 +11059,7 @@ pub fn clear_luxury_hud_caches() {
     });
 }
 
+#[cfg(test)]
 unsafe fn with_lux_rt_entry<F, R>(rt: &ID2D1RenderTarget, f: F) -> Option<R>
 where
     F: FnOnce(&mut LuxuryRtEntry) -> R,
@@ -11036,6 +11092,7 @@ where
 
 /// Draws a bitmap clipped smoothly to a rounded rectangle using a cached `ID2D1BitmapBrush`
 /// with zero `ID2D1Layer` or geometry allocations per frame.
+#[cfg(test)]
 pub unsafe fn draw_cached_rounded_bitmap(
     rt: &ID2D1RenderTarget,
     bmp: &ID2D1Bitmap,
@@ -11069,6 +11126,7 @@ pub unsafe fn draw_cached_rounded_bitmap(
 /// Renders an original smoked frosted-glass floating capsule (`rx = h / 2`) with Chameleon
 /// ambient glass tinting, soft internal frosted sheen, and a curved 1px subtle top rim highlight.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_luxury_glass_capsule(
     rt: &ID2D1RenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -11245,6 +11303,7 @@ pub unsafe fn draw_luxury_glass_capsule(
 /// Renders a precision circular arc telemetry meter using cached Direct2D `ID2D1PathGeometry`
 /// (`D2D1_ARC_SEGMENT`) + cached `D2D1_CAP_STYLE_ROUND` stroke with zero steady-state allocations.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_telemetry_arc_ring(
     rt: &ID2D1RenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -11326,6 +11385,7 @@ pub unsafe fn draw_telemetry_arc_ring(
 /// Renders pulsing rounded vertical equalizer waveform pills hooked to live audio bands
 /// with zero heap/COM allocations per frame.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_pill_equalizer_waveform(
     rt: &ID2D1RenderTarget,
     rect: D2D_RECT_F,
@@ -11416,6 +11476,7 @@ pub unsafe fn draw_pill_equalizer_waveform(
 
 /// Zero-allocation stack UTF-16 DirectWrite draw helper using cached `IDWriteTextFormat`.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_cached_u16_text(
     rt: &ID2D1RenderTarget,
     dw: &IDWriteFactory,
@@ -11457,6 +11518,7 @@ pub unsafe fn draw_cached_u16_text(
 /// Draws single-line text with cached `IDWriteTextLayout` + ellipsis truncation (`...`),
 /// incurring zero UTF-16 or layout allocations across steady 60 FPS animation frames.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub unsafe fn draw_cached_ellipsis_text(
     rt: &ID2D1RenderTarget,
     dw: &IDWriteFactory,
@@ -11513,6 +11575,7 @@ pub unsafe fn draw_cached_ellipsis_text(
 
 /// Draws a reusable Direct2D vector transport glyph (`prev`, `play`, `pause`, `next`) or filled/stroked circle
 /// using the cached solid brush in `dock_themes`.
+#[cfg(test)]
 pub unsafe fn with_cached_solid_brush<F>(rt: &ID2D1RenderTarget, col: D2D1_COLOR_F, f: F)
 where
     F: FnOnce(&ID2D1SolidColorBrush),
@@ -11524,6 +11587,7 @@ where
 }
 
 /// Zero-allocation cached filled triangle geometry (`ID2D1PathGeometry` cached by quantized vertices).
+#[cfg(test)]
 pub unsafe fn draw_cached_triangle(
     rt: &ID2D1RenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -11569,6 +11633,7 @@ pub unsafe fn draw_cached_triangle(
 }
 
 /// Zero-allocation cached crescent moon glyph (`ID2D1PathGeometry` cached by center/radius).
+#[cfg(test)]
 pub unsafe fn draw_cached_crescent(
     rt: &ID2D1RenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -11986,6 +12051,7 @@ pub fn layout_clean_top_bar_cfg(
 
 /// Draws a miniature crystal-clear macOS Top Menu Bar inside Clean & Minimal Studio preview cards.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 unsafe fn draw_clean_top_bar_preview(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
