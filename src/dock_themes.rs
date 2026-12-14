@@ -1,38 +1,25 @@
 use std::cell::RefCell;
+#[cfg(test)]
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use windows::core::{Interface, PCWSTR};
+use windows::core::{Interface};
+#[cfg(test)]
+use windows::core::{PCWSTR};
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D1_COLOR_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_CLOSED,
     D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP, D2D_RECT_F, D2D_SIZE_F,
 };
-use windows::Win32::Graphics::Direct2D::{
-    ID2D1Bitmap, ID2D1BitmapBrush, ID2D1DCRenderTarget, ID2D1Factory, ID2D1Geometry, ID2D1Layer,
-    ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RadialGradientBrush, ID2D1RenderTarget,
-    ID2D1SolidColorBrush, ID2D1StrokeStyle, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_ARC_SEGMENT,
-    D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL, D2D1_BITMAP_BRUSH_PROPERTIES,
-    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_CAP_STYLE_ROUND,
-    D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_CLIP,
-    D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_ELLIPSE, D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2,
-    D2D1_LAYER_OPTIONS_NONE, D2D1_LAYER_PARAMETERS, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
-    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES, D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES,
-    D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
-};
-use windows::Win32::Graphics::DirectWrite::{
-    IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat, IDWriteTextLayout,
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT,
-    DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_REGULAR, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-    DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
-    DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT_CENTER,
-    DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER,
-    DWRITE_WORD_WRAPPING_NO_WRAP,
-};
+use windows::Win32::Graphics::Direct2D::{ID2D1Bitmap, ID2D1DCRenderTarget, ID2D1Factory, ID2D1Geometry, ID2D1LinearGradientBrush, ID2D1RenderTarget, ID2D1SolidColorBrush, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_ELLIPSE, D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_LAYER_OPTIONS_NONE, D2D1_LAYER_PARAMETERS, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_ROUNDED_RECT, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE};
+#[cfg(test)]
+use windows::Win32::Graphics::Direct2D::{ID2D1BitmapBrush, ID2D1Layer, ID2D1PathGeometry, ID2D1RadialGradientBrush, ID2D1StrokeStyle, D2D1_BITMAP_BRUSH_PROPERTIES, D2D1_CAP_STYLE_ROUND, D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES, D2D1_STROKE_STYLE_PROPERTIES};
+use windows::Win32::Graphics::DirectWrite::{IDWriteTextFormat, DWRITE_MEASURING_MODE_NATURAL};
+#[cfg(test)]
+use windows::Win32::Graphics::DirectWrite::{IDWriteFactory, IDWriteFontCollection, IDWriteTextLayout, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_REGULAR, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP};
 use windows_numerics::{Matrix3x2, Vector2};
 
-use crate::config::{
-    AppConfig, DockClockEngine, DockDividerStyle, DockSlotCardStyle, HudWingMode, MacDockEdge,
-    TaskbarTheme,
-};
+use crate::config::{AppConfig, TaskbarTheme};
+#[cfg(test)]
+use crate::config::{DockClockEngine, DockDividerStyle, DockSlotCardStyle, HudWingMode, MacDockEdge};
 pub use crate::config::{
     DockArtLayer, DockIndicatorStyle, DockLayoutKind, DockShelfShape,
 };
@@ -76,6 +63,7 @@ pub unsafe fn draw_d2d_text(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg(test)]
 pub enum TaskbarWidgetId {
     ShelfFrame,
     AppDock,
@@ -3962,6 +3950,7 @@ pub unsafe fn draw_custom_pill_backdrop(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg(test)]
 struct Os26KeycapCacheKey {
     rt_ptr: usize,
     w_q: i32,
@@ -3978,6 +3967,7 @@ struct Os26KeycapCacheKey {
     custom_bg_key: u32,
 }
 
+#[cfg(test)]
 struct Os26KeycapCacheEntry {
     key: Os26KeycapCacheKey,
     pad: f32,
@@ -3985,13 +3975,16 @@ struct Os26KeycapCacheEntry {
     last_used: u64,
 }
 
+#[cfg(test)]
 struct Os26KeycapCacheStore {
     stamp: u64,
     entries: Vec<Os26KeycapCacheEntry>,
 }
 
+#[cfg(test)]
 const MAX_OS26_KEYCAP_CACHE: usize = 32;
 
+#[cfg(test)]
 thread_local! {
     static OS26_KEYCAP_CACHE: RefCell<Os26KeycapCacheStore> = const {
         RefCell::new(Os26KeycapCacheStore {
@@ -4001,6 +3994,7 @@ thread_local! {
     };
 }
 
+#[cfg(test)]
 fn evict_os26_keycap_cache_ptr(ptr: usize) {
     OS26_KEYCAP_CACHE.with(|c| {
         if let Ok(mut store) = c.try_borrow_mut() {
@@ -9443,6 +9437,7 @@ pub unsafe fn draw_dock_clock_module(
 }
 
 /// Relative WCAG 2.1 luminance in `0.0..=1.0`.
+#[cfg(test)]
 pub fn wcag_relative_luminance(c: (u8, u8, u8)) -> f32 {
     let lin = |v: u8| {
         let s = v as f32 / 255.0;
@@ -9456,6 +9451,7 @@ pub fn wcag_relative_luminance(c: (u8, u8, u8)) -> f32 {
 }
 
 /// WCAG 2.1 contrast ratio in `1.0..=21.0`.
+#[cfg(test)]
 pub fn wcag_contrast_ratio(a: (u8, u8, u8), b: (u8, u8, u8)) -> f32 {
     let la = wcag_relative_luminance(a);
     let lb = wcag_relative_luminance(b);
@@ -10592,29 +10588,34 @@ fn fmt_u32_u16(mut v: u32, buf: &mut [u16; 16]) -> usize {
 }
 
 #[derive(Default)]
+#[cfg(test)]
 struct CachedGradSlot {
     key: u64,
     brush: Option<ID2D1LinearGradientBrush>,
 }
 
 #[derive(Default)]
+#[cfg(test)]
 struct CachedArcSlot {
     key: u64,
     geo: Option<ID2D1PathGeometry>,
 }
 
 #[derive(Default)]
+#[cfg(test)]
 struct CachedFmtSlot {
     key: u64,
     tf: Option<IDWriteTextFormat>,
 }
 
 #[derive(Default)]
+#[cfg(test)]
 struct CachedLayoutSlot {
     key: u64,
     layout: Option<IDWriteTextLayout>,
 }
 
+#[cfg(test)]
 struct LuxuryRtEntry {
     rt_ptr: usize,
     last_used: u64,
@@ -10629,6 +10630,7 @@ struct LuxuryRtEntry {
     layout_slots: [CachedLayoutSlot; 8],
 }
 
+#[cfg(test)]
 impl LuxuryRtEntry {
     unsafe fn new(rt: &ID2D1RenderTarget, stamp: u64) -> Option<Self> {
         let solid_br = rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok()?;
@@ -11023,11 +11025,13 @@ impl LuxuryRtEntry {
     }
 }
 
+#[cfg(test)]
 struct LuxHudCacheStore {
     stamp: u64,
     entries: Vec<LuxuryRtEntry>,
 }
 
+#[cfg(test)]
 impl LuxHudCacheStore {
     const fn new() -> Self {
         Self {
@@ -11037,10 +11041,12 @@ impl LuxHudCacheStore {
     }
 }
 
+#[cfg(test)]
 thread_local! {
     static LUX_HUD_CACHE: RefCell<LuxHudCacheStore> = const { RefCell::new(LuxHudCacheStore::new()) };
 }
 
+#[cfg(test)]
 pub fn evict_luxury_hud_rt(rt: &ID2D1RenderTarget) {
     let ptr = rt.as_raw() as usize;
     LUX_HUD_CACHE.with(|c| {
@@ -11052,6 +11058,7 @@ pub fn evict_luxury_hud_rt(rt: &ID2D1RenderTarget) {
 }
 
 /// Clears thread-local D2D caches (`LUX_HUD_CACHE` and `OS26_KEYCAP_CACHE`) prior to COM teardown.
+#[cfg(test)]
 pub fn clear_luxury_hud_caches() {
     LUX_HUD_CACHE.with(|c| {
         if let Ok(mut store) = c.try_borrow_mut() {
