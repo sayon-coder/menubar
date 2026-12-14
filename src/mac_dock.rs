@@ -17674,7 +17674,7 @@ mod tests {
     use crate::dock_themes::bind_active_dock_backdrop_ex;
 
     #[test]
-fn tray_overflow_position_clamps_for_all_four_edges_and_secondary_monitor() {
+    fn tray_overflow_position_clamps_for_all_four_edges_and_secondary_monitor() {
         let mon = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
         let ov_w = 220;
         let ov_h = 140;
@@ -17971,7 +17971,7 @@ fn tray_overflow_position_clamps_for_all_four_edges_and_secondary_monitor() {
     }
 
     #[test]
-fn fallback_enum_windows_sync_extends_to_30s_with_hooks() {
+    fn fallback_enum_windows_sync_extends_to_30s_with_hooks() {
         let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
         engine.shell_hook_msg = 0xC123;
         engine.set_win_event_hooks_active(false);
@@ -18051,7 +18051,7 @@ fn fallback_enum_windows_sync_extends_to_30s_with_hooks() {
     }
 
     #[test]
-fn bottom_aligned_menu_bar_uses_one_work_area_reserve() {
+    fn bottom_aligned_menu_bar_uses_one_work_area_reserve() {
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
         cfg.set_clean_top_bar_edge(CleanTopBarEdge::BottomStacked);
@@ -18346,7 +18346,7 @@ fn bottom_aligned_menu_bar_uses_one_work_area_reserve() {
     }
 
     #[test]
-fn tray_overflow_pixel_capture_eliminates_dark_box_and_tints_white_mono_icons() {
+    fn tray_overflow_pixel_capture_eliminates_dark_box_and_tints_white_mono_icons() {
         let w = 100;
         let h = 60;
         let ov_rc = RECT { left: 0, top: 0, right: w, bottom: h };
@@ -18412,7 +18412,7 @@ fn tray_overflow_pixel_capture_eliminates_dark_box_and_tints_white_mono_icons() 
     }
 
     #[test]
-fn secondary_hidden_bar_layout_sits_2px_from_shelf_and_scales_with_dock() {
+    fn secondary_hidden_bar_layout_sits_2px_from_shelf_and_scales_with_dock() {
         let mon = RECT {
             left: 0,
             top: 0,
