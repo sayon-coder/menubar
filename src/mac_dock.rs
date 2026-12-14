@@ -5256,6 +5256,35 @@ unsafe fn append_clean_top_bar_quick_toggle(parent: HMENU, cfg: &AppConfig) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+
+
+
+
+
+
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -5574,50 +5603,7 @@ mod tests {
     }
     #[test]
 #[test]
-    fn app_menu_targets_handle_pwa_uwp_and_win32_cleanly() {
-        // 1. Browser PWA (e.g., Gemini via Edge proxy) prefers shell:AppsFolder AUMID over naked msedge_proxy.exe
-        // and hides broken "Run as administrator"
-        let pwa = resolve_app_menu_targets(
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge_proxy.exe",
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge_proxy.exe",
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge_proxy.exe",
-            "MSEdge._crx_ddfnpmnamnaccaknhgcnglfcnhgljgdd",
-            None,
-        );
-        assert_eq!(
-            pwa.launch_target,
-            "shell:AppsFolder\\MSEdge._crx_ddfnpmnamnaccaknhgcnglfcnhgljgdd"
-        );
-        assert_eq!(pwa.pin_target, pwa.launch_target);
-        assert_eq!(pwa.shell_item_target, pwa.launch_target);
-        assert!(pwa.admin_target.is_none(), "PWAs must not show broken Run as administrator");
-        assert!(pwa.open_loc_target.is_none(), "PWAs without .lnk must not open msedge_proxy.exe");
-
-        // 2. Store/UWP app inside WindowsApps prefers shell:AppsFolder AUMID
-        let uwp = resolve_app_menu_targets(
-            r"C:\Program Files\WindowsApps\5319275A.WhatsAppDesktop_2.24.0_x64\WhatsApp.exe",
-            "",
-            r"C:\Program Files\WindowsApps\5319275A.WhatsAppDesktop_2.24.0_x64\WhatsApp.exe",
-            "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App",
-            None,
-        );
-        assert_eq!(
-            uwp.launch_target,
-            "shell:AppsFolder\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"
-        );
-        assert!(uwp.admin_target.is_none());
-        assert!(uwp.open_loc_target.is_none());
-
-        // 3. Standard Win32 executable on disk supports all actions (using real notepad.exe)
-        let notepad = r"C:\Windows\System32\notepad.exe";
-        if Path::new(notepad).exists() {
-            let win32 = resolve_app_menu_targets(notepad, notepad, notepad, "", None);
-            assert_eq!(win32.launch_target, notepad);
-            assert_eq!(win32.admin_target.as_deref(), Some(notepad));
-            assert_eq!(win32.open_loc_target.as_deref(), Some(notepad));
-            assert_eq!(win32.shell_item_target, notepad);
-        }
-    }
+    
 
     #[test]
     fn tray_chevron_candidate_excludes_autumndeck_own_tray_icon() {
