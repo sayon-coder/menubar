@@ -848,7 +848,7 @@ fn main() {
             }
             let _ = CloseHandle(mutex_handle);
         }
-        crate::dock_themes::clear_luxury_hud_caches();
+        // Retired bottom-dock cache teardown is not part of the standalone menu-bar runtime.
                             CoUninitialize();
         EXIT_CLEANUP_FINISHED.store(true, Ordering::SeqCst);
     }
@@ -2039,7 +2039,7 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     state.media_engine.request_stop_no_block();
     state.menu_bar.disable();
     state.menu_bar.cleanup();
-    crate::dock_themes::clear_luxury_hud_caches();
+    // Retired bottom-dock cache teardown is not part of the standalone menu-bar runtime.
         }
 
 fn restore_on_exit(state: &mut AppState) {
@@ -2087,7 +2087,7 @@ fn restore_on_exit(state: &mut AppState) {
         });
     state.menu_bar.cleanup();
     state.media_engine.shutdown();
-    crate::dock_themes::clear_luxury_hud_caches();
+    // Retired bottom-dock cache teardown is not part of the standalone menu-bar runtime.
             if !state.clean_exit_event.0.is_null() {
         unsafe {
             let _ = SetEvent(state.clean_exit_event);
