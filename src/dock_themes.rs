@@ -9772,6 +9772,47 @@ unsafe fn draw_clean_preview_glyph(
 
 
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CleanTopBarItem {
+    StartLogo,
+    ActiveApp,
+    MenuFiles,
+    MenuWindows,
+    MenuStudio,
+    MenuDock,
+    HiddenTray,
+    Volume,
+    Wifi,
+    Battery,
+    Search,
+    ControlCenter,
+    Clock,
+}
+
+#[derive(Clone, Debug)]
+pub struct CleanTopBarSlot {
+    pub item: CleanTopBarItem,
+    pub rect: D2D_RECT_F,
+    pub label: String,
+}
+
+pub struct CleanTopBarRenderInfo<'a> {
+    pub fg_app_name: &'a str,
+    pub clock_label: &'a str,
+    pub vol_pct: u8,
+    pub vol_muted: bool,
+    pub net_connected: bool,
+    pub net_wifi: bool,
+    pub net_strength: u8,
+    pub bat_pct: Option<u8>,
+    pub bat_charging: bool,
+    pub bat_saver: bool,
+    pub hovered: Option<CleanTopBarItem>,
+    pub pressed: Option<CleanTopBarItem>,
+    pub floating: bool,
+    pub at_bottom: bool,
+}
+
 
 
 pub fn clean_acrylic_tint_abgr_with_alpha(
