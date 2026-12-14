@@ -1,6 +1,5 @@
 use crate::config::{
     AppConfig,
-    CleanTopBarEdge,
     MacDockEdge,
 };
 use crate::dock_themes::{
@@ -131,7 +130,7 @@ use super::window::MAC_DOCK_WND_CLASS;
 use super::helpers::{rgba, truncate_title};
 use super::types::MacDockAction;
 use super::types::{TrayAnimState, TrayBarSpec};
-use super::backdrop_cache::{MonitorBackdropCache, MonitorBackdropPane};
+use super::backdrop_cache::MonitorBackdropCache;
 use super::shared_graphics::SharedGraphicsContext;
 use super::surface::DibSurface;
 use super::tray_state::is_tray_overflow_active;
