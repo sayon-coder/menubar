@@ -84,8 +84,6 @@ const SPI_SETWORKAREA_PARAM: usize = 47;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TaskbarEdge {
-    Left,
-    Right,
     Top,
     Bottom,
 }
@@ -264,12 +262,6 @@ impl TaskbarHider {
                 }
                 TaskbarEdge::Top => {
                     target.top = (target.top + t).min(target.bottom - 240);
-                }
-                TaskbarEdge::Left => {
-                    target.left = (target.left + t).min(target.right - 320);
-                }
-                TaskbarEdge::Right => {
-                    target.right = (target.right - t).max(target.left + 320);
                 }
             }
         }
@@ -605,243 +597,6 @@ impl TaskbarHider {
     }
 }
 
-struct MaxCheckCtx {
-    primary_mon: HMONITOR,
-    mon_rect: RECT,
-    found_maximized: bool,
-}
-
-pub fn has_maximized_or_fullscreen_on_monitor(target_mon_rect: RECT) -> bool {
-    unsafe {
-        let cx = target_mon_rect.left + (target_mon_rect.right - target_mon_rect.left) / 2;
-        let cy = target_mon_rect.top + (target_mon_rect.bottom - target_mon_rect.top) / 2;
-        let target_mon = MonitorFromPoint(
-            windows::Win32::Foundation::POINT { x: cx, y: cy },
-            MONITOR_DEFAULTTONEAREST,
-        );
-        let fg = GetForegroundWindow();
-        if !fg.0.is_null() && MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) == target_mon {
-            let mut buf = [0u16; 128];
-            let len = GetClassNameW(fg, &mut buf);
-            if len > 0 {
-                let cls = String::from_utf16_lossy(&buf[..len as usize]);
-                if matches!(
-                    cls.as_str(),
-                    "Progman"
-                        | "WorkerW"
-                        | "AutumnDesktopWidgetsWnd"
-                        | "AutumnVideoWallpaperWnd"
-                ) {
-                    return false;
-                }
-            }
-        }
-
-        let mut ctx = MaxCheckCtx {
-            primary_mon: target_mon,
-            mon_rect: target_mon_rect,
-            found_maximized: false,
-        };
-        let _ = EnumWindows(
-            Some(enum_max_proc),
-            LPARAM((&mut ctx as *mut MaxCheckCtx) as isize),
-        );
-        ctx.found_maximized
-    }
-}
-
-pub fn has_maximized_or_fullscreen_window() -> bool {
-    unsafe {
-        let primary_mon = MonitorFromPoint(
-            windows::Win32::Foundation::POINT { x: 0, y: 0 },
-            MONITOR_DEFAULTTOPRIMARY,
-        );
-        let mut mi = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        let mon_rect = if GetMonitorInfoW(primary_mon, &mut mi).as_bool() {
-            mi.rcMonitor
-        } else {
-            RECT { left: 0, top: 0, right: 1920, bottom: 1200 }
-        };
-        has_maximized_or_fullscreen_on_monitor(mon_rect)
-    }
-}
-
-unsafe extern "system" fn enum_max_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
-    let ctx = &mut *(lparam.0 as *mut MaxCheckCtx);
-
-    if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
-        return BOOL(1);
-    }
-
-    let mut buf = [0u16; 128];
-    let len = GetClassNameW(hwnd, &mut buf);
-    if len > 0 {
-        let cls = String::from_utf16_lossy(&buf[..len as usize]);
-        // Reaching the desktop plane in Z-order means no window above the desktop is maximized
-        if cls == "Progman" || cls == "WorkerW" {
-            let def_w = to_wide("SHELLDLL_DefView");
-            if let Ok(dv) = windows::Win32::UI::WindowsAndMessaging::FindWindowExW(
-                Some(hwnd),
-                None,
-                PCWSTR(def_w.as_ptr()),
-                PCWSTR::null(),
-            ) {
-                if !dv.0.is_null() {
-                    return BOOL(0);
-                }
-            }
-            if cls == "Progman" {
-                return BOOL(0);
-            }
-            return BOOL(1);
-        }
-        if matches!(
-            cls.as_str(),
-            "WorkerW"
-                | "Shell_TrayWnd"
-                | "Shell_SecondaryTrayWnd"
-                | "RainmeterMeterWindow"
-                | "AutumnDeckHiddenWnd"
-                | "AutumnDeckGlassWnd"
-                | "AutumnDeckBlurWnd"
-                | "AutumnDeckGlassAcrylicWnd"
-                | "AutumnCleanTopBarWnd"
-                | "AutumnTopPopoverWnd"
-                | "AutumnMacDockWnd"
-                | "AutumnDockThumbWnd"
-                | "AutumnTaskbarHiddenWnd"
-                | "AutumnTaskbarGlassWnd"
-                | "AutumnTaskbarBlurWnd"
-                | "AutumnSettingsWnd"
-                | "AutumnDesktopWidgetsWnd"
-                | "AutumnVideoWallpaperWnd"
-                | "Windows.UI.Core.CoreWindow"
-                | "ForegroundStaging"
-                | "ApplicationManager_DesktopShellWindow"
-                | "DummyDwmListenerWindow"
-                | "XamlExplorerHostIslandWindow"
-                | "TopLevelWindowForOverflowXamlIsland"
-        ) {
-            return BOOL(1);
-        }
-    }
-
-    let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-    if (ex_style & WS_EX_TOOLWINDOW.0) != 0 && (ex_style & WS_EX_APPWINDOW.0) == 0 {
-        return BOOL(1);
-    }
-    if (ex_style & (WS_EX_TRANSPARENT.0 | WS_EX_NOACTIVATE.0)) != 0 {
-        return BOOL(1);
-    }
-
-    if (ex_style & WS_EX_APPWINDOW.0) == 0 {
-        if let Ok(owner) = GetWindow(hwnd, GW_OWNER) {
-            if !owner.0.is_null() {
-                return BOOL(1);
-            }
-        }
-    }
-
-    let mut cloaked: u32 = 0;
-    if DwmGetWindowAttribute(
-        hwnd,
-        DWMWA_CLOAKED,
-        (&mut cloaked as *mut u32) as *mut _,
-        size_of::<u32>() as u32,
-    )
-    .is_ok()
-        && cloaked != 0
-    {
-        return BOOL(1);
-    }
-
-    if GetWindowTextLengthW(hwnd) <= 0 {
-        return BOOL(1);
-    }
-
-    let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-    if hmon != ctx.primary_mon {
-        return BOOL(1);
-    }
-
-    if IsZoomed(hwnd).as_bool() {
-        ctx.found_maximized = true;
-        return BOOL(0);
-    }
-
-    let mut r = RECT::default();
-    if GetWindowRect(hwnd, &mut r).is_ok() {
-        if r.left <= ctx.mon_rect.left
-            && r.top <= ctx.mon_rect.top
-            && r.right >= ctx.mon_rect.right
-            && r.bottom >= ctx.mon_rect.bottom
-        {
-            ctx.found_maximized = true;
-            return BOOL(0);
-        }
-
-        let w = (r.right - r.left).max(0) as i64;
-        let h = (r.bottom - r.top).max(0) as i64;
-        let win_area = w * h;
-        let mon_w = (ctx.mon_rect.right - ctx.mon_rect.left).max(1) as i64;
-        let mon_h = (ctx.mon_rect.bottom - ctx.mon_rect.top).max(1) as i64;
-        let mon_area = mon_w * mon_h;
-        if win_area * 10 >= mon_area * 8 {
-            ctx.found_maximized = true;
-            return BOOL(0);
-        }
-    }
-
-    BOOL(1)
-}
-
-pub fn is_shell_flyout_active() -> bool {
-    unsafe {
-        let mut gti = GUITHREADINFO {
-            cbSize: size_of::<GUITHREADINFO>() as u32,
-            ..Default::default()
-        };
-        if GetGUIThreadInfo(0, &mut gti).is_ok()
-            && (gti.flags.0 & (GUI_INMENUMODE.0 | GUI_POPUPMENUMODE.0)) != 0
-        {
-            return true;
-        }
-        // Keep peeked native taskbar open while hovering app thumbnail previews (WS_EX_NOACTIVATE)
-        let thumb_cls = to_wide("TaskListThumbnailWnd");
-        if let Ok(thumb_hw) = FindWindowW(PCWSTR(thumb_cls.as_ptr()), PCWSTR::null()) {
-            if !thumb_hw.0.is_null() && IsWindowVisible(thumb_hw).as_bool() {
-                return true;
-            }
-        }
-        let fg = GetForegroundWindow();
-        if fg.0.is_null() {
-            return false;
-        }
-        let mut buf = [0u16; 128];
-        let len = GetClassNameW(fg, &mut buf);
-        if len <= 0 {
-            return false;
-        }
-        let cls = String::from_utf16_lossy(&buf[..len as usize]);
-        matches!(
-            cls.as_str(),
-            "Shell_TrayWnd"
-                | "Shell_SecondaryTrayWnd"
-                | "Windows.UI.Core.CoreWindow"
-                | "XamlExplorerHostIslandWindow"
-                | "TopLevelWindowForOverflowXamlIsland"
-                | "NotifyIconOverflowWindow"
-                | "#32768"
-                | "Xaml_WindowedPopupClass"
-                | "Microsoft.UI.Content.PopupWindowSiteBridge"
-                | "ControlCenterWindow"
-        )
-    }
-}
-
 /// Pure classifier distinguishing true fullscreen / borderless-fullscreen games & apps from
 /// ordinary maximized desktop windows (even when our virtual dock expands `rcWork == rcMonitor`).
 fn classify_fullscreen_window(
@@ -1007,17 +762,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dock_work_area_reserves_edges_across_monitors() {
+    fn dock_work_area_reserves_bottom_edge_across_monitors() {
         let m1 = RECT { left: 0, top: 0, right: 1920, bottom: 1200 };
         let m2 = RECT { left: -1920, top: 0, right: 0, bottom: 1080 };
         let r1 = TaskbarHider::apply_edge_reserve(m1, TaskbarEdge::Bottom, 76);
         let r2 = TaskbarHider::apply_edge_reserve(m2, TaskbarEdge::Bottom, 52);
         assert_eq!(r1.bottom, 1124);
         assert_eq!(r2.bottom, 1028);
-        assert_eq!(
-            TaskbarHider::apply_edge_reserve(m2, TaskbarEdge::Left, 64),
-            RECT { left: -1856, top: 0, right: 0, bottom: 1080 }
-        );
     }
 
     #[test]
