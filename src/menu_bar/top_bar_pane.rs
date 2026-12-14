@@ -67,7 +67,6 @@ use super::{
     TME_LEAVE,
     TRACKMOUSEEVENT,
     ThemePalette,
-    TopBarPane,
     TopBarPopoverHit,
     TopBarPopoverInfo,
     TopBarPopoverKind,
