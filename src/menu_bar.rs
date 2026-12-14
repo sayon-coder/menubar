@@ -1,21 +1,16 @@
-use std::collections::{HashMap};
 use std::ffi::c_void;
 use std::mem::size_of;
-use std::path::Path;
 
 use std::time::{Duration, Instant};
 
 use windows::core::{w, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
-    CloseHandle,
     COLORREF,
-    HANDLE,
     HINSTANCE,
     HWND,
     LPARAM,
     LRESULT,
     POINT,
-    PROPERTYKEY,
     RECT,
     SIZE,
     WPARAM,
@@ -48,11 +43,9 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED,
     DWRITE_FONT_STRETCH_NORMAL,
     DWRITE_FONT_STYLE_NORMAL,
-    DWRITE_FONT_WEIGHT_REGULAR,
     DWRITE_FONT_WEIGHT_SEMI_BOLD,
     DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
     DWRITE_TEXT_ALIGNMENT_CENTER,
-    DWRITE_TEXT_ALIGNMENT_LEADING,
     DWRITE_WORD_WRAPPING_NO_WRAP,
 };
 use windows::Win32::Graphics::Dwm::{
@@ -60,53 +53,33 @@ use windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute,
     DwmSetWindowAttribute,
     DWMWA_CLOAKED,
-    DWMWA_EXTENDED_FRAME_BOUNDS,
     DWMWA_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
-    CreateCompatibleDC,
-    CreateDIBSection,
     CreateRectRgn,
-    DeleteDC,
     DeleteObject,
     GetMonitorInfoW,
     MonitorFromPoint,
-    SelectObject,
     SetWindowRgn,
     AC_SRC_ALPHA,
     AC_SRC_OVER,
-    BITMAPINFO,
-    BITMAPINFOHEADER,
-    BI_RGB,
     BLENDFUNCTION,
-    DIB_RGB_COLORS,
-    HBITMAP,
     HDC,
     HGDIOBJ,
     MONITORINFO,
     MONITOR_DEFAULTTONEAREST,
 };
-use windows::Win32::Graphics::Imaging::{CLSID_WICImagingFactory, IWICImagingFactory};
 
-use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
 use windows::Win32::System::Com::{
     CoCreateInstance,
     CoInitializeEx,
-    CoTaskMemFree,
     CoUninitialize,
     CLSCTX_INPROC_SERVER,
     COINIT_APARTMENTTHREADED,
 };
 
 use windows::Win32::System::Threading::{
-    AttachThreadInput,
-    GetCurrentProcessId,
-    GetCurrentThreadId,
-    OpenProcess,
-    QueryFullProcessImageNameW,
-    PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
@@ -141,26 +114,14 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     TME_LEAVE,
     TRACKMOUSEEVENT,
     VIRTUAL_KEY,
-    VK_LWIN,
     VK_RETURN,
 };
-use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::Shell::{
-    IShellItem,
-    SHCreateItemFromParsingName,
-    ShellExecuteW,
-    SIGDN_NORMALDISPLAY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow,
-    AppendMenuW,
-    CheckMenuItem,
-    CreatePopupMenu,
     CreateWindowExW,
-    DeregisterShellHookWindow,
-    DestroyMenu,
     DestroyWindow,
-    EnumChildWindows,
     EnumWindows,
     FindWindowExW,
     FindWindowW,
@@ -168,20 +129,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos,
     GetDlgItem,
     GetForegroundWindow,
-    GetWindow,
     GetWindowLongW,
     GetWindowRect,
-    GetWindowTextLengthW,
-    GetWindowTextW,
     GetWindowThreadProcessId,
-    IsIconic,
     IsWindow,
     IsWindowVisible,
     LoadCursorW,
     PostMessageW,
     RegisterClassExW,
-    RegisterShellHookWindow,
-    RegisterWindowMessageW,
     SendMessageTimeoutW,
     SetCursor,
     SetForegroundWindow,
@@ -191,18 +146,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     UpdateLayeredWindow,
     ASFW_ANY,
     GWL_EXSTYLE,
-    GW_OWNER,
-    HMENU,
     HWND_TOPMOST,
     IDC_ARROW,
     IDC_HAND,
-    MF_BYCOMMAND,
-    MF_CHECKED,
-    MF_GRAYED,
-    MF_POPUP,
-    MF_SEPARATOR,
-    MF_STRING,
-    MF_UNCHECKED,
     SMTO_ABORTIFHUNG,
     SWP_HIDEWINDOW,
     SWP_NOACTIVATE,
@@ -213,7 +159,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOZORDER,
     SWP_SHOWWINDOW,
     SW_HIDE,
-    SW_SHOWNORMAL,
     ULW_ALPHA,
     WM_APP,
     WM_NULL,
@@ -227,56 +172,24 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows_core::BOOL;
 
 use crate::config::{
-    save_config,
-    to_wide,
     AppConfig,
-    CleanTopBarEdge,
-    CleanTopBarStyle,
     MacDockEdge,
     TaskbarTheme,
 };
 
-use crate::bar_render_support::launch_app_path;
 use crate::dock_themes::{
-    bind_active_dock_backdrop_full,
-    clean_acrylic_tint_abgr_for_cfg,
-    draw_clean_top_bar,
     draw_d2d_text,
-    draw_top_bar_popover,
     is_dock_surface_transparent,
-    layout_clean_top_bar_cfg,
-    layout_top_bar_popover,
-    layout_top_bar_popover_page_cfg,
     resolve_shelf_spec,
     rgb_luma,
     rgba as dt_rgba,
     shade_rgb,
-    top_bar_popover_dims_cfg,
     unpack_rgb,
-    CleanTopBarItem,
-    CleanTopBarRenderInfo,
-    CleanTopBarSlot,
-    ControlCenterPage,
-    DockBackdropCtx,
-    QuickSettingsVis,
-    TopBarPopoverHit,
-    TopBarPopoverInfo,
-    TopBarPopoverKind,
-    TopBarPopoverLayout,
 };
 
-use crate::liquid_backdrop::{AcrylicPillRect, LiquidBackdropContext, LiquidBackdropWindow};
 use crate::system_media::{
-    AudioOutputDevice,
-    BtDeviceItem,
-    BtDeviceKind,
-    CcSnapshot,
-    ProjectTopology,
-    WifiNetworkItem,
 };
-use crate::taskbar_hide::{is_fullscreen_game_on_monitor};
 use crate::menu_bar_palette::effective_menu_bar_palette;
-use crate::theme::ThemePalette;
 
 
 
@@ -297,27 +210,29 @@ mod window_inventory;
 mod menu_commands;
 mod tray_state;
 use self::tray_state::{TRAY_OVERFLOW_ACTIVE, TRAY_OVERFLOW_SUMMONING};
+#[allow(unused_imports)]
 pub use self::tray_state::is_tray_overflow_active;
 mod window;
-pub use self::window::{register_mac_dock_class, MAC_DOCK_WND_CLASS};
+pub use self::window::register_mac_dock_class;
+#[allow(unused_imports)]
+pub use self::window::MAC_DOCK_WND_CLASS;
 mod helpers;
 mod clock;
-use self::clock::{format_top_bar_clock, menu_bar_clock_font_px};
 mod surface;
 use self::surface::DibSurface;
 pub use types::MacDockAction;
-use self::types::{TrayAnimState, TrayBarSpec};
+use self::types::TrayBarSpec;
+#[cfg(test)]
+use self::types::TrayAnimState;
 
 pub(crate) mod menu_bar_engine;
 pub(crate) mod top_bar_pane;
-use self::top_bar_pane::TopBarPane;
 
 /// Shared Direct2D/DirectWrite/WIC resources owned by MenuBarEngine for the menu bar.
 mod backdrop_cache;
-use self::backdrop_cache::{MonitorBackdropCache, MonitorBackdropPane};
+use self::backdrop_cache::MonitorBackdropPane;
 
 mod shared_graphics;
-use self::shared_graphics::SharedGraphicsContext;
 
 
 fn should_dismiss_overflow_on_esc(
@@ -4822,7 +4737,6 @@ mod tests {
                         ph as u32,
                         Some(src.as_mut_ptr() as *mut c_void),
                         &mut bi,
-                        DIB_RGB_COLORS,
                     );
                 }
                 let mut out = vec![0u8; (pw as usize) * (ph as usize) * 4];
