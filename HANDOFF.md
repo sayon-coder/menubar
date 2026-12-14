@@ -3,7 +3,7 @@
 Last updated: 2026-12-14
 Repository: https://github.com/sayon-coder/menubar  
 Default branch: `main`  
-Checkpoint before this commit: `23e0cdbbcb4d78360020fc1fca99ace635e44067`
+Checkpoint before this commit: `1e42a50e7de8326daf6e77312e2ec12237b4208c`
 
 ## Product target
 
@@ -34,8 +34,10 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `272201f5bb44fc1305c482d757128650f0df3237`
-- Workflow run: [49157429847](https://github.com/sayon-coder/menubar/actions/runs/49157429847)
+- Commit: `1e42a50e7de8326daf6e77312e2ec12237b4208c`
+- Workflow run: [49245541434](https://github.com/sayon-coder/menubar/actions/runs/49245541434)
+- `cargo check --locked --all-targets`: passed
+- `cargo test --locked`: passed **110 tests, 0 failed**
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
@@ -77,7 +79,7 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 
 ## Progress in this continuation
 
-- The attempted `#[cfg(test)]` gate on legacy pane/model helpers was reverted after Windows CI exposed production references to those symbols (run [49158123172](https://github.com/sayon-coder/menubar/actions/runs/49158123172), 83 compiler errors). Keep these helpers available until their remaining production dependencies are removed or the helpers are extracted into a correctly scoped module.
+- Restored `src/mac_dock.rs` to the last verified pane/model boundary while retaining the already-verified test-only `MacDockEngine` and compatibility adapters. This resolves the accidental 83-error compile break caused by gating legacy model types before all helper references were removed. Windows MSVC run [49245541434](https://github.com/sayon-coder/menubar/actions/runs/49245541434) passed `cargo check --locked --all-targets` and the full `cargo test --locked` suite (**110 passed, 0 failed**). The pane/model gate is deferred until its helper dependency graph is extracted safely.
 - Gated the dormant `MacDockEngine` struct/implementation and all four `top_bar_pane.rs` compatibility-adapter impl blocks behind `#[cfg(test)]`. The standalone app has no production references to that legacy engine; this prevents the bottom-dock engine implementation from being compiled into the shipping runtime while retaining its existing unit/regression tests. The shared `MenuBarEngine`, `TopBarPane`, `SharedGraphicsContext`, monitor backdrops and taskbar recovery paths remain in production. Verified by Windows MSVC CI run [49157429847](https://github.com/sayon-coder/menubar/actions/runs/49157429847).
 - Extracted `MenuBarEngine`, its host-input result types and its standalone lifecycle/render/sync/host-command implementation from `top_bar_pane.rs` into the dedicated `src/mac_dock/menu_bar_engine.rs` module. `top_bar_pane.rs` now owns the pane/popover state and legacy combined-mode adapters only; `AppState` imports the runtime engine from its own module. No runtime logic or resource ownership was changed. Verified by Windows MSVC CI run [49156559642](https://github.com/sayon-coder/menubar/actions/runs/49156559642).
 - CI follow-up for the direct `AppState.menu_bar` switch: the first MSVC compile found one missed multiline field reference in `TIMER_VIZ_TICK` (`state.mac_dock.sync_audio_bands`). Repointed the call to `state.menu_bar.sync_audio_bands` and removed the legacy `menu_bar_only` argument. Windows run [49154073217](https://github.com/sayon-coder/menubar/actions/runs/49154073217) failed only at this unresolved field and did not reach unit tests; this correction requires a fresh Windows CI run.
