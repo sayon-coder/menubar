@@ -2049,7 +2049,7 @@ fn fast_os_session_shutdown(state: &mut AppState) {
     state.media_engine.request_stop_no_block();
     state.menu_bar.disable();
     state.menu_bar.cleanup();
-    crate::dock_themes::clear_luxury_hud_caches();
+    // Legacy dock theme cache teardown is test-only and not part of AutumnBar.
         }
 
 fn restore_on_exit(state: &mut AppState) {
@@ -2097,7 +2097,7 @@ fn restore_on_exit(state: &mut AppState) {
         });
     state.menu_bar.cleanup();
     state.media_engine.shutdown();
-    crate::dock_themes::clear_luxury_hud_caches();
+    // Legacy dock theme cache teardown is test-only and not part of AutumnBar.
             if !state.clean_exit_event.0.is_null() {
         unsafe {
             let _ = SetEvent(state.clean_exit_event);
