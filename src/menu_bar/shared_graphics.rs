@@ -40,7 +40,7 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use crate::config::AppConfig;
 use crate::liquid_backdrop::LiquidBackdropContext;
 use super::backdrop_cache::MonitorBackdropCache;
-use super::menu_bar_clock_font_px;
+use super::clock::menu_bar_clock_font_px;
 
 pub(super) struct SharedGraphicsContext {
     pub(super) d2d: Option<ID2D1Factory>,
