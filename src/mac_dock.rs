@@ -9470,8 +9470,8 @@ fn collect_running_windows(
     out
 }
 
-unsafe #[cfg(test)]
-fn load_window_bitmap(
+#[cfg(test)]
+unsafe fn load_window_bitmap(
     wic: &IWICImagingFactory,
     rt: &ID2D1DCRenderTarget,
     win: &WinEntry,
@@ -15110,8 +15110,8 @@ fn query_active_input_lang_tag(
     }
 }
 
-unsafe #[cfg(test)]
-fn draw_emoji_key_badge(
+#[cfg(test)]
+unsafe fn draw_emoji_key_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     rect: D2D_RECT_F,
@@ -15161,8 +15161,8 @@ fn draw_emoji_key_badge(
     }
 }
 
-unsafe #[cfg(test)]
-fn draw_input_indicator_badge(
+#[cfg(test)]
+unsafe fn draw_input_indicator_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     tf_main: Option<&IDWriteTextFormat>,
@@ -15246,8 +15246,8 @@ unsafe fn run_as_admin(target: &str) {
     );
 }
 
-unsafe #[cfg(test)]
-fn open_file_location(target: &str) {
+#[cfg(test)]
+unsafe fn open_file_location(target: &str) {
     let verb = to_wide("open");
     let exp = to_wide("explorer.exe");
     let args = to_wide(&format!("/select,\"{}\"", target));
@@ -15461,8 +15461,8 @@ fn resolve_app_menu_targets(
     }
 }
 
-unsafe #[cfg(test)]
-fn show_properties_dialog(target: &str) {
+#[cfg(test)]
+unsafe fn show_properties_dialog(target: &str) {
     let t = target.trim();
     if t.is_empty() {
         return;
@@ -15564,8 +15564,8 @@ unsafe fn find_context_menu_start_cmd(
     None
 }
 
-unsafe #[cfg(test)]
-fn invoke_shell_start_verb(hwnd: HWND, target: &str) -> bool {
+#[cfg(test)]
+unsafe fn invoke_shell_start_verb(hwnd: HWND, target: &str) -> bool {
     let wpath = to_wide(target);
     let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(wpath.as_ptr()), None) else {
         return false;
@@ -15597,8 +15597,8 @@ fn invoke_shell_start_verb(hwnd: HWND, target: &str) -> bool {
     res
 }
 
-unsafe #[cfg(test)]
-fn show_native_shell_context_menu(
+#[cfg(test)]
+unsafe fn show_native_shell_context_menu(
     hwnd: HWND,
     target: &str,
     pt: POINT,
@@ -15753,8 +15753,8 @@ unsafe fn add_checked_item(hmenu: HMENU, id: usize, label: &str, checked: bool) 
     );
 }
 
-unsafe #[cfg(test)]
-fn add_grayed_item(hmenu: HMENU, id: usize, label: &str) {
+#[cfg(test)]
+unsafe fn add_grayed_item(hmenu: HMENU, id: usize, label: &str) {
     let w = to_wide(label);
     let _ = AppendMenuW(hmenu, MF_STRING | MF_GRAYED, id, PCWSTR(w.as_ptr()));
 }
@@ -15792,8 +15792,8 @@ unsafe fn append_clean_top_bar_quick_toggle(parent: HMENU, cfg: &AppConfig) {
     );
 }
 
-unsafe #[cfg(test)]
-fn append_dock_icon_size_submenu(parent: HMENU, cfg: &AppConfig) {
+#[cfg(test)]
+unsafe fn append_dock_icon_size_submenu(parent: HMENU, cfg: &AppConfig) {
     let Ok(sub) = CreatePopupMenu() else {
         return;
     };
@@ -15817,8 +15817,8 @@ fn append_dock_icon_size_submenu(parent: HMENU, cfg: &AppConfig) {
     let _ = AppendMenuW(parent, MF_POPUP, sub.0 as usize, PCWSTR(w.as_ptr()));
 }
 
-unsafe #[cfg(test)]
-fn append_widget_customize_submenu(
+#[cfg(test)]
+unsafe fn append_widget_customize_submenu(
     parent: HMENU,
     widget: TaskbarWidgetId,
     cfg: &AppConfig,
@@ -15995,8 +15995,8 @@ fn append_widget_customize_submenu(
     let _ = AppendMenuW(parent, MF_POPUP, sub.0 as usize, PCWSTR(w.as_ptr()));
 }
 
-unsafe #[cfg(test)]
-fn draw_start_badge(
+#[cfg(test)]
+unsafe fn draw_start_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     rect: D2D_RECT_F,
@@ -16136,8 +16136,8 @@ fn draw_start_badge(
     }
 }
 
-unsafe #[cfg(test)]
-fn draw_trash_badge(
+#[cfg(test)]
+unsafe fn draw_trash_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     rect: D2D_RECT_F,
@@ -16206,8 +16206,8 @@ fn draw_trash_badge(
     }
 }
 
-unsafe #[cfg(test)]
-fn draw_studio_badge(
+#[cfg(test)]
+unsafe fn draw_studio_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     rect: D2D_RECT_F,
@@ -16268,8 +16268,8 @@ fn draw_studio_badge(
     rt.FillRoundedRectangle(&bar2, br);
 }
 
-unsafe #[cfg(test)]
-fn draw_fallback_badge(
+#[cfg(test)]
+unsafe fn draw_fallback_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     rect: D2D_RECT_F,
@@ -16293,8 +16293,8 @@ fn draw_fallback_badge(
     rt.DrawRoundedRectangle(&rr, br, 1.0 * u, None);
 }
 
-unsafe #[cfg(test)]
-fn draw_search_badge(
+#[cfg(test)]
+unsafe fn draw_search_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     rect: D2D_RECT_F,
@@ -16337,8 +16337,8 @@ fn draw_search_badge(
     );
 }
 
-unsafe #[cfg(test)]
-fn draw_taskview_badge(
+#[cfg(test)]
+unsafe fn draw_taskview_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     rect: D2D_RECT_F,
@@ -16380,8 +16380,8 @@ fn draw_taskview_badge(
     rt.DrawRoundedRectangle(&front, br, 1.45 * u, None);
 }
 
-unsafe #[cfg(test)]
-fn draw_hidden_tray_chevron_badge(
+#[cfg(test)]
+unsafe fn draw_hidden_tray_chevron_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
     rect: D2D_RECT_F,
@@ -16528,8 +16528,8 @@ unsafe fn draw_charge_bolt(
 }
 
 #[allow(clippy::too_many_arguments)]
-unsafe #[cfg(test)]
-fn draw_tray_cluster(
+#[cfg(test)]
+unsafe fn draw_tray_cluster(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
     br: &ID2D1SolidColorBrush,
