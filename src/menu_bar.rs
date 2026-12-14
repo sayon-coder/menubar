@@ -322,43 +322,7 @@ const IDM_WINX_LOCK: usize = 4153;
 
 
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum MacDockAction {
-    None,
-    OpenSettingsDock,
-    ConfigUpdated,
-    TraySetVolume(u8),
-    TrayToggleMute,
-    TrayToggleWifi,
-    TrayRefreshWifi,
-    TrayConnectWifi {
-        ssid: String,
-        profile_name: String,
-        password: Option<String>,
-        auth_kind: u8,
-    },
-    TrayDisconnectWifi,
-    TrayToggleBt,
-    TrayRefreshBt,
-    TrayToggleBtDevice {
-        name: String,
-        address: u64,
-        connect: bool,
-    },
-    TrayToggleHotspot,
-    TrayToggleAirplane,
-    TrayToggleNightLight,
-    TrayToggleEnergySaver,
-    TrayToggleNearby,
-    TrayToggleCaptions,
-    TrayOpenCast,
-    TrayOpenProject,
-    TraySetProjectTopology(ProjectTopology),
-    TraySetAudioOutput(String),
-    TraySetBrightness(u8),
-    MediaPrev,
-    MediaPlayPause,
-    MediaNext,
-}
+
 
 #[derive(Clone, PartialEq)]
 struct WinEntry {
@@ -489,6 +453,9 @@ pub fn register_mac_dock_class(
     }
 }
 
+
+mod types;
+pub use types::MacDockAction;
 
 pub(crate) mod menu_bar_engine;
 pub(crate) mod top_bar_pane;
@@ -4585,61 +4552,7 @@ fn send_single_key(vk: u16) {
     }
 }
 
-fn send_win_chord(vk_byte: u16) {
-    let seq = [
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: VK_LWIN,
-                    wScan: 0,
-                    dwFlags: KEYBD_EVENT_FLAGS(0),
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
-        },
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: VIRTUAL_KEY(vk_byte),
-                    wScan: 0,
-                    dwFlags: KEYBD_EVENT_FLAGS(0),
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
-        },
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: VIRTUAL_KEY(vk_byte),
-                    wScan: 0,
-                    dwFlags: KEYEVENTF_KEYUP,
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
-        },
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: VK_LWIN,
-                    wScan: 0,
-                    dwFlags: KEYEVENTF_KEYUP,
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
-        },
-    ];
-    unsafe {
-        let _ = SendInput(&seq, size_of::<INPUT>() as i32);
-    }
-}
+
 
 /// Computes the right-click GlassMenu color theme matching the active dock surface (Issue #5):
 /// - Transparent / barless dock -> crisp white background with black text.
