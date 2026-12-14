@@ -107,36 +107,47 @@ use windows_core::BOOL;
 use windows_numerics::Vector2;
 
 use crate::config::{
-    is_dock_spacer_pin, make_dock_spacer_pin,
-    save_config, to_wide, AppConfig, AppShortcut, CleanTopBarEdge, CleanTopBarStyle,
-    DockClockEngine, DockClockWheelAction, DockDividerStyle, DockIndicatorStyle,
-    DockRunningLabelMode, DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape,
-    MacDockEdge, StartBadgeStyle, TaskbarTheme, TrayAudioMeterStyle,
-    TrayBatteryMeterStyle, TrayNetMeterStyle, DOCK_SPACER_PATH, MAX_PINNED_APPS,
+    save_config, to_wide, AppConfig, CleanTopBarEdge, CleanTopBarStyle,
+    MacDockEdge, TaskbarTheme, TrayAudioMeterStyle, TrayBatteryMeterStyle,
+    TrayNetMeterStyle,
+};
+#[cfg(test)]
+use crate::config::{
+    is_dock_spacer_pin, make_dock_spacer_pin, AppShortcut, DockClockEngine,
+    DockClockWheelAction, DockDividerStyle, DockIndicatorStyle, DockRunningLabelMode,
+    DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape, StartBadgeStyle,
+    DOCK_SPACER_PATH, MAX_PINNED_APPS,
 };
 use crate::bar_render_support::{
-    launch_app_path, load_app_bitmap_for_path,
-    trim_transparent_icon_pbgra, wic_src_to_d2d,
+    launch_app_path, trim_transparent_icon_pbgra, wic_src_to_d2d,
 };
+#[cfg(test)]
+use crate::bar_render_support::load_app_bitmap_for_path;
 use crate::dock_themes::{
-    bind_active_dock_backdrop_full, bind_active_dock_backdrop_wp, chamfer_geo,
-    clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar, draw_custom_pill_backdrop,
-    draw_d2d_text, draw_dock_clock_module, draw_dock_divider_styled,
-    draw_dock_shelf_and_art_with_ripple, draw_dock_slot_fx_styled, draw_dock_tooltip,
-    draw_top_bar_popover, draw_unified_floating_tray_capsule, effective_dock_surface_luma,
-    ensure_readable_ink, is_ambient_animated_cfg, is_dock_surface_transparent,
+    bind_active_dock_backdrop_full, clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar,
+    draw_d2d_text, draw_top_bar_popover, is_dock_surface_transparent,
     layout_clean_top_bar_cfg, layout_top_bar_popover, layout_top_bar_popover_page_cfg,
-    resolve_shelf_spec, resolve_widget_spec, rgb_luma, rgba as dt_rgba, shade_rgb,
-    top_bar_popover_dims_cfg, unpack_rgb, uses_inside_tile_pill_indicator, CleanTopBarItem,
-    CleanTopBarRenderInfo, CleanTopBarSlot, ControlCenterPage, DockArtLayer, DockBackdropCtx,
-    DockLayoutKind, DockShelfShape, DockVisualSpec, QuickSettingsVis, TaskbarWidgetId,
-    TopBarPopoverHit, TopBarPopoverInfo, TopBarPopoverKind, TopBarPopoverLayout,
+    resolve_shelf_spec, rgb_luma, rgba as dt_rgba, shade_rgb, top_bar_popover_dims_cfg,
+    unpack_rgb, CleanTopBarItem, CleanTopBarRenderInfo, CleanTopBarSlot, ControlCenterPage,
+    DockBackdropCtx, QuickSettingsVis, TopBarPopoverHit, TopBarPopoverInfo,
+    TopBarPopoverKind, TopBarPopoverLayout,
+};
+#[cfg(test)]
+use crate::dock_themes::{
+    bind_active_dock_backdrop_wp, chamfer_geo, draw_custom_pill_backdrop,
+    draw_dock_clock_module, draw_dock_divider_styled, draw_dock_shelf_and_art_with_ripple,
+    draw_dock_slot_fx_styled, draw_dock_tooltip, draw_unified_floating_tray_capsule,
+    effective_dock_surface_luma, ensure_readable_ink, is_ambient_animated_cfg,
+    resolve_widget_spec, uses_inside_tile_pill_indicator, DockArtLayer, DockLayoutKind,
+    DockShelfShape, DockVisualSpec, TaskbarWidgetId,
 };
 #[cfg(test)]
 use crate::dock_themes::{layout_clean_top_bar, layout_top_bar_popover_page, top_bar_popover_dims};
 use crate::liquid_backdrop::{
-    AcrylicPillRect, BackdropBlurStyle, LiquidBackdropContext, LiquidBackdropWindow,
+    AcrylicPillRect, LiquidBackdropContext, LiquidBackdropWindow,
 };
+#[cfg(test)]
+use crate::liquid_backdrop::BackdropBlurStyle;
 use crate::system_media::{
     AudioOutputDevice, BtDeviceItem, BtDeviceKind, CcSnapshot, ProjectTopology, WifiNetworkItem,
 };
@@ -324,6 +335,7 @@ struct WinEntry {
 }
 
 #[derive(Clone, PartialEq)]
+#[cfg(test)]
 enum DockSlotKind {
     StartLauncher,
     SearchButton,
@@ -370,6 +382,7 @@ enum DockSlotKind {
 }
 
 #[derive(Clone)]
+#[cfg(test)]
 struct DockLayoutSlot {
     slot_idx: usize,
     is_divider: bool,
@@ -505,6 +518,7 @@ pub fn register_mac_dock_class(
     }
 }
 
+#[cfg(test)]
 #[inline]
 pub fn effective_pane_dock_edge(cfg: &AppConfig, _is_primary: bool) -> MacDockEdge {
     // AutumnBar uses one shared edge setting; secondary panes no longer carry
@@ -513,6 +527,7 @@ pub fn effective_pane_dock_edge(cfg: &AppConfig, _is_primary: bool) -> MacDockEd
 }
 
 #[inline]
+#[cfg(test)]
 fn pane_effective_config<'a>(
     cfg: &'a AppConfig,
     _is_primary: bool,
@@ -571,6 +586,7 @@ impl MonitorBackdropPane {
     }
 }
 
+#[cfg(test)]
 struct DockMonitorPane {
     is_primary: bool,
     mon_rect: RECT,
@@ -617,6 +633,7 @@ struct DockMonitorPane {
 /// (e.g. 200%–250% hover zoom) overlaps neighboring slots to its left or right, clicking
 /// its left/right side MUST resolve to the front-most magnified icon rather than whichever
 /// adjacent neighbor appears earlier in linear `0..N` order.
+#[cfg(test)]
 fn pick_topmost_dock_slot_hit(
     layout: &[DockLayoutSlot],
     hovered_idx: Option<usize>,
@@ -659,6 +676,7 @@ fn pick_topmost_dock_slot_hit(
     best.map(|(idx, _)| idx)
 }
 
+#[cfg(test)]
 impl DockMonitorPane {
     fn new(mon_rect: RECT, is_primary: bool) -> Self {
         Self {
@@ -927,6 +945,7 @@ impl DockMonitorPane {
     }
 }
 
+#[cfg(test)]
 struct DockIconReq {
     cache_key: String,
     app_name: String,
@@ -939,16 +958,19 @@ struct DockIconReq {
     is_pinned: bool,
 }
 
+#[cfg(test)]
 struct DockIconDecoded {
     cache_key: String,
     pbgra: Option<(u32, u32, Vec<u8>)>,
 }
 
+#[cfg(test)]
 struct DockIconWorker {
     req_tx: mpsc::Sender<DockIconReq>,
     res_rx: mpsc::Receiver<DockIconDecoded>,
 }
 
+#[cfg(test)]
 impl DockIconWorker {
     fn spawn(notify_hwnd: HWND, notify_msg: u32) -> Self {
         let (req_tx, req_rx) = mpsc::channel::<DockIconReq>();
@@ -999,6 +1021,7 @@ impl DockIconWorker {
 
 
 #[derive(Clone, Debug)]
+#[cfg(test)]
 struct PinnedDragState {
     pane_hwnd: HWND,
     from_pin_idx: usize,
@@ -1290,6 +1313,7 @@ impl TrayAnimState {
 /// Prevents 24/7 45-FPS idle dock repaints when:
 /// - The Clean & Minimal Top Bar owns the system tray (so no `TrayStatusCluster` is on the dock), OR
 /// - The laptop is sitting plugged in on AC at 99-100% full charge.
+#[cfg(test)]
 pub(crate) fn dock_tray_battery_shimmer_flags(
     has_tray_slot: bool,
     top_bar_active: bool,
@@ -1304,6 +1328,7 @@ pub(crate) fn dock_tray_battery_shimmer_flags(
     (actively_charging, bat_low)
 }
 
+#[cfg(test)]
 fn compute_dock_timer_ms(fast_active: bool, hover_active: bool, ambient_idle: bool, anim_fps: u32) -> u32 {
     let dock_fps = AppConfig::clamp_anim_fps(anim_fps).max(AppConfig::MIN_DOCK_FPS);
     let frame_ms = AppConfig::anim_frame_ms_for(dock_fps);
@@ -8488,6 +8513,7 @@ impl MacDockEngine {
     }
 }
 
+#[cfg(test)]
 fn resolve_slot_brand_rgb(slot: &DockSlotKind, cfg: &AppConfig) -> Option<(u8, u8, u8)> {
     if let Some(rgb) = cfg.w_apps.custom_glow_rgb {
         return Some(unpack_rgb(rgb));
@@ -8546,6 +8572,7 @@ fn resolve_slot_brand_rgb(slot: &DockSlotKind, cfg: &AppConfig) -> Option<(u8, u
     }
 }
 
+#[cfg(test)]
 fn clock_bucket(cfg: &AppConfig) -> u32 {
     let st: SYSTEMTIME = unsafe { GetLocalTime() };
     if cfg.w_clock.show_seconds {
@@ -8596,6 +8623,7 @@ fn format_top_bar_clock(cfg: &AppConfig) -> String {
 /// ANY Super-Taskbar / Virtual Dock theme when `SurfaceMode::Blur` or `SurfaceMode::Acrylic` is
 /// selected (inset by 2px so native `DWMWCP_ROUND` sits 100% inside the anti-aliased rim,
 /// NEVER pokes out, and NEVER extends above the dock!).
+#[cfg(test)]
 fn collect_dock_acrylic_pills(
     pane: &DockMonitorPane,
     cfg: &AppConfig,
@@ -8677,6 +8705,7 @@ fn collect_dock_acrylic_pills(
     out
 }
 
+#[cfg(test)]
 fn format_dock_clock(cfg: &AppConfig) -> (String, String, u32, u32, u32) {
     let st: SYSTEMTIME = unsafe { GetLocalTime() };
     let total_mins = (st.wHour as i32) * 60
@@ -8726,6 +8755,7 @@ fn format_dock_clock(cfg: &AppConfig) -> (String, String, u32, u32, u32) {
     (time_str, date_str, h24, minute, second)
 }
 
+#[cfg(test)]
 fn build_unique_slot_keys(slots: &[DockSlotKind]) -> Vec<String> {
     let mut seen: HashMap<String, usize> = HashMap::with_capacity(slots.len());
     slots
@@ -8743,6 +8773,7 @@ fn build_unique_slot_keys(slots: &[DockSlotKind]) -> Vec<String> {
         .collect()
 }
 
+#[cfg(test)]
 fn slot_id_key(s: &DockSlotKind) -> String {
     match s {
         DockSlotKind::StartLauncher => "sys:start".to_string(),
@@ -8767,6 +8798,7 @@ fn slot_id_key(s: &DockSlotKind) -> String {
     }
 }
 
+#[cfg(test)]
 fn slot_meta(s: &DockSlotKind, fg_hwnd: HWND) -> (String, usize, bool) {
     match s {
         DockSlotKind::StartLauncher => ("Start / Apps".to_string(), 0, false),
@@ -8817,6 +8849,7 @@ fn canonical_exe_name(path: &str) -> String {
         .to_ascii_lowercase()
 }
 
+#[cfg(test)]
 fn normalize_exe_alias(exe: &str) -> String {
     match exe {
         "wt.exe" => "windowsterminal.exe".to_string(),
@@ -8824,6 +8857,7 @@ fn normalize_exe_alias(exe: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn running_launch_target(exe_path: &str, windows: &[WinEntry]) -> String {
     if let Some(w) = windows.first().filter(|w| !w.aumid.is_empty()) {
         let low = exe_path.to_ascii_lowercase();
@@ -8842,6 +8876,7 @@ fn running_launch_target(exe_path: &str, windows: &[WinEntry]) -> String {
     }
 }
 
+#[cfg(test)]
 fn aumid_from_pin_path(path: &str) -> String {
     let t = path.trim();
     if t.len() > 17 && t[..17].eq_ignore_ascii_case("shell:appsfolder\\") {
@@ -8853,6 +8888,7 @@ fn aumid_from_pin_path(path: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn aumid_family(aumid: &str) -> String {
     aumid
         .split('!')
@@ -8862,6 +8898,7 @@ fn aumid_family(aumid: &str) -> String {
         .to_ascii_lowercase()
 }
 
+#[cfg(test)]
 fn window_matches_pinned(pin_name: &str, pin_path: &str, target_exe: &str, w: &WinEntry) -> bool {
     let pin_aumid = aumid_from_pin_path(pin_path);
     let wkey = normalize_exe_alias(&canonical_exe_name(&w.exe_path));
@@ -8894,6 +8931,7 @@ fn window_matches_pinned(pin_name: &str, pin_path: &str, target_exe: &str, w: &W
     !match_key.is_empty() && !wkey.is_empty() && wkey == match_key
 }
 
+#[cfg(test)]
 fn canonical_match_key(name: &str, path: &str, resolved_target: &str) -> String {
     let tgt = normalize_exe_alias(&canonical_exe_name(resolved_target));
     if !tgt.is_empty() && tgt.ends_with(".exe") {
@@ -8998,6 +9036,7 @@ fn foreground_app_full_title(win: Option<&WinEntry>) -> String {
     }
 }
 
+#[cfg(test)]
 fn is_explorer_folder_window(hwnd: HWND) -> bool {
     let mut cls = [0u16; 64];
     let len = unsafe { GetClassNameW(hwnd, &mut cls) };
@@ -9277,6 +9316,7 @@ fn collect_foreground_window(
     }
 }
 
+#[cfg(test)]
 fn collect_running_windows(
     proc_cache: &mut HashMap<u32, (String, String)>,
     hwnd_aumid_cache: &mut HashMap<isize, String>,
@@ -9445,6 +9485,7 @@ fn collect_running_windows(
     out
 }
 
+#[cfg(test)]
 unsafe fn load_window_bitmap(
     wic: &IWICImagingFactory,
     rt: &ID2D1DCRenderTarget,
@@ -9575,6 +9616,7 @@ unsafe fn load_window_bitmap(
     None
 }
 
+#[cfg(test)]
 unsafe fn wic_src_to_pbgra(
     wic: &IWICImagingFactory,
     src: &IWICBitmapSource,
@@ -9601,6 +9643,7 @@ unsafe fn wic_src_to_pbgra(
     Some(trim_transparent_icon_pbgra(w, h, buf))
 }
 
+#[cfg(test)]
 fn is_uwp_or_pwa_host(exe_path: &str, aumid: &str) -> bool {
     let low_exe = exe_path.to_ascii_lowercase();
     let low_aumid = aumid.to_ascii_lowercase();
@@ -9616,6 +9659,7 @@ fn is_uwp_or_pwa_host(exe_path: &str, aumid: &str) -> bool {
         || (low_aumid.contains('!') && low_aumid.contains('_'))
 }
 
+#[cfg(test)]
 fn expand_windows_env_vars(raw: &str) -> String {
     if !raw.contains('%') {
         return raw.to_string();
@@ -9646,6 +9690,7 @@ fn expand_windows_env_vars(raw: &str) -> String {
     out
 }
 
+#[cfg(test)]
 fn is_pe_icon_container(path: &str) -> bool {
     let low = path.to_ascii_lowercase();
     if low.starts_with("shell:") || low.contains("\\windowsapps\\") {
@@ -9661,6 +9706,7 @@ fn is_pe_icon_container(path: &str) -> bool {
     )
 }
 
+#[cfg(test)]
 unsafe fn extract_pe_icon_hicon(path: &str, icon_index: i32) -> Option<HICON> {
     if !is_pe_icon_container(path) || !Path::new(path).exists() {
         return None;
@@ -9689,6 +9735,7 @@ unsafe fn extract_pe_icon_hicon(path: &str, icon_index: i32) -> Option<HICON> {
     }
 }
 
+#[cfg(test)]
 unsafe fn extract_pe_icon_pbgra(
     wic: &IWICImagingFactory,
     path: &str,
@@ -9706,6 +9753,7 @@ unsafe fn extract_pe_icon_pbgra(
     res
 }
 
+#[cfg(test)]
 unsafe fn extract_lnk_pe_icon_pbgra(
     wic: &IWICImagingFactory,
     lnk_path: &str,
@@ -9749,6 +9797,7 @@ unsafe fn extract_lnk_pe_icon_pbgra(
     None
 }
 
+#[cfg(test)]
 unsafe fn shell_path_to_pbgra(
     wic: &IWICImagingFactory,
     parsing_path: &str,
@@ -9828,6 +9877,7 @@ unsafe fn shell_path_to_pbgra(
     None
 }
 
+#[cfg(test)]
 unsafe fn decode_dock_icon_pbgra(
     wic: &IWICImagingFactory,
     req: &DockIconReq,
@@ -9958,6 +10008,7 @@ unsafe fn decode_dock_icon_pbgra(
     None
 }
 
+#[cfg(test)]
 unsafe fn hicon_to_d2d(
     wic: &IWICImagingFactory,
     rt: &ID2D1DCRenderTarget,
@@ -9968,6 +10019,7 @@ unsafe fn hicon_to_d2d(
     wic_src_to_d2d(wic, rt, &src, false)
 }
 
+#[cfg(test)]
 fn is_pinnable_drop_path(path: &str) -> bool {
     let t = path.trim();
     if t.is_empty() {
@@ -9987,6 +10039,7 @@ fn is_pinnable_drop_path(path: &str) -> bool {
     )
 }
 
+#[cfg(test)]
 fn derive_dropped_pin_name(path: &str) -> String {
     let t = path.trim();
     if t.len() > 17 && t[..17].eq_ignore_ascii_case("shell:appsfolder\\") {
@@ -10021,6 +10074,7 @@ fn derive_dropped_pin_name(path: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn is_pinned_slot_kind(s: &DockSlotKind) -> bool {
     matches!(
         s,
@@ -10028,6 +10082,7 @@ fn is_pinned_slot_kind(s: &DockSlotKind) -> bool {
     )
 }
 
+#[cfg(test)]
 fn compute_drop_pin_insert_index(
     layout: &[DockLayoutSlot],
     slots: &[DockSlotKind],
@@ -10048,6 +10103,7 @@ fn compute_drop_pin_insert_index(
     pinned_len
 }
 
+#[cfg(test)]
 fn compute_drag_reorder_target(
     layout: &[DockLayoutSlot],
     slots: &[DockSlotKind],
@@ -10079,6 +10135,7 @@ fn compute_drag_reorder_target(
     best_idx.min(pinned_len.saturating_sub(1))
 }
 
+#[cfg(test)]
 fn reorder_pinned_app(pinned: &mut Vec<AppShortcut>, from_idx: usize, to_idx: usize) -> bool {
     if from_idx >= pinned.len() || to_idx >= pinned.len() || from_idx == to_idx {
         return false;
@@ -10088,6 +10145,7 @@ fn reorder_pinned_app(pinned: &mut Vec<AppShortcut>, from_idx: usize, to_idx: us
     true
 }
 
+#[cfg(test)]
 fn pin_dropped_items_at(
     cfg: &mut AppConfig,
     items: &[(String, String)],
@@ -10132,6 +10190,7 @@ fn pin_dropped_items_at(
     changed
 }
 
+#[cfg(test)]
 fn dock_inline_label_metrics(label_font_size_px: u8, u: f32) -> (f32, usize, usize) {
     let px = label_font_size_px.clamp(10, 20) as f32;
     let t = (px - 10.0) / 10.0;
@@ -10141,6 +10200,7 @@ fn dock_inline_label_metrics(label_font_size_px: u8, u: f32) -> (f32, usize, usi
     (pill_w, title_chars, short_chars)
 }
 
+#[cfg(test)]
 fn compute_static_rest_fit_metrics(
     rest_fit_total: f32,
     max_mon_span: f32,
@@ -10162,6 +10222,7 @@ fn compute_static_rest_fit_metrics(
     (rest_fit_k, hover_spare_span, eff_shelf_cross)
 }
 
+#[cfg(test)]
 fn compute_hover_expand_budget(
     want_extra_span: f32,
     hover_spare_span: f32,
@@ -10184,10 +10245,12 @@ fn should_dismiss_overflow_on_esc(
     !popup_open && !esc_suppressed && esc_down && !esc_was_down
 }
 
+#[cfg(test)]
 fn dock_user_spacer_span(base_sz: f32, u: f32) -> f32 {
     (base_sz * 0.20).clamp(8.0 * u, 13.0 * u)
 }
 
+#[cfg(test)]
 fn dock_slots_contain_hwnd(slots: &[DockSlotKind], target: HWND) -> bool {
     if target.0.is_null() {
         return false;
@@ -10205,6 +10268,7 @@ fn dock_slots_contain_hwnd(slots: &[DockSlotKind], target: HWND) -> bool {
 /// active dock app when focus temporarily moves to Studio/Desktop/Dock, and falls back to the first
 /// running dock app while AutumnDeck Studio itself is foreground so clicking `Active App` previews
 /// immediately.
+#[cfg(test)]
 fn resolve_effective_dock_active_hwnd(
     slots: &[DockSlotKind],
     raw_fg: HWND,
@@ -10237,6 +10301,7 @@ fn resolve_effective_dock_active_hwnd(
     raw_fg
 }
 
+#[cfg(test)]
 fn dock_safe_max_scale(
     cfg: &AppConfig,
     spec: &DockVisualSpec,
@@ -10273,6 +10338,7 @@ pub(crate) fn dock_clock_font_px(cfg: &AppConfig, dpi_u: f32) -> f32 {
     (base_pt * dpi_u).clamp(8.5, 42.0)
 }
 
+#[cfg(test)]
 fn dock_clock_slot_span(cfg: &AppConfig, u: f32) -> f32 {
     let use_24h = cfg.w_clock.use_24h.unwrap_or(cfg.widgets_24h);
     let base_clk = match cfg.w_clock.engine {
@@ -10293,6 +10359,7 @@ fn dock_clock_slot_span(cfg: &AppConfig, u: f32) -> f32 {
     (base_clk + sec_extra) * scale
 }
 
+#[cfg(test)]
 fn compress_wide_app_slots_for_span(
     slots: &[DockSlotKind],
     slot_widths: &mut [f32],
@@ -10334,6 +10401,7 @@ fn compress_wide_app_slots_for_span(
     (dock_span - saved).max(0.0)
 }
 
+#[cfg(test)]
 fn stacked_bottom_bar_lift_px(cfg: &AppConfig, u: f32) -> i32 {
     if !cfg.is_bottom_stacked_top_bar() {
         return 0;
@@ -10345,6 +10413,7 @@ fn stacked_bottom_bar_lift_px(cfg: &AppConfig, u: f32) -> i32 {
     }
 }
 
+#[cfg(test)]
 fn dock_cross_metrics(cfg: &AppConfig, u: f32) -> (DockVisualSpec, bool, f32, f32, f32, f32) {
     let spec = resolve_shelf_spec(cfg);
     let is_vertical = matches!(cfg.mac_dock_edge, MacDockEdge::Left | MacDockEdge::Right);
@@ -10384,6 +10453,7 @@ fn dock_cross_metrics(cfg: &AppConfig, u: f32) -> (DockVisualSpec, bool, f32, f3
 /// opens, restores, or focuses the app (cycling between multiple windows if present) and
 /// NEVER minimizes it! (Minimizing remains available via right-click -> Minimize, middle-click
 /// action, or the window's own `-` button.)
+#[cfg(test)]
 fn activate_or_toggle_windows(windows: &[WinEntry]) {
     if windows.is_empty() {
         return;
@@ -10408,6 +10478,7 @@ fn activate_or_toggle_windows(windows: &[WinEntry]) {
 /// Settings, WhatsApp, Explorer, and Antigravity), falling back to `WM_CLOSE`.
 /// Returns `false` if Windows UIPI rejects the message (e.g., an elevated Administrator window
 /// like Task Manager when AutumnDeck runs as a standard user).
+#[cfg(test)]
 fn close_window_gracefully(hwnd: HWND) -> bool {
     unsafe {
         if hwnd.0.is_null() || !IsWindow(Some(hwnd)).as_bool() {
@@ -10430,6 +10501,7 @@ fn close_window_gracefully(hwnd: HWND) -> bool {
     }
 }
 
+#[cfg(test)]
 fn bring_window_to_front(hwnd: HWND) {
     unsafe {
         if hwnd.0.is_null() || !IsWindow(Some(hwnd)).as_bool() {
@@ -10487,6 +10559,7 @@ fn bring_window_to_front(hwnd: HWND) {
     }
 }
 
+#[cfg(test)]
 fn trigger_start_menu() {
     let seq = [
         INPUT {
@@ -10522,6 +10595,7 @@ fn trigger_start_menu() {
 const VERTICAL_TOOLTIP_DWELL_MS: u64 = 110;
 
 #[inline]
+#[cfg(test)]
 fn vertical_tooltip_ready(
     edge: MacDockEdge,
     cursor_in_dock: bool,
@@ -10539,6 +10613,7 @@ fn vertical_tooltip_ready(
 /// Checks whether the cursor touches the screen edge to wake an auto-hidden dock.
 /// On vertical left/right edges, uses a tight 2px edge strip and stays clear of window top/bottom
 /// corner chrome (e.g. maximized Close `×` button) so app edge clicks never trigger the dock.
+#[cfg(test)]
 fn is_point_on_dock_reveal_edge(
     pt: POINT,
     mon: RECT,
@@ -10570,6 +10645,7 @@ fn is_point_on_dock_reveal_edge(
     }
 }
 
+#[cfg(test)]
 fn is_point_on_screen_edge(pt: POINT, mon: RECT, edge: MacDockEdge, margin: i32) -> bool {
     let m = margin.max(2);
     match edge {
@@ -10581,6 +10657,7 @@ fn is_point_on_screen_edge(pt: POINT, mon: RECT, edge: MacDockEdge, margin: i32)
 }
 
 #[inline]
+#[cfg(test)]
 fn smoothstep01(t: f32) -> f32 {
     let x = t.clamp(0.0, 1.0);
     x * x * (3.0 - 2.0 * x)
@@ -10634,6 +10711,7 @@ unsafe fn restore_prev_fg(dock_hwnd: HWND, prev_fg: HWND) {
     }
 }
 
+#[cfg(test)]
 unsafe fn track_dock_popup(
     hwnd: HWND,
     hmenu: HMENU,
@@ -10768,6 +10846,7 @@ pub fn is_tray_overflow_active() -> bool {
         || TRAY_OVERFLOW_ACTIVE.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+#[cfg(test)]
 pub fn is_any_tray_overflow_open() -> bool {
     if is_tray_overflow_active() {
         return true;
@@ -11389,6 +11468,7 @@ const PW_RENDERFULLCONTENT_FLAG: u32 = 0x0000_0002;
 /// UIA-discovered native tray button rectangle. Sized tightly to Windows 11's 16x16
 /// logical px tray glyphs so dark native button padding never leaks around icons.
 #[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(crate) fn compute_tray_overflow_cutout_wells(
     ov_rc: RECT,
     btn_rects: &[RECT],
@@ -11458,6 +11538,7 @@ pub(crate) fn compute_tray_overflow_cutout_wells(
 /// masks strictly around each icon's actual non-background glyph pixels so ZERO black/dark native
 /// background boxes appear around icons (and automatically dark-tints white-outline monochrome
 /// dark-mode tray icons when rendered on a light glass theme).
+#[cfg(test)]
 #[cfg_attr(not(test), allow(dead_code))]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_tray_overflow_front_bits_with_capture(
@@ -11748,6 +11829,7 @@ pub(crate) fn render_tray_overflow_front_bits_with_capture(
 /// Renders premultiplied BGRA pixels for our front glass bar with anti-aliased tight icon-only
 /// transparent cutouts (fallback entry point when no live `PrintWindow` capture is supplied).
 #[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(crate) fn render_tray_overflow_front_bits(
     bits: &mut [u8],
     w: i32,
@@ -14741,6 +14823,7 @@ unsafe fn find_visible_process_flyout_hwnd(target_exe_lower: &str, max_w: i32, m
 
 /// Summons (or toggles closed) the native Windows 11 Emoji & Symbols picker (`Win+.`) and
 /// repositions it cleanly anchored to the dock's Emoji button (`anchor_rect`), matching `^` Hidden Icons.
+#[cfg(test)]
 fn toggle_anchored_emoji_panel(anchor_rect: RECT, edge: MacDockEdge) {
     let now_ms = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() };
     let prev_ms = EMOJI_PANEL_LAST_CLICK_MS.load(Ordering::SeqCst);
@@ -14906,6 +14989,7 @@ fn format_lang_tag_from_lcid(lang_id: u32) -> (String, String, String) {
     ("ENG".to_string(), "US".to_string(), "ENG (US) — English (United States)".to_string())
 }
 
+#[cfg(test)]
 fn query_active_hkl_for_window(
     panes: &[DockMonitorPane],
     top_bar_panes: &[TopBarPane],
@@ -14940,6 +15024,7 @@ fn query_active_hkl_for_window(
     0x0409_0409
 }
 
+#[cfg(test)]
 fn enumerate_installed_keyboard_layouts() -> Vec<InstalledKeyboardLayout> {
     #[cfg(not(test))]
     unsafe {
@@ -14984,6 +15069,7 @@ fn enumerate_installed_keyboard_layouts() -> Vec<InstalledKeyboardLayout> {
     }]
 }
 
+#[cfg(test)]
 fn apply_keyboard_layout_to_window(target_fg: HWND, hkl_raw: isize) {
     #[cfg(not(test))]
     unsafe {
@@ -15025,6 +15111,7 @@ fn apply_keyboard_layout_to_window(target_fg: HWND, hkl_raw: isize) {
     let _ = (target_fg, hkl_raw);
 }
 
+#[cfg(test)]
 fn query_active_input_lang_tag(
     panes: &[DockMonitorPane],
     top_bar_panes: &[TopBarPane],
@@ -15052,6 +15139,7 @@ fn query_active_input_lang_tag(
     }
 }
 
+#[cfg(test)]
 unsafe fn draw_emoji_key_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -15102,6 +15190,7 @@ unsafe fn draw_emoji_key_badge(
     }
 }
 
+#[cfg(test)]
 unsafe fn draw_input_indicator_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -15186,6 +15275,7 @@ unsafe fn run_as_admin(target: &str) {
     );
 }
 
+#[cfg(test)]
 unsafe fn open_file_location(target: &str) {
     let verb = to_wide("open");
     let exp = to_wide("explorer.exe");
@@ -15240,6 +15330,7 @@ fn is_uwp_or_pwa_aumid(aumid: &str) -> bool {
         || low.starts_with("chrome.")
 }
 
+#[cfg(test)]
 fn resolve_app_menu_targets(
     launch_target: &str,
     resolved_lnk: &str,
@@ -15399,6 +15490,7 @@ fn resolve_app_menu_targets(
     }
 }
 
+#[cfg(test)]
 unsafe fn show_properties_dialog(target: &str) {
     let t = target.trim();
     if t.is_empty() {
@@ -15446,6 +15538,7 @@ unsafe fn show_properties_dialog(target: &str) {
     let _ = ShellExecuteExW(&mut sei);
 }
 
+#[cfg(test)]
 unsafe fn find_context_menu_start_cmd(
     cm: &IContextMenu,
     hmenu: HMENU,
@@ -15501,6 +15594,7 @@ unsafe fn find_context_menu_start_cmd(
     None
 }
 
+#[cfg(test)]
 unsafe fn invoke_shell_start_verb(hwnd: HWND, target: &str) -> bool {
     let wpath = to_wide(target);
     let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(wpath.as_ptr()), None) else {
@@ -15533,6 +15627,7 @@ unsafe fn invoke_shell_start_verb(hwnd: HWND, target: &str) -> bool {
     res
 }
 
+#[cfg(test)]
 unsafe fn show_native_shell_context_menu(
     hwnd: HWND,
     target: &str,
@@ -15572,6 +15667,7 @@ unsafe fn show_native_shell_context_menu(
     let _ = DestroyMenu(hmenu);
 }
 
+#[cfg(test)]
 fn start_programs_lnk_path(name: &str) -> Option<std::path::PathBuf> {
     let appdata = std::env::var_os("APPDATA")?;
     let clean: String = name
@@ -15589,6 +15685,7 @@ fn start_programs_lnk_path(name: &str) -> Option<std::path::PathBuf> {
     )
 }
 
+#[cfg(test)]
 fn find_start_menu_shortcut_for_app(name: &str) -> Option<std::path::PathBuf> {
     let clean: String = name
         .chars()
@@ -15634,6 +15731,7 @@ fn find_start_menu_shortcut_for_app(name: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+#[cfg(test)]
 fn toggle_start_programs_shortcut(
     name: &str,
     target: &str,
@@ -15686,11 +15784,13 @@ unsafe fn add_checked_item(hmenu: HMENU, id: usize, label: &str, checked: bool) 
     );
 }
 
+#[cfg(test)]
 unsafe fn add_grayed_item(hmenu: HMENU, id: usize, label: &str) {
     let w = to_wide(label);
     let _ = AppendMenuW(hmenu, MF_STRING | MF_GRAYED, id, PCWSTR(w.as_ptr()));
 }
 
+#[cfg(test)]
 unsafe fn add_theme_override_submenu(
     parent: HMENU,
     base_id: usize,
@@ -15724,6 +15824,7 @@ unsafe fn append_clean_top_bar_quick_toggle(parent: HMENU, cfg: &AppConfig) {
     );
 }
 
+#[cfg(test)]
 unsafe fn append_dock_icon_size_submenu(parent: HMENU, cfg: &AppConfig) {
     let Ok(sub) = CreatePopupMenu() else {
         return;
@@ -15748,6 +15849,7 @@ unsafe fn append_dock_icon_size_submenu(parent: HMENU, cfg: &AppConfig) {
     let _ = AppendMenuW(parent, MF_POPUP, sub.0 as usize, PCWSTR(w.as_ptr()));
 }
 
+#[cfg(test)]
 unsafe fn append_widget_customize_submenu(
     parent: HMENU,
     widget: TaskbarWidgetId,
@@ -15925,6 +16027,7 @@ unsafe fn append_widget_customize_submenu(
     let _ = AppendMenuW(parent, MF_POPUP, sub.0 as usize, PCWSTR(w.as_ptr()));
 }
 
+#[cfg(test)]
 unsafe fn draw_start_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -16065,6 +16168,7 @@ unsafe fn draw_start_badge(
     }
 }
 
+#[cfg(test)]
 unsafe fn draw_trash_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -16134,6 +16238,7 @@ unsafe fn draw_trash_badge(
     }
 }
 
+#[cfg(test)]
 unsafe fn draw_studio_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -16195,6 +16300,7 @@ unsafe fn draw_studio_badge(
     rt.FillRoundedRectangle(&bar2, br);
 }
 
+#[cfg(test)]
 unsafe fn draw_fallback_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -16219,6 +16325,7 @@ unsafe fn draw_fallback_badge(
     rt.DrawRoundedRectangle(&rr, br, 1.0 * u, None);
 }
 
+#[cfg(test)]
 unsafe fn draw_search_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -16262,6 +16369,7 @@ unsafe fn draw_search_badge(
     );
 }
 
+#[cfg(test)]
 unsafe fn draw_taskview_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -16304,6 +16412,7 @@ unsafe fn draw_taskview_badge(
     rt.DrawRoundedRectangle(&front, br, 1.45 * u, None);
 }
 
+#[cfg(test)]
 unsafe fn draw_hidden_tray_chevron_badge(
     rt: &ID2D1DCRenderTarget,
     br: &ID2D1SolidColorBrush,
@@ -16365,6 +16474,7 @@ unsafe fn draw_hidden_tray_chevron_badge(
     rt.DrawLine(apex, p1, br, w_st, None);
 }
 
+#[cfg(test)]
 unsafe fn draw_d2d_arc(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -16433,6 +16543,7 @@ unsafe fn draw_d2d_arc(
     }
 }
 
+#[cfg(test)]
 unsafe fn draw_charge_bolt(
     rt: &ID2D1DCRenderTarget,
     cx: f32,
@@ -16451,6 +16562,7 @@ unsafe fn draw_charge_bolt(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 unsafe fn draw_tray_cluster(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -17374,6 +17486,7 @@ struct TrayClusterPoints {
     battery: Option<(f32, f32)>,
 }
 
+#[cfg(test)]
 fn tray_cluster_slot_span_cfg(
     is_vertical: bool,
     base_sz: f32,
@@ -17414,6 +17527,7 @@ fn tray_cluster_slot_span_cfg(
     }
 }
 
+#[cfg(test)]
 #[allow(dead_code)]
 fn tray_cluster_slot_span(
     is_vertical: bool,
@@ -17441,6 +17555,7 @@ fn tray_cluster_slot_span(
     }
 }
 
+#[cfg(test)]
 fn tray_cluster_item_centers(
     rect: D2D_RECT_F,
     is_vertical: bool,
