@@ -105,7 +105,7 @@ pub(crate) enum MenuBarPaneReleaseOutcome {
     ShowEmptyDockMenu(POINT),
     ToggleHiddenTrayOverflow {
         pane_hwnd: HWND,
-        bar_spec: super::TrayBarSpec,
+        bar_spec: super::types::TrayBarSpec,
     },
 }
 
