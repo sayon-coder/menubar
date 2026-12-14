@@ -279,7 +279,6 @@ use crate::taskbar_hide::{is_fullscreen_game_on_monitor};
 use crate::menu_bar_palette::effective_menu_bar_palette;
 use crate::theme::ThemePalette;
 
-pub const MAC_DOCK_WND_CLASS: PCWSTR = w!("AutumnMacDockWnd");
 
 const IDM_DOCK_SETTINGS: usize = 4113;
 const IDM_DOCK_TASKMGR: usize = 4116;
@@ -331,24 +330,11 @@ struct WinEntry {
 
 
 
-pub fn register_mac_dock_class(
-    hinst: HINSTANCE,
-    wnd_proc: unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
-) {
-    unsafe {
-        let mut wc = WNDCLASSEXW::default();
-        wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-        wc.lpfnWndProc = Some(wnd_proc);
-        wc.hInstance = hinst;
-        wc.hCursor = LoadCursorW(None, IDC_ARROW).unwrap_or_default();
-        wc.lpszClassName = MAC_DOCK_WND_CLASS;
-        let _ = RegisterClassExW(&wc);
-
-    }
-}
 
 
 mod types;
+mod window;
+pub use self::window::{register_mac_dock_class, MAC_DOCK_WND_CLASS};
 mod helpers;
 mod clock;
 use self::clock::{format_top_bar_clock, menu_bar_clock_font_px};
