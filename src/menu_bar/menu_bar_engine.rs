@@ -79,7 +79,9 @@ use super::{
     MacDockAction,
     send_win_chord,
 };
+use super::shared_graphics::SharedGraphicsContext;
 use super::top_bar_pane::{
+    TopBarPane,
     TopBarPaneHostCommand, TopBarPopoverClickRoute,
     TopBarPopoverHostCommand, TopBarRenderTarget, TopBarState,
 };
