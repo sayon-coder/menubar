@@ -5,7 +5,6 @@ use std::sync::{Mutex, OnceLock};
 
 use windows::core::{Interface, PCWSTR};
 use windows::Win32::Foundation::SIZE;
-use windows::Win32::Graphics::Direct2D::Common::D2D1_COLOR_F;
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HGDIOBJ,
@@ -25,17 +24,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::config::AppConfig;
-
-#[inline]
-pub fn rgb_to_d2d(rgb: (u8, u8, u8), alpha: f32) -> D2D1_COLOR_F {
-    D2D1_COLOR_F {
-        r: rgb.0 as f32 / 255.0,
-        g: rgb.1 as f32 / 255.0,
-        b: rgb.2 as f32 / 255.0,
-        a: alpha.clamp(0.0, 1.0),
-    }
-}
-
 #[inline]
 pub fn u32_to_rgb(c: u32) -> (u8, u8, u8) {
     (((c >> 16) & 0xFF) as u8, ((c >> 8) & 0xFF) as u8, (c & 0xFF) as u8)
@@ -288,16 +276,6 @@ pub enum ColorHarmonyMood {
 }
 
 impl ColorHarmonyMood {
-    #[inline]
-    pub fn label(self) -> &'static str {
-        match self {
-            ColorHarmonyMood::Monochrome => "Monochrome",
-            ColorHarmonyMood::Analogous => "Analogous",
-            ColorHarmonyMood::Complementary => "Complementary",
-            ColorHarmonyMood::Triadic => "Triadic",
-            ColorHarmonyMood::VibrantMulti => "Vibrant Multi",
-        }
-    }
 }
 
 /// Rich perceptual + spatial + visual-saliency wallpaper color profile extracted via 8-cluster
@@ -437,23 +415,6 @@ impl WallpaperColorProfile {
             (gt, gm, gb)
         }
     }
-
-    /// Concise scene classification label shown in Settings UI (e.g., `"Complementary • Warm"`).
-    pub fn mood_tag(self) -> String {
-        let tone = if self.harmony == ColorHarmonyMood::Monochrome {
-            if self.is_light_scene { "Light" } else { "Noir" }
-        } else if self.warmth >= 0.18 {
-            "Warm"
-        } else if self.warmth <= -0.18 {
-            "Cool"
-        } else if self.is_light_scene {
-            "Daylight"
-        } else {
-            "Balanced"
-        };
-        format!("{} • {}", self.harmony.label(), tone)
-    }
-
     pub fn lerp(self, target: Self, t: f32) -> Self {
         let k = t.clamp(0.0, 1.0);
         if k <= 0.0 {
@@ -1419,46 +1380,6 @@ impl ThemePalette {
             swatches,
         }
     }
-
-    #[inline]
-    pub fn accent_col(self, alpha: f32) -> D2D1_COLOR_F {
-        rgb_to_d2d(self.accent, alpha)
-    }
-
-    #[inline]
-    pub fn light_col(self, alpha: f32) -> D2D1_COLOR_F {
-        rgb_to_d2d(self.accent_light, alpha)
-    }
-
-    #[inline]
-    pub fn deep_col(self, alpha: f32) -> D2D1_COLOR_F {
-        rgb_to_d2d(self.accent_deep, alpha)
-    }
-
-    #[inline]
-    pub fn rim_col(self, alpha: f32) -> D2D1_COLOR_F {
-        rgb_to_d2d(self.rim, alpha)
-    }
-
-    #[inline]
-    pub fn text_col(self, alpha: f32) -> D2D1_COLOR_F {
-        rgb_to_d2d(self.text_primary, alpha)
-    }
-
-    #[inline]
-    pub fn muted_col(self, alpha: f32) -> D2D1_COLOR_F {
-        rgb_to_d2d(self.text_muted, alpha)
-    }
-
-    #[inline]
-    pub fn glass_top_col(self, alpha: f32) -> D2D1_COLOR_F {
-        rgb_to_d2d(self.glass_top, alpha)
-    }
-
-    #[inline]
-    pub fn glass_bot_col(self, alpha: f32) -> D2D1_COLOR_F {
-        rgb_to_d2d(self.glass_bot, alpha)
-    }
 }
 
 struct ExtractedState {
@@ -1555,14 +1476,6 @@ pub fn update_extracted_palette_from_bgra(source_key: &str, bgra: &[u8], w: u32,
     let mut guard = state_lock().lock().unwrap_or_else(|e| e.into_inner());
     guard.update(source_key, bgra, w, h, false)
 }
-
-/// Updates cached dynamic wallpaper palette from a playing live-video frame with temporal
-/// damping and scene-transition hysteresis so colors glide smoothly with zero flicker.
-pub fn update_extracted_live_frame_from_bgra(source_key: &str, bgra: &[u8], w: u32, h: u32) -> bool {
-    let mut guard = state_lock().lock().unwrap_or_else(|e| e.into_inner());
-    guard.update(source_key, bgra, w, h, true)
-}
-
 pub fn extracted_wallpaper_palette() -> Option<(String, ThemePalette)> {
     let guard = state_lock().lock().unwrap_or_else(|e| e.into_inner());
     guard.state.as_ref().map(|s| (s.source_key.clone(), s.palette))
@@ -2119,7 +2032,6 @@ mod tests {
         assert_ne!(top_gt, bot_gt, "Top and Bottom edge glass must reflect distinct spatial wallpaper zones");
         assert!(bot_gt.1 >= bot_gt.0 && bot_gt.1 >= bot_gt.2, "Bottom edge dark glass should reflect green grass tint, got {:?}", bot_gt);
         assert!(prof.dynamic_range > 0.20, "High-contrast scene should report real dynamic range");
-        assert!(!prof.mood_tag().is_empty());
     }
 
 
