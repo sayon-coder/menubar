@@ -54,7 +54,6 @@ use crate::config::{
 use crate::config::{MacDockEdge};
 pub use crate::config::{
     DockArtLayer,
-    DockIndicatorStyle,
     DockLayoutKind,
     DockShelfShape,
 };
@@ -1050,7 +1049,6 @@ fn native_fx_dock_spec(
         rim_inner: (255, 255, 255, 0.24),
         dot_active: accent,
         dot_glow: accent,
-        ambient_animated,
         light_mode_paper: false,
     }
 }
