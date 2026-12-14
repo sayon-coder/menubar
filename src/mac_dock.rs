@@ -453,8 +453,7 @@ impl MonitorBackdropPane {
 
 
 
-/// Shared Direct2D/DirectWrite/WIC resources used by the menu bar and the retained combined dock.
-/// MenuBarEngine owns the single context; the legacy dock borrows that same instance in combined mode.
+/// Shared Direct2D/DirectWrite/WIC resources owned by MenuBarEngine for the menu bar.
 mod shared_graphics;
 use self::shared_graphics::SharedGraphicsContext;
 
@@ -471,12 +470,6 @@ pub(crate) struct TrayAnimState {
     pub net_pulse_t: f32,
     pub net_signal_display: f32,
     pub net_signal_target: f32,
-    pub net_wave_phase: f32,
-
-    pub bat_display: f32,
-    pub bat_target: f32,
-    pub bat_pulse_t: f32,
-    pub bat_charge_phase: f32,
 }
 
 impl Default for TrayAnimState {
@@ -492,11 +485,6 @@ impl Default for TrayAnimState {
             net_pulse_t: 1.0,
             net_signal_display: 0.85,
             net_signal_target: 0.85,
-            net_wave_phase: 0.0,
-            bat_display: 1.0,
-            bat_target: 1.0,
-            bat_pulse_t: 1.0,
-            bat_charge_phase: 0.0,
         }
     }
 }
@@ -556,23 +544,6 @@ impl TrayAnimState {
         }
     }
 
-    pub fn seed_battery(&mut self, bat_pct: Option<u8>) {
-        let lvl = bat_pct
-            .map(|p| (p as f32 / 100.0).clamp(0.0, 1.0))
-            .unwrap_or(1.0);
-        self.bat_display = lvl;
-        self.bat_target = lvl;
-    }
-
-    pub fn on_battery_change(&mut self, bat_pct: Option<u8>, trigger_pulse: bool) {
-        self.bat_target = bat_pct
-            .map(|p| (p as f32 / 100.0).clamp(0.0, 1.0))
-            .unwrap_or(1.0);
-        if trigger_pulse {
-            self.bat_pulse_t = 0.0;
-        }
-    }
-
     pub fn update_audio_vu(&mut self, raw_bands: &[f32; 12]) {
         for g in 0..4 {
             let base = g * 3;
@@ -594,103 +565,10 @@ impl TrayAnimState {
         self.audio_vu.iter().any(|&v| v > 0.012)
     }
 
-    pub fn is_active(
-        &self,
-        cfg: &AppConfig,
-        muted: bool,
-        bat_charging: bool,
-        bat_low: bool,
-    ) -> bool {
-        let target_mute = if muted { 1.0 } else { 0.0 };
-        let transient = self.vol_pulse_t < 0.995
-            || self.vol_badge_ttl > 0.005
-            || (self.vol_display - self.vol_target).abs() > 0.004
-            || (self.mute_mix - target_mute).abs() > 0.004
-            || self.net_pulse_t < 0.995
-            || (self.net_signal_display - self.net_signal_target).abs() > 0.004
-            || self.bat_pulse_t < 0.995
-            || (self.bat_display - self.bat_target).abs() > 0.004;
-        if transient {
-            return true;
-        }
-        if cfg.w_tray.audio_style == TrayAudioMeterStyle::LiveVuEqualizer
-            && self.has_audio_vu_energy()
-        {
-            return true;
-        }
-        cfg.tb_ambient_anim
-            && cfg.w_tray.battery_style != TrayBatteryMeterStyle::Hidden
-            && (bat_charging || bat_low)
-    }
 
-    pub fn step(
-        &mut self,
-        dt_raw: f32,
-        muted: bool,
-        bat_charging: bool,
-        bat_low: bool,
-        allow_ambient: bool,
-    ) -> bool {
-        let dt = dt_raw.clamp(0.004, 0.06);
-        let lerp_fast = 1.0 - (-dt * 16.0).exp();
-        let lerp_med = 1.0 - (-dt * 10.0).exp();
-        let target_mute = if muted { 1.0 } else { 0.0 };
-        let mut changed = false;
-
-        let step_f = |cur: &mut f32, tgt: f32, k: f32| -> bool {
-            let diff = tgt - *cur;
-            if diff.abs() > 0.002 {
-                *cur += diff * k;
-                if (tgt - *cur).abs() <= 0.002 {
-                    *cur = tgt;
-                }
-                true
-            } else if (*cur - tgt).abs() > 0.0 {
-                *cur = tgt;
-                false
-            } else {
-                false
-            }
-        };
-
-        changed |= step_f(&mut self.vol_display, self.vol_target, lerp_fast);
-        changed |= step_f(&mut self.mute_mix, target_mute, lerp_fast);
-        changed |= step_f(&mut self.net_signal_display, self.net_signal_target, lerp_med);
-        changed |= step_f(&mut self.bat_display, self.bat_target, lerp_med);
-
-        if self.vol_pulse_t < 1.0 {
-            self.vol_pulse_t = (self.vol_pulse_t + dt * 2.15).min(1.0);
-            changed = true;
-        }
-        if self.vol_badge_ttl > 0.0 {
-            self.vol_badge_ttl = (self.vol_badge_ttl - dt).max(0.0);
-            changed = true;
-        }
-        if self.net_pulse_t < 1.0 {
-            self.net_pulse_t = (self.net_pulse_t + dt * 1.65).min(1.0);
-            self.net_wave_phase = (self.net_wave_phase + dt * 6.0) % 628.3185;
-            changed = true;
-        }
-        if self.bat_pulse_t < 1.0 {
-            self.bat_pulse_t = (self.bat_pulse_t + dt * 1.65).min(1.0);
-            changed = true;
-        }
-        if allow_ambient && (bat_charging || bat_low) {
-            self.bat_charge_phase = (self.bat_charge_phase + dt * 2.8) % 628.3185;
-            changed = true;
-        }
-        if self.has_audio_vu_energy() {
-            changed = true;
-        }
-        changed
-    }
 }
 
-/// Determines whether the bottom/side dock should run the continuous battery charging/low-battery
-/// ambient shimmer. Returns `(actively_charging, bat_low)`.
-/// Prevents 24/7 45-FPS idle dock repaints when:
-/// - The Clean & Minimal Top Bar owns the system tray (so no `TrayStatusCluster` is on the dock), OR
-/// - The laptop is sitting plugged in on AC at 99-100% full charge.
+
 fn format_top_bar_clock(cfg: &AppConfig) -> String {
     let st: SYSTEMTIME = unsafe { GetLocalTime() };
     let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -1890,13 +1768,6 @@ unsafe fn apply_dock_theme_to_tray_overflow(ov: HWND, _theme: crate::glass_menu:
     );
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct TrayCutoutWell {
-    pub left: f32,
-    pub top: f32,
-    pub right: f32,
-    pub bottom: f32,
-}
 
 #[link(name = "user32")]
 unsafe extern "system" {
@@ -1905,384 +1776,6 @@ unsafe extern "system" {
 
 const PW_RENDERFULLCONTENT_FLAG: u32 = 0x0000_0002;
 
-/// Computes tight local physical-pixel icon cutout wells inside `ov_rc` for each
-/// UIA-discovered native tray button rectangle. Sized tightly to Windows 11's 16x16
-/// logical px tray glyphs so dark native button padding never leaks around icons.
-#[cfg_attr(not(test), allow(dead_code))]
-#[cfg(test)]
-pub(crate) fn compute_tray_overflow_cutout_wells(
-    ov_rc: RECT,
-    btn_rects: &[RECT],
-    u: f32,
-) -> Vec<TrayCutoutWell> {
-    let ov_w = (ov_rc.right - ov_rc.left) as f32;
-    let ov_h = (ov_rc.bottom - ov_rc.top) as f32;
-    if ov_w < 16.0 || ov_h < 16.0 {
-        return Vec::new();
-    }
-    let scale = u.clamp(1.0, 4.0);
-    let mut wells: Vec<TrayCutoutWell> = Vec::with_capacity(btn_rects.len().min(32));
-    for &b in btn_rects {
-        if b.right <= b.left || b.bottom <= b.top {
-            continue;
-        }
-        if b.right <= ov_rc.left + 2
-            || b.left >= ov_rc.right - 2
-            || b.bottom <= ov_rc.top + 2
-            || b.top >= ov_rc.bottom - 2
-        {
-            continue;
-        }
-        let bw = (b.right - b.left) as f32;
-        let bh = (b.bottom - b.top) as f32;
-        if bw < 14.0 * scale || bh < 14.0 * scale || bw > 76.0 * scale || bh > 76.0 * scale {
-            continue;
-        }
-        let cx = ((b.left + b.right) as f32) * 0.5 - ov_rc.left as f32;
-        let cy = ((b.top + b.bottom) as f32) * 0.5 - ov_rc.top as f32;
-        if cx < 4.0 * scale || cx > ov_w - 4.0 * scale || cy < 4.0 * scale || cy > ov_h - 4.0 * scale {
-            continue;
-        }
-        let dup = wells.iter().any(|w| {
-            let wcx = (w.left + w.right) * 0.5;
-            let wcy = (w.top + w.bottom) * 0.5;
-            (cx - wcx).abs() < 10.0 * scale && (cy - wcy).abs() < 10.0 * scale
-        });
-        if dup {
-            continue;
-        }
-        // Windows 11 tray icons are 16x16 DIP centered inside ~40x40 DIP button cells.
-        // Fit tightly around the icon glyph (~18.5 DIP) so the native dark box stays covered.
-        let side = (18.5 * scale)
-            .clamp(16.0 * scale, 22.0 * scale)
-            .min((bw.min(bh) - 2.0 * scale).max(12.0 * scale));
-        let half = side * 0.5;
-        let left = (cx - half).max(2.0 * scale);
-        let top = (cy - half).max(2.0 * scale);
-        let right = (cx + half).min(ov_w - 2.0 * scale);
-        let bottom = (cy + half).min(ov_h - 2.0 * scale);
-        if right > left + 10.0 * scale && bottom > top + 10.0 * scale {
-            wells.push(TrayCutoutWell {
-                left,
-                top,
-                right,
-                bottom,
-            });
-        }
-    }
-    wells.sort_by_key(|w| (w.top.round() as i32, w.left.round() as i32));
-    wells
-}
-
-/// Renders premultiplied BGRA pixels for our front glass bar with icon-only transparent cutouts.
-/// When `captured_ov_bgra` contains a live `PrintWindow` capture of Explorer's overflow island,
-/// masks strictly around each icon's actual non-background glyph pixels so ZERO black/dark native
-/// background boxes appear around icons (and automatically dark-tints white-outline monochrome
-/// dark-mode tray icons when rendered on a light glass theme).
-#[cfg(test)]
-#[cfg_attr(not(test), allow(dead_code))]
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn render_tray_overflow_front_bits_with_capture(
-    bits: &mut [u8],
-    captured_ov_bgra: Option<&[u8]>,
-    w: i32,
-    h: i32,
-    wells: &[TrayCutoutWell],
-    bg: (u8, u8, u8),
-    rim: (u8, u8, u8),
-    is_light: bool,
-    u: f32,
-) {
-    if w <= 0 || h <= 0 || bits.len() < (w as usize) * (h as usize) * 4 {
-        return;
-    }
-    let scale = u.clamp(1.0, 4.0);
-    let wf = w as f32;
-    let hf = h as f32;
-    let outer_rad = (8.0 * scale).min(wf * 0.25).min(hf * 0.25);
-    let fill_a: f32 = if wells.is_empty() { 236.0 } else { 250.0 };
-    let rim_a: f32 = 228.0;
-    let well_rad_base = 3.5 * scale;
-    let px_count = (w as usize) * (h as usize);
-
-    // Optional per-pixel glyph mask derived from captured Explorer overflow surface:
-    // mask_cov[p] == 0   -> cover with our glass surface (100% hides native dark box)
-    // mask_cov[p] == 255 -> transparent hole showing live native icon pixel
-    // mono_ink[p] > 0    -> paint dark ink on light glass for dark-mode white monochrome icons
-    let mut mask_cov: Vec<u8> = Vec::new();
-    let mut mono_ink: Vec<u8> = Vec::new();
-    let mut pixel_masked_well = vec![false; wells.len()];
-
-    if let Some(cap) = captured_ov_bgra.filter(|c| c.len() >= px_count * 4) {
-        mask_cov.resize(px_count, 0);
-        mono_ink.resize(px_count, 0);
-        let sample_px = |sx: i32, sy: i32| -> (u8, u8, u8) {
-            let x = sx.clamp(0, w - 1);
-            let y = sy.clamp(0, h - 1);
-            let o = ((y * w + x) * 4) as usize;
-            (cap[o + 2], cap[o + 1], cap[o])
-        };
-        let min_fg_pixels = (5.0 * scale * scale).round().max(4.0) as usize;
-        let sample_half = (13.0 * scale).round() as i32;
-        let icon_half = (10.5 * scale).round() as i32;
-
-        for (wi, well) in wells.iter().enumerate() {
-            let cx = ((well.left + well.right) * 0.5).round() as i32;
-            let cy = ((well.top + well.bottom) * 0.5).round() as i32;
-            let sx0 = (cx - sample_half).max(1);
-            let sy0 = (cy - sample_half).max(1);
-            let sx1 = (cx + sample_half).min(w - 2);
-            let sy1 = (cy + sample_half).min(h - 2);
-            if sx1 <= sx0 + 4 || sy1 <= sy0 + 4 {
-                continue;
-            }
-            // Estimate native cell background RGB from the 4 outer corners around the 16x16 icon
-            let c0 = sample_px(sx0, sy0);
-            let c1 = sample_px(sx1, sy0);
-            let c2 = sample_px(sx0, sy1);
-            let c3 = sample_px(sx1, sy1);
-            let mut rs = [c0.0, c1.0, c2.0, c3.0];
-            let mut gs = [c0.1, c1.1, c2.1, c3.1];
-            let mut bs = [c0.2, c1.2, c2.2, c3.2];
-            rs.sort_unstable();
-            gs.sort_unstable();
-            bs.sort_unstable();
-            let nb = (
-                ((rs[1] as u16 + rs[2] as u16) / 2) as u8,
-                ((gs[1] as u16 + gs[2] as u16) / 2) as u8,
-                ((bs[1] as u16 + bs[2] as u16) / 2) as u8,
-            );
-            let nb_luma = rgb_luma(nb);
-
-            let ix0 = (cx - icon_half).max(1);
-            let iy0 = (cy - icon_half).max(1);
-            let ix1 = (cx + icon_half).min(w - 2);
-            let iy1 = (cy + icon_half).min(h - 2);
-
-            let mut fg_cnt = 0usize;
-            let mut fg_luma_sum = 0.0f32;
-            let mut fg_sat_sum = 0.0f32;
-            for py in iy0..=iy1 {
-                for px in ix0..=ix1 {
-                    let (r, g, b) = sample_px(px, py);
-                    let diff = r.abs_diff(nb.0).max(g.abs_diff(nb.1)).max(b.abs_diff(nb.2));
-                    if diff >= 18 {
-                        fg_cnt += 1;
-                        fg_luma_sum += rgb_luma((r, g, b));
-                        let cmax = r.max(g).max(b) as f32;
-                        let cmin = r.min(g).min(b) as f32;
-                        fg_sat_sum += (cmax - cmin) / 255.0;
-                    }
-                }
-            }
-            if fg_cnt < min_fg_pixels {
-                continue;
-            }
-            pixel_masked_well[wi] = true;
-            let avg_luma = fg_luma_sum / fg_cnt as f32;
-            let avg_sat = fg_sat_sum / fg_cnt as f32;
-            let is_white_mono_on_light =
-                is_light && nb_luma < 0.36 && avg_luma > 0.70 && avg_sat < 0.16;
-
-            for py in iy0..=iy1 {
-                for px in ix0..=ix1 {
-                    let (r, g, b) = sample_px(px, py);
-                    let diff = r.abs_diff(nb.0).max(g.abs_diff(nb.1)).max(b.abs_diff(nb.2));
-                    if diff < 12 {
-                        continue;
-                    }
-                    let idx = (py * w + px) as usize;
-                    if is_white_mono_on_light {
-                        let pl = rgb_luma((r, g, b));
-                        let strength = ((pl - nb_luma) / (1.0 - nb_luma).max(0.15)).clamp(0.0, 1.0);
-                        let ink = (strength * 245.0).round().clamp(0.0, 245.0) as u8;
-                        if ink > mono_ink[idx] {
-                            mono_ink[idx] = ink;
-                        }
-                    } else if diff >= 22 {
-                        mask_cov[idx] = 255;
-                    } else {
-                        let soft = (((diff - 12) as f32 / 10.0) * 255.0).round().clamp(0.0, 255.0) as u8;
-                        if soft > mask_cov[idx] {
-                            mask_cov[idx] = soft;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Precompute fallback geometric wells once (skip any well already cleanly pixel-masked)
-    struct PreWell {
-        l: f32,
-        t: f32,
-        r: f32,
-        b: f32,
-        rad: f32,
-        y_min: f32,
-        y_max: f32,
-    }
-    let pad = 1.5 * scale;
-    let fallback_wells: Vec<PreWell> = wells
-        .iter()
-        .enumerate()
-        .filter(|&(wi, _)| !pixel_masked_well[wi])
-        .map(|(_, well)| {
-            let wrad = well_rad_base
-                .min((well.right - well.left) * 0.28)
-                .min((well.bottom - well.top) * 0.28);
-            PreWell {
-                l: well.left,
-                t: well.top,
-                r: well.right,
-                b: well.bottom,
-                rad: wrad,
-                y_min: well.top - pad,
-                y_max: well.bottom + pad,
-            }
-        })
-        .collect();
-
-    #[inline]
-    fn rbox_sdf(px: f32, py: f32, l: f32, t: f32, r: f32, b: f32, rad: f32) -> f32 {
-        let cx = (l + r) * 0.5;
-        let cy = (t + b) * 0.5;
-        let hx = ((r - l) * 0.5 - rad).max(0.0);
-        let hy = ((b - t) * 0.5 - rad).max(0.0);
-        let qx = (px - cx).abs() - hx;
-        let qy = (py - cy).abs() - hy;
-        qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - rad
-    }
-
-    let has_pixel_mask = !mask_cov.is_empty();
-    let aa = 0.8 * scale;
-    let mut row_wells: Vec<usize> = Vec::with_capacity(fallback_wells.len());
-
-    for y in 0..h {
-        let py = y as f32 + 0.5;
-        let dy = (outer_rad - py).max(py - (hf - outer_rad)).max(0.0);
-        let grad_t = py / hf.max(1.0);
-        let sheen = 7.0 - 12.0 * grad_t;
-        let fb_r = (bg.0 as f32 + sheen).clamp(0.0, 255.0);
-        let fb_g = (bg.1 as f32 + sheen).clamp(0.0, 255.0);
-        let fb_b = (bg.2 as f32 + sheen * 1.05).clamp(0.0, 255.0);
-
-        row_wells.clear();
-        for (fi, fw) in fallback_wells.iter().enumerate() {
-            if py >= fw.y_min && py <= fw.y_max {
-                row_wells.push(fi);
-            }
-        }
-        let row_base = (y * w) as usize;
-
-        for x in 0..w {
-            let px = x as f32 + 0.5;
-            let dx = (outer_rad - px).max(px - (wf - outer_rad)).max(0.0);
-            let dist = dx.hypot(dy) - outer_rad;
-            let p_idx = row_base + x as usize;
-            let off = p_idx * 4;
-
-            if dist > 0.6 * scale {
-                bits[off] = 0;
-                bits[off + 1] = 0;
-                bits[off + 2] = 0;
-                bits[off + 3] = 0;
-                continue;
-            }
-
-            if has_pixel_mask {
-                let mcov = mask_cov[p_idx];
-                if mcov == 255 {
-                    bits[off] = 0;
-                    bits[off + 1] = 0;
-                    bits[off + 2] = 0;
-                    bits[off + 3] = 0;
-                    continue;
-                }
-                let mink = mono_ink[p_idx];
-                if mink > 0 {
-                    let outer_cov = ((0.6 * scale - dist) / (1.1 * scale)).clamp(0.0, 1.0);
-                    let t = mink as f32 / 255.0;
-                    let cr = fb_r * (1.0 - t) + 24.0 * t;
-                    let cg = fb_g * (1.0 - t) + 30.0 * t;
-                    let cb = fb_b * (1.0 - t) + 42.0 * t;
-                    let ca = fill_a * outer_cov;
-                    let af = (ca / 255.0).clamp(0.0, 1.0);
-                    bits[off] = (cb * af).round().clamp(0.0, 255.0) as u8;
-                    bits[off + 1] = (cg * af).round().clamp(0.0, 255.0) as u8;
-                    bits[off + 2] = (cr * af).round().clamp(0.0, 255.0) as u8;
-                    bits[off + 3] = ca.round().clamp(0.0, 255.0) as u8;
-                    continue;
-                }
-            }
-
-            // Fallback tight icon-only cutout when PrintWindow capture wasn't available for this cell
-            let mut min_wd = f32::MAX;
-            for &fi in &row_wells {
-                let fw = &fallback_wells[fi];
-                if px >= fw.l - pad && px <= fw.r + pad {
-                    let wd = rbox_sdf(px, py, fw.l, fw.t, fw.r, fw.b, fw.rad);
-                    if wd < min_wd {
-                        min_wd = wd;
-                    }
-                }
-            }
-
-            if min_wd <= -aa {
-                bits[off] = 0;
-                bits[off + 1] = 0;
-                bits[off + 2] = 0;
-                bits[off + 3] = 0;
-                continue;
-            }
-
-            let outer_cov = ((0.6 * scale - dist) / (1.1 * scale)).clamp(0.0, 1.0);
-            let rim_mix = if dist > -1.35 * scale {
-                ((dist + 1.35 * scale) / (1.35 * scale)).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let cr = fb_r + (rim.0 as f32 - fb_r) * rim_mix;
-            let cg = fb_g + (rim.1 as f32 - fb_g) * rim_mix;
-            let cb = fb_b + (rim.2 as f32 - fb_b) * rim_mix;
-            let mut ca = (fill_a + (rim_a - fill_a) * rim_mix) * outer_cov;
-
-            if has_pixel_mask {
-                let mcov = mask_cov[p_idx];
-                if mcov > 0 {
-                    ca *= 1.0 - (mcov as f32 / 255.0);
-                }
-            }
-            if min_wd < aa {
-                let hole_cov = ((min_wd + aa) / (2.0 * aa)).clamp(0.0, 1.0);
-                ca *= hole_cov;
-            }
-
-            let af = (ca / 255.0).clamp(0.0, 1.0);
-            bits[off] = (cb * af).round().clamp(0.0, 255.0) as u8;
-            bits[off + 1] = (cg * af).round().clamp(0.0, 255.0) as u8;
-            bits[off + 2] = (cr * af).round().clamp(0.0, 255.0) as u8;
-            bits[off + 3] = ca.round().clamp(0.0, 255.0) as u8;
-        }
-    }
-}
-
-/// Renders premultiplied BGRA pixels for our front glass bar with anti-aliased tight icon-only
-/// transparent cutouts (fallback entry point when no live `PrintWindow` capture is supplied).
-#[cfg_attr(not(test), allow(dead_code))]
-#[cfg(test)]
-pub(crate) fn render_tray_overflow_front_bits(
-    bits: &mut [u8],
-    w: i32,
-    h: i32,
-    wells: &[TrayCutoutWell],
-    bg: (u8, u8, u8),
-    rim: (u8, u8, u8),
-    is_light: bool,
-    u: f32,
-) {
-    render_tray_overflow_front_bits_with_capture(bits, None, w, h, wells, bg, rim, is_light, u);
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct TrayOverflowBtnInfo {
@@ -5336,74 +4829,40 @@ mod tests {
     }
 
     #[test]
-#[test]
 
 
     #[test]
-    fn reactive_tray_animations_all_styles_and_idle_settling() {
-        let mut cfg = AppConfig::default();
-        cfg.apply_taskbar_theme_preset(TaskbarTheme::RealisticWaterDock);
-        cfg.tb_ambient_anim = true;
-
+    fn tray_anim_state_tracks_live_volume_network_and_audio_data() {
         let mut anim = TrayAnimState::default();
         anim.seed_volume(70, false);
-        anim.seed_net(true, 90);
-        anim.seed_battery(Some(75));
-        assert!(
-            !anim.is_active(&cfg, false, false, false),
-            "Freshly seeded tray must be idle (0% CPU) with no spurious startup animation"
-        );
+        assert!((anim.vol_display - 0.70).abs() < 0.001);
+        assert!((anim.vol_target - 0.70).abs() < 0.001);
 
-        // 1. Reducing volume triggers directional -1 animation, smooth glide, and live badge
         anim.on_volume_change(70, 40, false, false, true);
         assert_eq!(anim.vol_dir, -1);
         assert_eq!(anim.vol_pulse_t, 0.0);
         assert!(anim.vol_badge_ttl > 1.0);
-        assert!(anim.is_active(&cfg, false, false, false));
-        let moved = anim.step(0.022, false, false, false, true);
-        assert!(moved);
-        assert!(anim.vol_display < 0.70 && anim.vol_display > 0.40);
-        assert!(anim.vol_pulse_t > 0.0 && anim.vol_pulse_t < 1.0);
 
-        // Increasing volume flips direction to +1; mute toggle sets direction to 0
         anim.on_volume_change(40, 82, false, false, true);
         assert_eq!(anim.vol_dir, 1);
         anim.on_volume_change(82, 82, false, true, true);
         assert_eq!(anim.vol_dir, 0);
-        assert!(anim.is_active(&cfg, true, false, false));
 
-        // 2. Network & Battery transitions trigger ripples and settle back to exact idle
+        anim.seed_net(true, 90);
+        assert!((anim.net_signal_display - 0.90).abs() < 0.001);
         anim.on_net_change(false, 0, true);
+        assert_eq!(anim.net_signal_target, 0.0);
         assert_eq!(anim.net_pulse_t, 0.0);
-        anim.on_battery_change(Some(74), true);
-        assert_eq!(anim.bat_pulse_t, 0.0);
 
-        // Run ~2.5s of frames (at 45 FPS = 0.022s) -> all transients settle cleanly to 0% idle
-        for _ in 0..120 {
-            anim.step(0.022, true, false, false, true);
-        }
-        assert!(
-            !anim.is_active(&cfg, true, false, false),
-            "Settled tray must drop back to idle once transient volume/net/bat pulses finish"
-        );
-
-        // Charging and low-battery states keep gentle ambient shimmer active when enabled
-        assert!(anim.is_active(&cfg, false, true, false));
-        assert!(anim.is_active(&cfg, false, false, true));
-        // LiveVuEqualizer wakes up on real audio bands and settles when audio stops
-        cfg.w_tray.audio_style = TrayAudioMeterStyle::LiveVuEqualizer;
         anim.update_audio_vu(&[0.8; 12]);
-        assert!(anim.is_active(&cfg, false, false, false));
+        assert!(anim.has_audio_vu_energy());
         for _ in 0..25 {
             anim.update_audio_vu(&[0.0; 12]);
         }
         assert!(!anim.has_audio_vu_energy());
-
-        // Rendering is covered by the dedicated standalone top-bar/Control Center test below.
     }
 
     #[test]
-#[test]
     fn menu_bar_edition_defaults_and_popover_geometry() {
         let cfg = AppConfig::default();
         assert!(cfg.menu_bar_only, "The standalone edition must keep the bottom dock disabled");
@@ -5595,7 +5054,6 @@ mod tests {
         assert_eq!(engine.fallback_full_sync_interval(), Duration::from_secs(4));
     }
     #[test]
-#[test]
     
 
     #[test]
@@ -5643,7 +5101,6 @@ mod tests {
         assert_eq!(loaded.clean_top_bar_edge, CleanTopBarEdge::BottomStacked);
     }
     #[test]
-#[test]
     fn menu_bar_edition_reserves_only_the_top_bar() {
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
@@ -5660,7 +5117,6 @@ mod tests {
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
     }
     #[test]
-#[test]
 
 
     #[test]
@@ -5682,11 +5138,9 @@ mod tests {
         assert!((24..=42).contains(&reserves[0].2));
     }
     #[test]
-#[test]
 
 
     #[test]
-#[test]
     fn overflow_popup_theme_tracks_dock_surface_color() {
         let mut dark_cfg = AppConfig::default();
         dark_cfg.w_shelf.custom_bg_rgb = Some(0x142A1C);
@@ -5749,90 +5203,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn tray_overflow_front_cutout_wells_and_live_transparent_holes() {
-        let ov_rc = RECT {
-            left: 1000,
-            top: 900,
-            right: 1220, // 220px wide (5 columns * 40px + 10px margin each side)
-            bottom: 1000, // 100px tall (2 rows * 40px + 10px margin each side)
-        };
-        let mut btn_rects = Vec::new();
-        // Add container noise + offscreen noise + duplicate inner child that must be ignored
-        btn_rects.push(ov_rc);
-        btn_rects.push(RECT { left: 950, top: 910, right: 990, bottom: 950 });
-        for idx in 0..9 {
-            let col = idx % 5;
-            let row = idx / 5;
-            let l = 1010 + col * 40;
-            let t = 910 + row * 40;
-            btn_rects.push(RECT {
-                left: l,
-                top: t,
-                right: l + 40,
-                bottom: t + 40,
-            });
-        }
-        // Nested child duplicate inside icon 0
-        btn_rects.push(RECT {
-            left: 1014,
-            top: 914,
-            right: 1046,
-            bottom: 946,
-        });
 
-        let wells = compute_tray_overflow_cutout_wells(ov_rc, &btn_rects, 1.0);
-        assert_eq!(wells.len(), 9, "Must produce 9 unique icon cutout wells");
-        assert!(wells[0].left >= 12.0 && wells[0].right <= 48.0);
-        assert!((wells[0].right - wells[0].left - (wells[0].bottom - wells[0].top)).abs() < 0.5);
-
-        let w = ov_rc.right - ov_rc.left;
-        let h = ov_rc.bottom - ov_rc.top;
-        let mut bits = vec![0u8; (w as usize) * (h as usize) * 4];
-        render_tray_overflow_front_bits(
-            &mut bits,
-            w,
-            h,
-            &wells,
-            (238, 244, 252),
-            (180, 198, 224),
-            true,
-            1.0,
-        );
-
-        let px_alpha = |x: i32, y: i32| -> u8 {
-            bits[((y * w + x) * 4 + 3) as usize]
-        };
-
-        // Center of every live cutout well must be 100% transparent (alpha == 0)
-        for (idx, well) in wells.iter().enumerate() {
-            let cx = ((well.left + well.right) * 0.5).round() as i32;
-            let cy = ((well.top + well.bottom) * 0.5).round() as i32;
-            assert_eq!(
-                px_alpha(cx, cy),
-                0,
-                "Center of live icon well {} ({}, {}) must be transparent",
-                idx,
-                cx,
-                cy
-            );
-        }
-
-        // Divider between icon 0 and icon 1 (`x = 50, y = 30`) and unused 10th slot (`x = 190, y = 70`)
-        // must be cleanly covered by our front glass bar (high opacity!)
-        assert!(
-            px_alpha(50, 30) >= 220,
-            "Divider between icon wells must be opaque glass (got {})",
-            px_alpha(50, 30)
-        );
-        assert!(
-            px_alpha(190, 70) >= 220,
-            "Unused trailing empty slot must be cleanly covered by front bar (got {})",
-            px_alpha(190, 70)
-        );
-        // Outer rounded corner pixel (0, 0) must stay transparent
-        assert_eq!(px_alpha(0, 0), 0);
-    }
 
     #[test]
     fn tray_overflow_fade_sync_and_instant_dismiss_on_menu_or_unload() {
@@ -5856,71 +5227,7 @@ mod tests {
         assert!(should_hide_tray_overflow_overlay(false, true, false, 1, false, 0, true, 500));
     }
 
-    #[test]
-    fn tray_overflow_pixel_capture_eliminates_dark_box_and_tints_white_mono_icons() {
-        let w = 100;
-        let h = 60;
-        let ov_rc = RECT { left: 0, top: 0, right: w, bottom: h };
-        let btns = [
-            RECT { left: 10, top: 10, right: 50, bottom: 50 }, // cell 0: colorful blue icon
-            RECT { left: 50, top: 10, right: 90, bottom: 50 }, // cell 1: white monochrome icon
-        ];
-        let wells = compute_tray_overflow_cutout_wells(ov_rc, &btns, 1.0);
-        assert_eq!(wells.len(), 2);
-        // Tight icon-only fallback width (~18.5px, NOT ~32px black box)
-        assert!((wells[0].right - wells[0].left) <= 22.0);
 
-        // Build synthetic dark-mode Explorer capture (#242424 native background)
-        let mut cap = vec![0u8; (w * h * 4) as usize];
-        for p in cap.chunks_exact_mut(4) {
-            p[0] = 36;
-            p[1] = 36;
-            p[2] = 36;
-            p[3] = 255;
-        }
-        // Cell 0 center (30,30): 8x8 blue Bluetooth icon
-        for y in 26..34 {
-            for x in 26..34 {
-                let o = ((y * w + x) * 4) as usize;
-                cap[o] = 240;
-                cap[o + 1] = 120;
-                cap[o + 2] = 20;
-            }
-        }
-        // Cell 1 center (70,30): 8x8 white monochrome USB icon
-        for y in 26..34 {
-            for x in 66..74 {
-                let o = ((y * w + x) * 4) as usize;
-                cap[o] = 245;
-                cap[o + 1] = 245;
-                cap[o + 2] = 245;
-            }
-        }
-
-        let mut out = vec![0u8; (w * h * 4) as usize];
-        render_tray_overflow_front_bits_with_capture(
-            &mut out,
-            Some(&cap),
-            w,
-            h,
-            &wells,
-            (244, 247, 252),
-            (196, 206, 224),
-            true,
-            1.0,
-        );
-        let px = |x: i32, y: i32| -> (u8, u8, u8, u8) {
-            let o = ((y * w + x) * 4) as usize;
-            (out[o + 2], out[o + 1], out[o], out[o + 3])
-        };
-        // Cell 0 dark padding right beside icon (x=21, y=30) MUST be covered by white glass (NOT transparent black box!)
-        assert!(px(21, 30).3 >= 230, "Dark cell padding around icon must be covered by glass");
-        // Cell 0 colorful icon center (x=30, y=30) MUST be transparent so live icon shines through
-        assert_eq!(px(30, 30).3, 0, "Colorful icon glyph must punch transparent hole");
-        // Cell 1 white monochrome icon on light glass MUST be tinted dark ink on our front surface
-        let (mr, mg, mb, ma) = px(70, 30);
-        assert!(ma >= 220 && mr < 90 && mg < 90 && mb < 100, "White mono icon on light glass must render crisp dark ink");
-    }
 
     #[test]
     fn secondary_hidden_bar_layout_sits_2px_from_shelf_and_scales_with_dock() {
