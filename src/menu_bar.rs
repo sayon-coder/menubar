@@ -280,36 +280,9 @@ use crate::menu_bar_palette::effective_menu_bar_palette;
 use crate::theme::ThemePalette;
 
 
-const IDM_DOCK_SETTINGS: usize = 4113;
-const IDM_DOCK_TASKMGR: usize = 4116;
-const IDM_DOCK_SHOW_DESKTOP: usize = 4117;
-const IDM_DOCK_EXPLORER: usize = 4118;
-const IDM_CLEAN_TOPBAR_TOGGLE: usize = 4170;
-const IDM_CLEAN_TOPBAR_TOP: usize = 4171;
-const IDM_CLEAN_TOPBAR_BOT: usize = 4172;
-const IDM_CLEAN_TOPBAR_AUTO: usize = 4173;
-const IDM_CLEAN_TOPBAR_FULL: usize = 4174;
-const IDM_CLEAN_TOPBAR_FLOAT: usize = 4175;
-const IDM_CLEAN_TOPBAR_DESK_ONLY: usize = 4176;
-const IDM_CLEAN_TOPBAR_STACKED: usize = 4177;
-
-const IDM_WINX_APPS: usize = 4140;
-const IDM_WINX_POWER: usize = 4141;
-const IDM_WINX_EVENTVWR: usize = 4142;
-const IDM_WINX_SYSTEM: usize = 4143;
-const IDM_WINX_DEVMGMT: usize = 4144;
-const IDM_WINX_NETWORK: usize = 4145;
-const IDM_WINX_DISKMGMT: usize = 4146;
-const IDM_WINX_COMPMGMT: usize = 4147;
-const IDM_WINX_TERMINAL: usize = 4148;
-const IDM_WINX_TERMINAL_ADMIN: usize = 4149;
-const IDM_WINX_SETTINGS: usize = 4150;
-const IDM_WINX_SEARCH: usize = 4151;
-const IDM_WINX_RUN: usize = 4152;
-const IDM_WINX_LOCK: usize = 4153;
 
 
-// Phase 6: Modular Per-Widget Context Menu Command IDs (4500..4799)
+
 
 
 
@@ -333,6 +306,7 @@ struct WinEntry {
 
 
 mod types;
+mod menu_commands;
 mod tray_state;
 use self::tray_state::{TRAY_OVERFLOW_ACTIVE, TRAY_OVERFLOW_SUMMONING};
 pub use self::tray_state::is_tray_overflow_active;
@@ -720,35 +694,6 @@ fn should_dismiss_overflow_on_esc(
     esc_suppressed: bool,
 ) -> bool {
     !popup_open && !esc_suppressed && esc_down && !esc_was_down
-}
-
-unsafe fn force_foreground_for_menu(hwnd: HWND) -> HWND {
-    let prev_fg = GetForegroundWindow();
-    let _ = AllowSetForegroundWindow(ASFW_ANY);
-    if !SetForegroundWindow(hwnd).as_bool() && !prev_fg.0.is_null() {
-        let fg_tid = GetWindowThreadProcessId(prev_fg, None);
-        let cur_tid = GetCurrentThreadId();
-        if fg_tid != 0 && cur_tid != 0 && fg_tid != cur_tid {
-            let _ = AttachThreadInput(cur_tid, fg_tid, true);
-            let _ = SetForegroundWindow(hwnd);
-            let _ = AttachThreadInput(cur_tid, fg_tid, false);
-        }
-    }
-    prev_fg
-}
-
-unsafe fn restore_prev_fg(dock_hwnd: HWND, prev_fg: HWND) {
-    if !prev_fg.0.is_null() && prev_fg != dock_hwnd && IsWindow(Some(prev_fg)).as_bool() {
-        let fg_tid = GetWindowThreadProcessId(prev_fg, None);
-        let cur_tid = GetCurrentThreadId();
-        if fg_tid != 0 && cur_tid != 0 && fg_tid != cur_tid {
-            let _ = AttachThreadInput(cur_tid, fg_tid, true);
-            let _ = SetForegroundWindow(prev_fg);
-            let _ = AttachThreadInput(cur_tid, fg_tid, false);
-        } else {
-            let _ = SetForegroundWindow(prev_fg);
-        }
-    }
 }
 
 unsafe fn is_hwnd_cloaked(hw: HWND) -> bool {
@@ -4266,84 +4211,6 @@ pub(crate) fn compute_dock_glass_menu_theme(cfg: &AppConfig) -> crate::glass_men
         font_size_px,
     }
 }
-
-unsafe fn run_as_admin(target: &str) {
-    let verb = to_wide("runas");
-    let file = to_wide(target);
-    let _ = ShellExecuteW(
-        None,
-        PCWSTR(verb.as_ptr()),
-        PCWSTR(file.as_ptr()),
-        PCWSTR::null(),
-        PCWSTR::null(),
-        SW_SHOWNORMAL,
-    );
-}
-
-unsafe fn add_menu_item(hmenu: HMENU, id: usize, label: &str) {
-    let w = to_wide(label);
-    let _ = AppendMenuW(hmenu, MF_STRING, id, PCWSTR(w.as_ptr()));
-}
-
-unsafe fn add_checked_item(hmenu: HMENU, id: usize, label: &str, checked: bool) {
-    add_menu_item(hmenu, id, label);
-    let _ = CheckMenuItem(
-        hmenu,
-        id as u32,
-        MF_BYCOMMAND.0 | if checked { MF_CHECKED.0 } else { MF_UNCHECKED.0 },
-    );
-}
-
-
-
-
-
-unsafe fn append_clean_top_bar_quick_toggle(parent: HMENU, cfg: &AppConfig) {
-    if !cfg.mac_dock_enabled {
-        return;
-    }
-    add_menu_item(
-        parent,
-        IDM_CLEAN_TOPBAR_TOGGLE,
-        if cfg.clean_top_bar_enabled {
-            "Hide Top Bar (Dock Only)"
-        } else {
-            "Show Top Bar"
-        },
-    );
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 #[cfg(test)]
 mod tests {
