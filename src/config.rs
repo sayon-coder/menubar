@@ -162,44 +162,6 @@ pub enum TaskbarVizStyle {
 }
 
 impl TaskbarVizStyle {
- 12] = [
-        TaskbarVizStyle::Off,
-        TaskbarVizStyle::EqualizerBars,
-        TaskbarVizStyle::AuroraWave,
-        TaskbarVizStyle::EdgePulse,
-        TaskbarVizStyle::AmbientGlow,
-        TaskbarVizStyle::AuroraFlow,
-        TaskbarVizStyle::HoverSnow,
-        TaskbarVizStyle::HoverFire,
-        TaskbarVizStyle::HoverWater,
-        TaskbarVizStyle::HoverSakura,
-        TaskbarVizStyle::HoverCosmic,
-        TaskbarVizStyle::HoverPlasma,
-    ];
-
- 12] = [
-        TaskbarVizStyle::Off,
-        TaskbarVizStyle::HoverMacWave,
-        TaskbarVizStyle::HoverMercury,
-        TaskbarVizStyle::HoverHydroBubbles,
-        TaskbarVizStyle::HoverQuantum,
-        TaskbarVizStyle::HoverBiolum,
-        TaskbarVizStyle::HoverSynthGrid,
-        TaskbarVizStyle::CyberScan,
-        TaskbarVizStyle::EmberDrift,
-        TaskbarVizStyle::ChromeSweep,
-        TaskbarVizStyle::StarlightPulse,
-        TaskbarVizStyle::AuroraFlow,
-    ];
- 7] = [
-        TaskbarVizStyle::Off,
-        TaskbarVizStyle::HoverSnow,
-        TaskbarVizStyle::HoverFire,
-        TaskbarVizStyle::HoverWater,
-        TaskbarVizStyle::HoverSakura,
-        TaskbarVizStyle::HoverCosmic,
-        TaskbarVizStyle::HoverPlasma,
-    ];
     pub fn as_str(self) -> &'static str {
         match self {
             TaskbarVizStyle::Off => "off",
@@ -292,17 +254,6 @@ pub enum VizColorMode {
 }
 
 impl VizColorMode {
- 8] = [
-        (0x00E8FF, "Cyber Cyan"),
-        (0xFF38A8, "Synth Magenta"),
-        (0x8CFF3A, "Electric Lime"),
-        (0x7A86FF, "Vivid Indigo"),
-        (0xFF7A28, "Solar Orange"),
-        (0x34E86C, "Studio Emerald"),
-        (0xFF3B5C, "Crimson Laser"),
-        (0xE8F6FF, "Frost Ice"),
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             VizColorMode::ThemeNative => "native",
@@ -2081,14 +2032,6 @@ pub enum DockIdleAnim {
 }
 
 impl DockIdleAnim {
- 5] = [
-        DockIdleAnim::ThemeDefault,
-        DockIdleAnim::BreathingGlow,
-        DockIdleAnim::FloatingWave,
-        DockIdleAnim::AuroraSweep,
-        DockIdleAnim::Off,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             Self::ThemeDefault => "theme_default",
@@ -2121,15 +2064,6 @@ pub enum DockLayoutKind {
 }
 
 impl DockLayoutKind {
- 6] = [
-        DockLayoutKind::FishEyeShelf,
-        DockLayoutKind::MultiIslandBar,
-        DockLayoutKind::FullEdgeTaskbar,
-        DockLayoutKind::IndependentOrbs,
-        DockLayoutKind::InlineMorphRail,
-        DockLayoutKind::HudConsoleDeck,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockLayoutKind::FishEyeShelf => "fisheye",
@@ -2175,13 +2109,6 @@ pub enum DockShelfShape {
 }
 
 impl DockShelfShape {
- 4] = [
-        DockShelfShape::Pill,
-        DockShelfShape::Chamfer,
-        DockShelfShape::Tile,
-        DockShelfShape::FloatingZero,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockShelfShape::Pill => "pill",
@@ -2226,18 +2153,6 @@ pub enum DockIndicatorStyle {
 }
 
 impl DockIndicatorStyle {
- 9] = [
-        DockIndicatorStyle::CircleDot,
-        DockIndicatorStyle::PillBar,
-        DockIndicatorStyle::AquaOrb,
-        DockIndicatorStyle::Diamond,
-        DockIndicatorStyle::SquareStamp,
-        DockIndicatorStyle::PhosphorCaret,
-        DockIndicatorStyle::Star4,
-        DockIndicatorStyle::EmberSpark,
-        DockIndicatorStyle::GeometricMixed,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockIndicatorStyle::CircleDot => "circle",
@@ -2334,52 +2249,6 @@ pub enum DockArtLayer {
 }
 
 impl DockArtLayer {
- 43] = [
-        DockArtLayer::TourbillonNoir,
-        DockArtLayer::KyotoHinokiRail,
-        DockArtLayer::OrbitalTelemetryDeck,
-        DockArtLayer::LiquidGlassRefract,
-        DockArtLayer::CleanFrost,
-        DockArtLayer::LuminosityBloom,
-        DockArtLayer::CrystalWater,
-        DockArtLayer::RainWindowGlass,
-        DockArtLayer::BrushedTitanium,
-        DockArtLayer::OiledWalnutWood,
-        DockArtLayer::AbyssalTrench,
-        DockArtLayer::GlacierCrystalIce,
-        DockArtLayer::SaddleLeather,
-        DockArtLayer::ForestSunbeams,
-        DockArtLayer::CarbonWeave,
-        DockArtLayer::GoldenHourHorizon,
-        DockArtLayer::ZenCalmMist,
-        DockArtLayer::VacuumTubeHiFi,
-        DockArtLayer::SwissGuilloche,
-        DockArtLayer::CassetteDeck1984,
-        DockArtLayer::OceanTideFoam,
-        DockArtLayer::TranquilKoiPond,
-        DockArtLayer::CarraraMarble,
-        DockArtLayer::WarmLinenDusk,
-        DockArtLayer::Quartz,
-        DockArtLayer::CyberHud,
-        DockArtLayer::IslandTelemetry,
-        DockArtLayer::AquaReflect,
-        DockArtLayer::GhostAura,
-        DockArtLayer::AuroraSilk,
-        DockArtLayer::SlateTiles,
-        DockArtLayer::KumikoLattice,
-        DockArtLayer::LiquidChrome,
-        DockArtLayer::SakuraPetals,
-        DockArtLayer::AstrolabeTicks,
-        DockArtLayer::VaporGrid,
-        DockArtLayer::PaperHalftone,
-        DockArtLayer::BiolumTendrils,
-        DockArtLayer::PhosphorCrt,
-        DockArtLayer::PrismSpectral,
-        DockArtLayer::ObsidianMagma,
-        DockArtLayer::BauhausPrimary,
-        DockArtLayer::StarfieldWarp,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockArtLayer::Quartz => "quartz",
@@ -2489,16 +2358,6 @@ pub enum DockSlotCardStyle {
 }
 
 impl DockSlotCardStyle {
- 7] = [
-        DockSlotCardStyle::InheritTheme,
-        DockSlotCardStyle::MatchDockIcons,
-        DockSlotCardStyle::GlassPill,
-        DockSlotCardStyle::ChamferOctagon,
-        DockSlotCardStyle::FloatingOrb,
-        DockSlotCardStyle::FlatTile,
-        DockSlotCardStyle::MinimalNone,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockSlotCardStyle::InheritTheme => "inherit",
@@ -2549,14 +2408,6 @@ pub enum DockRunningLabelMode {
 }
 
 impl DockRunningLabelMode {
- 5] = [
-        DockRunningLabelMode::InheritTheme,
-        DockRunningLabelMode::IconOnly,
-        DockRunningLabelMode::ActiveAppOnly,
-        DockRunningLabelMode::AllRunningApps,
-        DockRunningLabelMode::HoverExpandMorph,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockRunningLabelMode::InheritTheme => "inherit",
@@ -2599,14 +2450,6 @@ pub enum DockDividerStyle {
 }
 
 impl DockDividerStyle {
- 5] = [
-        DockDividerStyle::InheritTheme,
-        DockDividerStyle::ThinLine,
-        DockDividerStyle::CyberNotch,
-        DockDividerStyle::GlowingDiamond,
-        DockDividerStyle::BlankGap,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockDividerStyle::InheritTheme => "inherit",
@@ -2651,16 +2494,6 @@ pub enum DockClockEngine {
 }
 
 impl DockClockEngine {
- 7] = [
-        DockClockEngine::InheritTheme,
-        DockClockEngine::StackedDigital,
-        DockClockEngine::SingleLinePill,
-        DockClockEngine::NixieTubeGlow,
-        DockClockEngine::AnalogChronograph,
-        DockClockEngine::TerminalMatrix,
-        DockClockEngine::BinaryMatrix,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockClockEngine::InheritTheme => "inherit",
@@ -2707,12 +2540,6 @@ pub enum DockClockWheelAction {
 }
 
 impl DockClockWheelAction {
- 3] = [
-        DockClockWheelAction::AdjustVolume,
-        DockClockWheelAction::CycleTimezoneOffset,
-        DockClockWheelAction::None,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockClockWheelAction::AdjustVolume => "volume",
@@ -2748,13 +2575,6 @@ pub enum TrayAudioMeterStyle {
 }
 
 impl TrayAudioMeterStyle {
- 4] = [
-        TrayAudioMeterStyle::SpeakerGlyph,
-        TrayAudioMeterStyle::LiveVuEqualizer,
-        TrayAudioMeterStyle::VolumePercentText,
-        TrayAudioMeterStyle::RadialArc,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             TrayAudioMeterStyle::SpeakerGlyph => "speaker",
@@ -2793,13 +2613,6 @@ pub enum TrayBatteryMeterStyle {
 }
 
 impl TrayBatteryMeterStyle {
- 4] = [
-        TrayBatteryMeterStyle::HorizontalCell,
-        TrayBatteryMeterStyle::RadialRingGauge,
-        TrayBatteryMeterStyle::PercentOnly,
-        TrayBatteryMeterStyle::Hidden,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             TrayBatteryMeterStyle::HorizontalCell => "cell",
@@ -2838,13 +2651,6 @@ pub enum TrayNetMeterStyle {
 }
 
 impl TrayNetMeterStyle {
- 4] = [
-        TrayNetMeterStyle::SignalBars,
-        TrayNetMeterStyle::LiveThroughputText,
-        TrayNetMeterStyle::MinimalDot,
-        TrayNetMeterStyle::Hidden,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             TrayNetMeterStyle::SignalBars => "bars",
@@ -2882,12 +2688,6 @@ pub enum HudWingMode {
 }
 
 impl HudWingMode {
- 3] = [
-        HudWingMode::InheritTheme,
-        HudWingMode::AlwaysEnabled,
-        HudWingMode::Hidden,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             HudWingMode::InheritTheme => "inherit",
@@ -2913,13 +2713,6 @@ pub enum HudWingShape {
 }
 
 impl HudWingShape {
- 4] = [
-        HudWingShape::InheritTheme,
-        HudWingShape::ChamferTech,
-        HudWingShape::RoundedCapsule,
-        HudWingShape::MinimalUnderline,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             HudWingShape::InheritTheme => "inherit",
@@ -2957,12 +2750,6 @@ pub enum HudTelemetryContent {
 }
 
 impl HudTelemetryContent {
- 3] = [
-        HudTelemetryContent::ActiveWindowTitle,
-        HudTelemetryContent::TitleAndCpuRam,
-        HudTelemetryContent::TitleAndMediaTrack,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             HudTelemetryContent::ActiveWindowTitle => "title",
@@ -2999,14 +2786,6 @@ pub enum StartBadgeStyle {
 }
 
 impl StartBadgeStyle {
- 5] = [
-        StartBadgeStyle::InheritTheme,
-        StartBadgeStyle::Windows11Grid,
-        StartBadgeStyle::CyberHexCore,
-        StartBadgeStyle::TerminalPrompt,
-        StartBadgeStyle::AquaOrb,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             StartBadgeStyle::InheritTheme => "inherit",
@@ -3068,9 +2847,6 @@ impl Default for DockShelfFrameConfig {
     }
 }
 
-impl DockShelfFrameConfig {
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DockAppWidgetConfig {
     pub theme_override: Option<TaskbarTheme>,
@@ -3125,9 +2901,6 @@ impl Default for DockAppWidgetConfig {
     }
 }
 
-impl DockAppWidgetConfig {
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DockClockWidgetConfig {
     pub theme_override: Option<TaskbarTheme>,
@@ -3166,9 +2939,6 @@ impl Default for DockClockWidgetConfig {
             wheel_action: DockClockWheelAction::AdjustVolume,
         }
     }
-}
-
-impl DockClockWidgetConfig {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3250,9 +3020,6 @@ impl Default for DockHudWidgetConfig {
     }
 }
 
-impl DockHudWidgetConfig {
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DockUtilityWidgetConfig {
     pub theme_override: Option<TaskbarTheme>,
@@ -3282,9 +3049,6 @@ impl Default for DockUtilityWidgetConfig {
             show_desktop_sliver: true,
         }
     }
-}
-
-impl DockUtilityWidgetConfig {
 }
 
 impl Default for AppConfig {
