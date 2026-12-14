@@ -824,6 +824,16 @@ fn format_top_bar_clock(cfg: &AppConfig) -> String {
     }
 }
 
+
+/// Resolves the menu bar clock's font size from its persisted scale and the monitor DPI.
+pub(crate) fn menu_bar_clock_font_px(cfg: &AppConfig, dpi_u: f32) -> f32 {
+    let icon_scale = (cfg.mac_dock_icon_size.clamp(24, 96) as f32 / 36.0).clamp(0.75, 2.25);
+    let base_pt = 11.5
+        * icon_scale
+        * (cfg.w_clock.font_scale_pct.clamp(75, 135) as f32 / 100.0);
+    (base_pt * dpi_u).clamp(8.5, 42.0)
+}
+
 /// Collects strictly bounded screen-space Windows 11 DWM Acrylic/Blur backdrop rectangles for
 /// ANY Super-Taskbar / Virtual Dock theme when `SurfaceMode::Blur` or `SurfaceMode::Acrylic` is
 /// selected (inset by 2px so native `DWMWCP_ROUND` sits 100% inside the anti-aliased rim,
