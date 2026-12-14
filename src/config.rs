@@ -3945,7 +3945,7 @@ impl AppConfig {
             // after settings changes, so the bottom dock remains disabled.
             self.dock_bar_enabled = false;
             self.clean_top_bar_enabled = false;
-            }
+        }
     }
 
     /// Resets dock size, label font, glass opacity, Top Bar defaults, and module overrides back to
