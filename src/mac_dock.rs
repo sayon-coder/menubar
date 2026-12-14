@@ -14932,6 +14932,7 @@ fn format_lang_tag_from_lcid(lang_id: u32) -> (String, String, String) {
     ("ENG".to_string(), "US".to_string(), "ENG (US) — English (United States)".to_string())
 }
 
+#[cfg(test)]
 fn query_active_hkl_for_window(
     panes: &[DockMonitorPane],
     top_bar_panes: &[TopBarPane],
@@ -15051,6 +15052,7 @@ fn apply_keyboard_layout_to_window(target_fg: HWND, hkl_raw: isize) {
     let _ = (target_fg, hkl_raw);
 }
 
+#[cfg(test)]
 fn query_active_input_lang_tag(
     panes: &[DockMonitorPane],
     top_bar_panes: &[TopBarPane],
