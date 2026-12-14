@@ -1,6 +1,4 @@
 use std::cell::RefCell;
-#[cfg(test)]
-use std::f32::consts::{FRAC_PI_2, PI};
 
 use windows::core::{Interface};
 
@@ -37,28 +35,29 @@ use windows::Win32::Graphics::Direct2D::{
     D2D1_SWEEP_DIRECTION_CLOCKWISE,
     D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
 };
-#[cfg(test)]
-use windows::Win32::Graphics::Direct2D::{
-    ID2D1Layer,
-    ID2D1PathGeometry,
-    ID2D1RadialGradientBrush,
-    D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE,
-    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
+
+use windows::Win32::Graphics::DirectWrite::{
+    IDWriteTextFormat,
+    DWRITE_MEASURING_MODE_NATURAL,
 };
-use windows::Win32::Graphics::DirectWrite::{IDWriteTextFormat, DWRITE_MEASURING_MODE_NATURAL};
 
-use windows_numerics::{Matrix3x2, Vector2};
+use windows_numerics::{
+    Matrix3x2,
+    Vector2,
+};
 
-use crate::config::{AppConfig, TaskbarTheme};
-#[cfg(test)]
 use crate::config::{
-    DockClockEngine,
-    DockDividerStyle,
-    DockSlotCardStyle,
-    HudWingMode,
-    MacDockEdge,
+    AppConfig,
+    TaskbarTheme,
 };
-pub use crate::config::{DockArtLayer, DockIndicatorStyle, DockLayoutKind, DockShelfShape};
+#[cfg(test)]
+use crate::config::{MacDockEdge};
+pub use crate::config::{
+    DockArtLayer,
+    DockIndicatorStyle,
+    DockLayoutKind,
+    DockShelfShape,
+};
 use crate::theme::ThemePalette;
 
 pub unsafe fn draw_d2d_text(
