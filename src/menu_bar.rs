@@ -32,7 +32,6 @@ use windows::Win32::Graphics::Direct2D::{
     ID2D1Bitmap,
     ID2D1DCRenderTarget,
     ID2D1Factory,
-    ID2D1SolidColorBrush,
     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
     D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
     D2D1_BITMAP_PROPERTIES,
