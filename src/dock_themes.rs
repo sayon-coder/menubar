@@ -1038,7 +1038,6 @@ fn native_fx_dock_spec(
     DockVisualSpec {
         layout: DockLayoutKind::FishEyeShelf,
         shape: DockShelfShape::Pill,
-        indicator,
         art,
         bg_top,
         bg_mid,
