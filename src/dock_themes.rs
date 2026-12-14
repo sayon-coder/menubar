@@ -3,7 +3,6 @@ use std::cell::RefCell;
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use windows::core::{Interface};
-#[cfg(test)]
 
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D1_COLOR_F,
@@ -44,13 +43,18 @@ use windows::Win32::Graphics::Direct2D::{
     D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
 };
 use windows::Win32::Graphics::DirectWrite::{IDWriteTextFormat, DWRITE_MEASURING_MODE_NATURAL};
-#[cfg(test)]
 
 use windows_numerics::{Matrix3x2, Vector2};
 
 use crate::config::{AppConfig, TaskbarTheme};
 #[cfg(test)]
-use crate::config::{DockClockEngine, DockDividerStyle, DockSlotCardStyle, HudWingMode, MacDockEdge};
+use crate::config::{
+    DockClockEngine,
+    DockDividerStyle,
+    DockSlotCardStyle,
+    HudWingMode,
+    MacDockEdge,
+};
 pub use crate::config::{DockArtLayer, DockIndicatorStyle, DockLayoutKind, DockShelfShape};
 use crate::theme::ThemePalette;
 
