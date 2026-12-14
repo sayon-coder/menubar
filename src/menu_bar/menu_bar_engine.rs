@@ -1,39 +1,70 @@
-use super::{
+use crate::bar_render_support::{
+    launch_app_path,
+};
+use crate::config::{
+    AppConfig,
+    CleanTopBarEdge,
+    CleanTopBarStyle,
+    MacDockEdge,
+    save_config,
+    to_wide,
+};
+use crate::dock_themes::{
+    CleanTopBarItem,
+    ControlCenterPage,
+    TopBarPopoverKind,
+};
+use crate::system_media::{
+    CcSnapshot,
+};
+use std::collections::{
+    HashMap,
+};
+use std::ffi::{
+    c_void,
+};
+use std::mem::{
+    size_of,
+};
+use std::time::{
+    Duration,
+    Instant,
+};
+use windows::core::{
+    PCWSTR,
+    w,
+};
+use windows::Win32::Foundation::{
+    HINSTANCE,
+    HWND,
+    LRESULT,
+    POINT,
+    RECT,
+};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW,
+    MONITORINFO,
+    MONITOR_DEFAULTTONEAREST,
+    MonitorFromPoint,
+};
+use windows::Win32::UI::Shell::{
+    ShellExecuteW,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY,
     AllowSetForegroundWindow,
-    AppConfig,
     AppendMenuW,
-    CcSnapshot,
-    CleanTopBarEdge,
-    CleanTopBarItem,
-    CleanTopBarStyle,
-    ControlCenterPage,
     CreatePopupMenu,
     DestroyMenu,
-    Duration,
     GetCursorPos,
     GetForegroundWindow,
-    GetMonitorInfoW,
-    HINSTANCE,
     HMENU,
-    HWND,
     HWND_TOPMOST,
-    HashMap,
-    Instant,
     IsWindow,
-    LRESULT,
     MF_GRAYED,
     MF_POPUP,
     MF_SEPARATOR,
     MF_STRING,
-    MONITORINFO,
-    MONITOR_DEFAULTTONEAREST,
-    MacDockAction,
-    MacDockEdge,
-    MonitorFromPoint,
-    PCWSTR,
-    POINT,
-    RECT,
     RegisterWindowMessageW,
     SWP_NOACTIVATE,
     SWP_NOMOVE,
@@ -42,17 +73,11 @@ use super::{
     SW_SHOWNORMAL,
     SetForegroundWindow,
     SetWindowPos,
-    SharedGraphicsContext,
-    ShellExecuteW,
-    TopBarPane,
-    TopBarPopoverKind,
-    c_void,
-    launch_app_path,
-    save_config,
+};
+
+use super::{
+    MacDockAction,
     send_win_chord,
-    size_of,
-    to_wide,
-    w,
 };
 use super::top_bar_pane::{
     TopBarPaneHostCommand, TopBarPopoverClickRoute,
