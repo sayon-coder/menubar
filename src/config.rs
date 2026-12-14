@@ -3,36 +3,43 @@ use std::fs;
 use std::io::Write;
 use std::mem::size_of;
 use std::os::windows::process::CommandExt;
-use std::path::{Path, PathBuf,
-};
-use std::sync::atomic::{AtomicBool, Ordering,
-};
-use std::sync::{Arc, Condvar, Mutex, OnceLock,
-};
-use windows::core::{s, w, PCWSTR,
-};
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, WPARAM,
-};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use windows::core::{s, w, PCWSTR};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, WPARAM};
 use windows::Win32::Storage::FileSystem::{
- MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+    MoveFileExW,
+    MOVEFILE_REPLACE_EXISTING,
+    MOVEFILE_WRITE_THROUGH,
 };
-use windows::Win32::System::LibraryLoader::{
- GetModuleFileNameW, GetModuleHandleW, GetProcAddress,
-};
+use windows::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Registry::{
- RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
- RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE,
- REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
+    RegCloseKey,
+    RegCreateKeyExW,
+    RegDeleteValueW,
+    RegOpenKeyExW,
+    RegQueryValueExW,
+    RegSetValueExW,
+    HKEY,
+    HKEY_CURRENT_USER,
+    HKEY_LOCAL_MACHINE,
+    KEY_READ,
+    KEY_WRITE,
+    REG_DWORD,
+    REG_EXPAND_SZ,
+    REG_OPTION_NON_VOLATILE,
+    REG_SZ,
+    REG_VALUE_TYPE,
 };
-use windows::Win32::UI::Controls::Dialogs::{
- ChooseColorW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW,
-};
-use windows::Win32::UI::Shell::{
- SHAppBarMessage, APPBARDATA,
-};
+use windows::Win32::UI::Controls::Dialogs::{ChooseColorW, CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW};
+use windows::Win32::UI::Shell::{SHAppBarMessage, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::{
- FindWindowW, SendNotifyMessageW, HWND_BROADCAST, SMTO_ABORTIFHUNG,
- WM_SETTINGCHANGE,
+    FindWindowW,
+    SendNotifyMessageW,
+    HWND_BROADCAST,
+    SMTO_ABORTIFHUNG,
+    WM_SETTINGCHANGE,
 };
 
 const ABM_GETSTATE_CMD: u32 = 4;
@@ -4445,7 +4452,7 @@ pub fn pill_cache_path() -> PathBuf {
 }
 
 #[cfg(test)]
-pub fn pill_cache_entry_key(bar_rect:  pill_mode: PillMode, u: f32) -> String {
+pub fn pill_cache_entry_key(bar_rect: RECT, pill_mode: PillMode, u: f32) -> String {
     let dpi_key = (u * 100.0).round() as i32;
     format!(
         "{},{},{},{}|{}|{}",
@@ -4474,7 +4481,7 @@ fn parse_pill_cache_rects(raw: &str) -> Option<Vec<RECT>> {
 }
 
 #[cfg(test)]
-pub fn load_pill_cache_from(text: &str, bar_rect:  pill_mode: PillMode, u: f32) -> Option<Vec<RECT>> {
+pub fn load_pill_cache_from(text: &str, bar_rect: RECT, pill_mode: PillMode, u: f32) -> Option<Vec<RECT>> {
     let expected = pill_cache_entry_key(bar_rect, pill_mode, u);
     for line in text.lines() {
         let trimmed = line.trim();
@@ -4495,7 +4502,7 @@ pub fn load_pill_cache_from(text: &str, bar_rect:  pill_mode: PillMode, u: f32) 
 #[cfg(test)]
 pub fn merge_pill_cache_text(
     existing: &str,
-    bar_rect: 
+    bar_rect: RECT,
     pill_mode: PillMode,
     u: f32,
     pills: &[RECT],
@@ -4539,13 +4546,13 @@ pub fn merge_pill_cache_text(
 }
 
 #[cfg(test)]
-pub fn load_pill_cache(bar_rect:  pill_mode: PillMode, u: f32) -> Option<Vec<RECT>> {
+pub fn load_pill_cache(bar_rect: RECT, pill_mode: PillMode, u: f32) -> Option<Vec<RECT>> {
     let text = fs::read_to_string(pill_cache_path()).ok()?;
     load_pill_cache_from(&text, bar_rect, pill_mode, u)
 }
 
 #[cfg(test)]
-pub fn save_pill_cache(bar_rect:  pill_mode: PillMode, u: f32, pills: &[RECT]) {
+pub fn save_pill_cache(bar_rect: RECT, pill_mode: PillMode, u: f32, pills: &[RECT]) {
     if pills.is_empty() {
         return;
     }
