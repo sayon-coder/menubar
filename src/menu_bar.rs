@@ -459,55 +459,10 @@ pub(crate) mod menu_bar_engine;
 pub(crate) mod top_bar_pane;
 use self::top_bar_pane::TopBarPane;
 
-struct MonitorBackdropCache {
-    key: String,
-    mtime: u64,
-    size: (u32, u32),
-    checked_at: Option<Instant>,
-    bitmap: Option<ID2D1Bitmap>,
-}
-
-impl MonitorBackdropCache {
-    fn new() -> Self {
-        Self {
-            key: String::new(),
-            mtime: 0,
-            size: (0, 0),
-            checked_at: None,
-            bitmap: None,
-        }
-    }
-
-    fn clear(&mut self) {
-        self.key.clear();
-        self.mtime = 0;
-        self.size = (0, 0);
-        self.checked_at = None;
-        self.bitmap = None;
-    }
-}
-
-struct MonitorBackdropPane {
-    monitor_rect: RECT,
-    backdrop: MonitorBackdropCache,
-}
-
-impl MonitorBackdropPane {
-    fn new(monitor_rect: RECT) -> Self {
-        Self {
-            monitor_rect,
-            backdrop: MonitorBackdropCache::new(),
-        }
-    }
-
-    fn clear(&mut self) {
-        self.backdrop.clear();
-    }
-}
-
-
-
 /// Shared Direct2D/DirectWrite/WIC resources owned by MenuBarEngine for the menu bar.
+mod backdrop_cache;
+use self::backdrop_cache::{MonitorBackdropCache, MonitorBackdropPane};
+
 mod shared_graphics;
 use self::shared_graphics::SharedGraphicsContext;
 
