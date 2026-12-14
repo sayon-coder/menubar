@@ -359,24 +359,14 @@ fn run_watchdog(ppid: u32) {
 }
 
 fn build_watchdog_target(exe_dir: &std::path::Path, ppid: u32, portable: bool) -> (std::path::PathBuf, Vec<String>) {
-    let helper = exe_dir.join("AutumnWatchdog.exe");
+    let self_exe = exe_dir.join("AutumnBar.exe");
     let ppid_s = ppid.to_string();
-    if helper.is_file() {
-        let args = if portable {
-            vec!["--portable".to_string(), "--watch".to_string(), ppid_s]
-        } else {
-            vec!["--watch".to_string(), ppid_s]
-        };
-        (helper, args)
+    let args = if portable {
+        vec!["--portable".to_string(), "--watchdog".to_string(), ppid_s]
     } else {
-        let self_exe = exe_dir.join("AutumnDeck.exe");
-        let args = if portable {
-            vec!["--portable".to_string(), "--watchdog".to_string(), ppid_s]
-        } else {
-            vec!["--watchdog".to_string(), ppid_s]
-        };
-        (self_exe, args)
-    }
+        vec!["--watchdog".to_string(), ppid_s]
+    };
+    (self_exe, args)
 }
 
 const WD_STATE_PENDING: u8 = 0;
@@ -562,7 +552,7 @@ fn spawn_watchdog() -> HANDLE {
             };
             let args_joined = arg_vec.join(" ");
             let mut launched_by_explorer = false;
-            // Launch AutumnWatchdog via Explorer Desktop Shell COM (`IShellDispatch2::ShellExecute`)
+            // Launch the single-executable AutumnBar recovery mode via Explorer Desktop Shell COM.
             // ONLY on unpackaged desktop installs (`Portable` / `Inno Setup`) when Explorer Desktop
             // responds cleanly. In Microsoft Store / MSIX (`WindowsApps`), Explorer lacks package
             // ACL rights on raw `C:\Program Files\WindowsApps\...` paths and pops up a misleading
@@ -2143,7 +2133,7 @@ fn remove_tray_icon(hwnd: HWND) {
 
 fn build_nid(hwnd: HWND, icon: HICON, hidden: bool, cfg: &AppConfig) -> NOTIFYICONDATAW {
     let tip = format!(
-        "AutumnDeck Studio • {} • {}",
+        "AutumnBar • {} • {}",
         cfg.pill_mode.label(),
         if hidden { "Hidden" } else { "Visible" }
     );
@@ -2345,30 +2335,18 @@ mod tests {
     }
 
     #[test]
-    fn watchdog_target_prefers_helper_binary_and_falls_back_cleanly() {
-        let dir = std::env::temp_dir().join(format!("autumndeck_wd_test_{}", std::process::id()));
+    fn watchdog_uses_the_single_autumnbar_executable() {
+        let dir = std::env::temp_dir().join(format!("autumnbar_wd_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::create_dir_all(&dir);
 
-        // Without AutumnWatchdog.exe beside AutumnDeck.exe, falls back to self --watchdog
-        let (exe_fb, args_fb) = build_watchdog_target(&dir, 4242, false);
-        assert_eq!(exe_fb, dir.join("AutumnDeck.exe"));
-        assert_eq!(args_fb, vec!["--watchdog", "4242"]);
+        let (exe, args) = build_watchdog_target(&dir, 4242, false);
+        assert_eq!(exe, dir.join("AutumnBar.exe"));
+        assert_eq!(args, vec!["--watchdog", "4242"]);
 
-        let (exe_fb_p, args_fb_p) = build_watchdog_target(&dir, 4242, true);
-        assert_eq!(exe_fb_p, dir.join("AutumnDeck.exe"));
-        assert_eq!(args_fb_p, vec!["--portable", "--watchdog", "4242"]);
-
-        // When AutumnWatchdog.exe exists beside AutumnDeck.exe, uses isolated helper binary
-        let helper = dir.join("AutumnWatchdog.exe");
-        let _ = fs::write(&helper, b"");
-        let (exe_h, args_h) = build_watchdog_target(&dir, 9876, false);
-        assert_eq!(exe_h, helper);
-        assert_eq!(args_h, vec!["--watch", "9876"]);
-
-        let (exe_hp, args_hp) = build_watchdog_target(&dir, 9876, true);
-        assert_eq!(exe_hp, helper);
-        assert_eq!(args_hp, vec!["--portable", "--watch", "9876"]);
+        let (portable_exe, portable_args) = build_watchdog_target(&dir, 9876, true);
+        assert_eq!(portable_exe, dir.join("AutumnBar.exe"));
+        assert_eq!(portable_args, vec!["--portable", "--watchdog", "9876"]);
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -2411,7 +2389,7 @@ mod tests {
     #[test]
     fn issue16_minimized_cli_and_duplicate_startup_suppression() {
         assert!(is_minimized_cli_flag(&[
-            "AutumnDeck.exe".into(),
+            "AutumnBar.exe".into(),
             "--minimized".into()
         ]));
         assert!(is_minimized_cli_flag(&[

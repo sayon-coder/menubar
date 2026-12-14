@@ -1,15 +1,12 @@
 [package]
-name = "autumn_deck"
+name = "autumn_bar"
 version = "2.2.1"
 edition = "2021"
 
 [[bin]]
-name = "AutumnDeck"
+name = "AutumnBar"
 path = "src/main.rs"
 
-[[bin]]
-name = "AutumnWatchdog"
-path = "src/watchdog.rs"
 
 [dependencies]
 windows-collections = "0.3.2"

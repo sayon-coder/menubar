@@ -62,7 +62,7 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 | `src/menu_bar_palette.rs` | Active top-bar palette/visualizer. Keep. |
 | `src/system_media.rs` | Active Windows media, audio, Wi-Fi, Bluetooth and device/Quick Settings integration. Keep. |
 | `src/taskbar_hide.rs` | Retained only for native taskbar detection, work-area reservation/refit and emergency restore. Legacy hide, settle, edge-peek, re-hide and monitor-geometry cache paths have been removed. |
-| `src/legacy_restore.rs` and `src/watchdog.rs` | Recovery for damaged legacy shell/taskbar states and abnormal exit. Keep unless the recovery architecture is deliberately replaced. |
+| `src/legacy_restore.rs` and the in-process watchdog in `src/main.rs` | Recovery for damaged legacy shell/taskbar states and abnormal exit. The separate watchdog binary is no longer built or shipped; AutumnBar relaunches itself with `--watchdog`. |
 | `src/config.rs` | Still contains extensive old bottom-dock/taskbar schema, defaults and INI support. Trim incrementally; preserve active top-bar settings and legacy config migration. |
 | `src/glass_menu.rs`, `src/liquid_backdrop.rs`, `src/dcomp_surface.rs`, `src/bar_render_support.rs` | Shared native glass, composition, Direct2D and menu-bar rendering infrastructure. Audit call sites before pruning. |
 | `src/theme.rs` | Current desktop wallpaper sampling/profile support used to tint translucent bar surfaces. This is not the old video/live-wallpaper product; retain only as long as the menu bar uses Match Wallpaper. |
@@ -73,11 +73,13 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 1. Never hide `Shell_TrayWnd` in the AutumnBar runtime. Keep the normal Windows taskbar available.
 2. Preserve `TaskbarHider::apply_dock_work_area` (or a replacement) for the top bar's reserved strip.
 3. Preserve emergency restoration of taskbar state left damaged by older installs or abnormal exits.
-4. Keep `AutumnWatchdog.exe` until its recovery function is replaced and tested.
+4. Keep the in-process self-watchdog and emergency restoration path. The standalone `AutumnWatchdog.exe` target is retired; the main executable owns recovery.
 5. Preserve the existing per-user data path under `%APPDATA%\\AutumnDeck` for upgrade compatibility. Do not rename or migrate it casually.
 6. Do not delete shared theme functions/types merely because the bottom dock is disabled. The top bar uses part of the current theme/rendering engine.
 
 ## Progress in this continuation
+
+- Reworked shipping packaging toward a single `AutumnBar.exe`: renamed the Cargo package/bin and version resource, removed the separately built watchdog target (the main process already supports `--watchdog` self-recovery), updated the local build script, and added a Windows x64 release-artifact workflow. The existing `%APPDATA%\\AutumnDeck` directory, legacy instance identifiers and clean-exit event names are intentionally preserved for upgrade compatibility. This packaging slice is awaiting fresh Windows CI and release-artifact verification.
 
 - Restored `src/mac_dock.rs` to the last verified pane/model boundary while retaining the already-verified test-only `MacDockEngine` and compatibility adapters. This resolves the accidental 83-error compile break caused by gating legacy model types before all helper references were removed. Windows MSVC run [49245541434](https://github.com/sayon-coder/menubar/actions/runs/49245541434) passed `cargo check --locked --all-targets` and the full `cargo test --locked` suite (**110 passed, 0 failed**). The pane/model gate is deferred until its helper dependency graph is extracted safely.
 - Gated the dormant `MacDockEngine` struct/implementation and all four `top_bar_pane.rs` compatibility-adapter impl blocks behind `#[cfg(test)]`. The standalone app has no production references to that legacy engine; this prevents the bottom-dock engine implementation from being compiled into the shipping runtime while retaining its existing unit/regression tests. The shared `MenuBarEngine`, `TopBarPane`, `SharedGraphicsContext`, monitor backdrops and taskbar recovery paths remain in production. Verified by Windows MSVC CI run [49157429847](https://github.com/sayon-coder/menubar/actions/runs/49157429847).
@@ -271,7 +273,7 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 3. **Trim `src/dock_themes.rs`.** Retain menu-bar palette, acrylic tint, top-bar geometry/rendering and popover layout/drawing. Remove bottom-dock-only art, shelf/card renderers and animation after references are severed.
 4. **Finish configuration trimming.** The old portable pin import/export, thumbnail preview, per-monitor dock-edge override, bottom-dock custom-icon override, running-indicator toggle, selectable hover/click animation modes, auto-hide modes, Explorer pin sync and Taskband discovery have been removed. The in-memory legacy dock-pin vector remains only because dormant dock handlers still compile against it. Keep top-bar theme, position, height, opacity, item visibility, clock format, Quick Settings sections, multi-monitor and startup preferences.
 5. **Reduce `AppConfig` and simplify runtime support.** Remove the remaining dock-only in-memory state after engine extraction. Keep work-area reservation, emergency taskbar restoration, watchdog and clean shutdown. The native taskbar hide/peek controller has been removed; the small `TaskbarHider` recovery/work-area helper remains.
-6. **Rebrand and build.** Cargo/bin, build script, resource files, mutex/window class and main icon still use AutumnDeck / AutumnWatchdog names. Rebrand product metadata to AutumnBar after the engine architecture is stable; preserve the existing data directory for upgrade compatibility. Keep current resource files until replacement branding assets are ready.
+6. **Finish and verify single-executable packaging.** Cargo/bin, version resource, build script and release-artifact workflow now target `AutumnBar.exe`; the separate watchdog binary is no longer built. Verify the artifact contains the AutumnBar product resource and that self-watchdog recovery works. Preserve the `%APPDATA%\\AutumnDeck` directory and legacy mutex/window/event identifiers for upgrade compatibility.
 7. **Final verification.** Every Rust change must pass Windows MSVC CI (`cargo check --locked --all-targets` and the full `cargo test --locked` suite). Then perform interactive Windows smoke tests for top-bar rendering, native taskbar remaining visible, every popover/Quick Settings path, settings live-apply, multiple monitors/DPI, sleep/resume, Start-with-Windows and clean recovery.
 
 ### Licensing constraint
@@ -295,7 +297,7 @@ cargo +stable-x86_64-pc-windows-msvc test --locked
 .\build.ps1
 ```
 
-Current `build.ps1` still emits `AutumnDeck.exe` and `AutumnWatchdog.exe`; the branding/build cleanup is not finished. It builds release binaries offline and copies them to the repository root. Build script/resource assumptions must be checked when rebranding.
+Current `build.ps1` emits only `AutumnBar.exe`, compiles the Windows version resource through Visual Studio's `vswhere`/`vcvars64.bat`, and uses `cargo build --release --locked --offline --bin AutumnBar`. The release workflow uploads the standalone executable as `AutumnBar-Windows-x64`. Both paths still require a passing Windows run before they are considered verified.
 
 ## Current branch/session instructions
 

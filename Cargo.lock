@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "autumn_deck"
+name = "autumn_bar"
 version = "2.2.1"
 dependencies = [
  "windows",

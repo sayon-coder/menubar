@@ -1,0 +1,57 @@
+name: Build AutumnBar Windows executable
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build standalone Windows x64 executable
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: "-C target-feature=+crt-static"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install stable MSVC Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+
+      - name: Initialize MSVC tools
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile AutumnBar version resource
+        shell: pwsh
+        run: rc /nologo /fo assets/AutumnBar.res assets/AutumnBar.rc
+
+      - name: Build AutumnBar
+        run: cargo build --release --locked --bin AutumnBar
+
+      - name: Verify standalone executable
+        shell: pwsh
+        run: |
+          $exe = "target/release/AutumnBar.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Expected executable was not produced: $exe"
+          }
+          $item = Get-Item $exe
+          Write-Host "AutumnBar executable: $($item.Length) bytes"
+          Get-FileHash $exe -Algorithm SHA256
+
+      - name: Upload standalone executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutumnBar-Windows-x64
+          path: target/release/AutumnBar.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

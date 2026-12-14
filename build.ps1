@@ -1,66 +1,86 @@
+$ErrorActionPreference = "Stop"
 Push-Location $PSScriptRoot
 try {
-    $vcvars = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
-    foreach ($rcBase in @("AutumnDeck", "AutumnWatchdog")) {
-        $rcFile = Join-Path $PSScriptRoot "assets\$rcBase.rc"
-        $icoFile = Join-Path $PSScriptRoot "assets\AutumnDeck.ico"
-        $resFile = Join-Path $PSScriptRoot "assets\$rcBase.res"
-        $needRes = (Test-Path $rcFile) -and (Test-Path $icoFile) -and (
-            (-not (Test-Path $resFile)) -or
-            ((Get-Item $rcFile).LastWriteTime -gt (Get-Item $resFile).LastWriteTime) -or
-            ((Get-Item $icoFile).LastWriteTime -gt (Get-Item $resFile).LastWriteTime)
-        )
-        if ($needRes -and (Test-Path $vcvars)) {
-            cmd /c "call `"$vcvars`" >nul && rc /nologo /fo`"$resFile`" `"$rcFile`""
-        }
+    $assets = Join-Path $PSScriptRoot "assets"
+    $rcFile = Join-Path $assets "AutumnBar.rc"
+    $icoFile = Join-Path $assets "AutumnBar.ico"
+    $resFile = Join-Path $assets "AutumnBar.res"
+
+    $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+    $vswhere = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (-not (Test-Path $vswhere)) {
+        throw "Visual Studio Installer vswhere.exe was not found; install the Visual C++ Build Tools."
+    }
+    $vsInstall = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if (-not $vsInstall) {
+        throw "A Visual Studio installation with the x64 C++ build tools was not found."
+    }
+    $vcvars = Join-Path $vsInstall "VC\Auxiliary\Build\vcvars64.bat"
+    if (-not (Test-Path $vcvars)) {
+        throw "The x64 Visual Studio developer environment script was not found: $vcvars"
+    }
+    if (-not (Test-Path $rcFile) -or -not (Test-Path $icoFile)) {
+        throw "AutumnBar version-resource inputs are missing."
     }
 
-    $ErrorActionPreference = "Continue"
-    & cargo build --release --offline 2>&1 | ForEach-Object { "$_" }
-    $buildCode = $LASTEXITCODE
-    $ErrorActionPreference = "Stop"
-    if ($buildCode -ne 0) {
-        exit $buildCode
+    $rcCommand = 'call "' + $vcvars + '" >nul && rc /nologo /fo"' + $resFile + '" "' + $rcFile + '"'
+    cmd.exe /d /s /c $rcCommand
+    if ($LASTEXITCODE -ne 0) {
+        throw "Windows resource compilation failed with exit code $LASTEXITCODE."
     }
 
-    $built = Join-Path $PSScriptRoot "target\release\AutumnDeck.exe"
-    $out = Join-Path $PSScriptRoot "AutumnDeck.exe"
-    $old = Join-Path $PSScriptRoot "AutumnDeck.old.exe"
-    $wdBuilt = Join-Path $PSScriptRoot "target\release\AutumnWatchdog.exe"
-    $wdOut = Join-Path $PSScriptRoot "AutumnWatchdog.exe"
-    $wdOld = Join-Path $PSScriptRoot "AutumnWatchdog.old.exe"
+    & cargo build --release --locked --offline --bin AutumnBar
+    if ($LASTEXITCODE -ne 0) {
+        throw "Cargo release build failed with exit code $LASTEXITCODE."
+    }
 
-    foreach ($pname in @("AutumnDeck", "AutumnTaskbar", "AutumnWatchdog")) {
-        $proc = Get-Process $pname -ErrorAction SilentlyContinue
-        if ($proc -and ($pname -ne "AutumnWatchdog") -and (Test-Path $out)) {
-            try { & $out --quit 2>$null } catch {}
-            for ($w = 0; $w -lt 25; $w++) {
-                Start-Sleep -Milliseconds 120
-                if (-not (Get-Process $pname -ErrorAction SilentlyContinue)) { break }
+    $built = Join-Path $PSScriptRoot "target\release\AutumnBar.exe"
+    $out = Join-Path $PSScriptRoot "AutumnBar.exe"
+    $old = Join-Path $PSScriptRoot "AutumnBar.old.exe"
+    $legacyOut = Join-Path $PSScriptRoot "AutumnDeck.exe"
+    $legacyWatchdog = Join-Path $PSScriptRoot "AutumnWatchdog.exe"
+
+    foreach ($pname in @("AutumnBar", "AutumnDeck", "AutumnTaskbar")) {
+        $running = Get-Process -Name $pname -ErrorAction SilentlyContinue
+        if ($running) {
+            $quitExe = if ($pname -eq "AutumnDeck") { $legacyOut } else { $out }
+            if (Test-Path $quitExe) {
+                try { & $quitExe --quit 2>$null } catch {}
+            }
+            for ($w = 0; $w -lt 40; $w++) {
+                Start-Sleep -Milliseconds 100
+                if (-not (Get-Process -Name $pname -ErrorAction SilentlyContinue)) { break }
+            }
+            $remaining = Get-Process -Name $pname -ErrorAction SilentlyContinue
+            if ($remaining) {
+                $remaining | Stop-Process -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 200
             }
         }
-        if (Get-Process $pname -ErrorAction SilentlyContinue) {
-            Get-Process $pname -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 150
-            if (($pname -ne "AutumnWatchdog") -and (Test-Path $out)) {
-                try { & $out --restore 2>$null } catch {}
-            }
-        }
     }
 
-    if (Test-Path $old) { Remove-Item $old -Force -ErrorAction SilentlyContinue }
+    if (-not (Test-Path $built)) {
+        throw "Expected release executable was not produced: $built"
+    }
+
+    if (Test-Path $old) { Remove-Item $old -Force }
     if (Test-Path $out) { Move-Item -Path $out -Destination $old -Force }
-    Copy-Item -Path $built -Destination $out -Force
-    Remove-Item $old -Force -ErrorAction SilentlyContinue
-
-    if (Test-Path $wdBuilt) {
-        if (Test-Path $wdOld) { Remove-Item $wdOld -Force -ErrorAction SilentlyContinue }
-        if (Test-Path $wdOut) { Move-Item -Path $wdOut -Destination $wdOld -Force }
-        Copy-Item -Path $wdBuilt -Destination $wdOut -Force
-        Remove-Item $wdOld -Force -ErrorAction SilentlyContinue
+    try {
+        Copy-Item -Path $built -Destination $out -Force
+        if (Test-Path $old) { Remove-Item $old -Force }
+    } catch {
+        if ((Test-Path $old) -and -not (Test-Path $out)) {
+            Move-Item -Path $old -Destination $out -Force
+        }
+        throw
     }
 
-    Write-Host "BUILD_OK size=$((Get-Item $out).Length)"
+    if (Test-Path $legacyOut) { Remove-Item $legacyOut -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $legacyWatchdog) { Remove-Item $legacyWatchdog -Force -ErrorAction SilentlyContinue }
+
+    $item = Get-Item $out
+    Write-Host "BUILD_OK file=$($item.Name) size=$($item.Length)"
+    Get-FileHash $out -Algorithm SHA256
 } finally {
     Pop-Location
 }
