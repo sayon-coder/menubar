@@ -32,6 +32,7 @@ const MAX_ACRYLIC_PILLS: usize = 4;
 ///   from crystal blur (`a = 1`) through translucent macOS glass (`a = 18..48`) to rich frost (`a = 128..224`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BackdropBlurStyle {
+    #[cfg(test)]
     ClearBlur,
     FrostedAcrylic,
 }
@@ -134,6 +135,7 @@ impl LiquidBackdropContext {
         // Windows 11 DWM Acrylic disables transparency only when alpha == 0; alpha == 1 gives pure
         // real-time Gaussian blur with crisp `DWMWCP_ROUND` corners and zero milky luminosity wash!
         let safe_abgr = match style {
+            #[cfg(test)]
             BackdropBlurStyle::ClearBlur => (1u32 << 24) | (abgr & 0x00FF_FFFF),
             BackdropBlurStyle::FrostedAcrylic => {
                 let a = ((abgr >> 24) & 0xFF).clamp(1, 224);
@@ -215,6 +217,7 @@ impl LiquidBackdropWindow {
     /// Returns `true` when any active Acrylic pill is contracting or shifting inward compared
     /// to the last committed screen rectangles, so callers can shrink the blur window BEFORE
     /// `UpdateLayeredWindow` shrinks the foreground glass rim (eliminating frosted edge overhang).
+    #[cfg(test)]
     pub fn pills_contracting(&self, pills: &[AcrylicPillRect]) -> bool {
         let count = pills.len().min(MAX_ACRYLIC_PILLS);
         if !self.live_active || self.visible_count != count || self.last_pills.len() != count {
