@@ -2096,33 +2096,6 @@ impl TaskbarTheme {
     }
 }
 
-#[cfg(test)]
-pub const DOCK_SPACER_PATH: &str = "__autumn_spacer__";
-
-#[cfg(test)]
-#[derive(Clone, PartialEq, Eq)]
-pub struct AppShortcut {
-    pub name: String,
-    pub path: String,
-    pub offset_x: i32,
-    pub offset_y: i32,
-}
-
-#[cfg(test)]
-pub fn is_dock_spacer_pin(pin: &AppShortcut) -> bool {
-    pin.path.eq_ignore_ascii_case(DOCK_SPACER_PATH)
-}
-
-#[cfg(test)]
-pub fn make_dock_spacer_pin() -> AppShortcut {
-    AppShortcut {
-        name: "Spacer".to_string(),
-        path: DOCK_SPACER_PATH.to_string(),
-        offset_x: 0,
-        offset_y: 0,
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PerformanceMode {
     Smooth,
@@ -2183,7 +2156,6 @@ pub struct AppConfig {
     pub tb_viz_style: TaskbarVizStyle,
     pub tb_viz_color_mode: VizColorMode,
     pub tb_viz_accent_rgb: u32,
-    pub tb_hover_react: bool,
     pub tb_ambient_anim: bool,
     pub tb_show_fx: bool,
     pub anim_fps: u32,
@@ -2218,8 +2190,6 @@ pub struct AppConfig {
     pub menu_bar_only: bool,
     pub mac_dock_edge: MacDockEdge,
     pub mac_dock_icon_size: u8,
-    pub mac_dock_mag_pct: u16,
-    pub mac_dock_bounce: bool,
     /// When `true`, clicking the Dock's System Tray status cluster or Top Bar Quick Settings opens
     /// Windows native Quick Settings (`Win+A`) directly instead of AutumnDeck's custom glass menu.
     pub dock_tray_native_quick_settings: bool,
@@ -2233,13 +2203,6 @@ pub struct AppConfig {
     pub qs_show_battery: bool,
     pub qs_show_audio_out: bool,
     pub qs_show_settings_btn: bool,
-    /// Windows 11 taskbar alignment for Full Bar & Split Pills: `false` = Center, `true` = Left.
-    pub mac_dock_align_left: bool,
-    /// When `true` in Split Pills (`MultiIslandBar`), pins the System Tray + Clock pill flush to the
-    /// right monitor corner (exact Windows 11 Split Pills behavior) while Apps align Center or Left.
-    pub mac_dock_split_tray_right: bool,
-    #[cfg(test)]
-    pub mac_dock_pinned: Vec<AppShortcut>,
 
     // Native Taskbar custom pill/tray background colors (e.g., Autumn Crystal / Split Pills)
 
@@ -3488,9 +3451,6 @@ impl DockShelfFrameConfig {
     }
 }
 
-#[cfg(test)]
-pub const MAX_PINNED_APPS: usize = 32;
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DockAppWidgetConfig {
     pub theme_override: Option<TaskbarTheme>,
@@ -3785,7 +3745,6 @@ impl Default for AppConfig {
             tb_viz_style: TaskbarVizStyle::Off,
             tb_viz_color_mode: VizColorMode::ThemeNative,
             tb_viz_accent_rgb: 0x00E8FF,
-            tb_hover_react: true,
             tb_ambient_anim: true,
             tb_show_fx: true,
             anim_fps: AppConfig::DEFAULT_ANIM_FPS,
@@ -3809,8 +3768,6 @@ impl Default for AppConfig {
             menu_bar_only: true,
             mac_dock_edge: MacDockEdge::Bottom,
             mac_dock_icon_size: 36,
-            mac_dock_mag_pct: 155,
-            mac_dock_bounce: true,
             dock_tray_native_quick_settings: false,
             qs_show_connectivity: true,
             qs_show_toggles: true,
@@ -3821,10 +3778,6 @@ impl Default for AppConfig {
             qs_show_battery: true,
             qs_show_audio_out: true,
             qs_show_settings_btn: true,
-            mac_dock_align_left: false,
-            mac_dock_split_tray_right: false,
-            #[cfg(test)]
-            mac_dock_pinned: Vec::new(),
 
             dock_bar_enabled: true,
             clean_top_bar_enabled: true,
@@ -3992,27 +3945,19 @@ impl AppConfig {
             // after settings changes, so the bottom dock remains disabled.
             self.dock_bar_enabled = false;
             self.clean_top_bar_enabled = false;
-            self.mac_dock_split_tray_right = self.pill_mode == PillMode::SplitPills;
         }
     }
 
-    /// Resets dock size, magnification, label font, glass opacity, Top Bar defaults, and module
-    /// overrides back to the active theme's curated defaults while keeping `self.tb_theme` & pins!
+    /// Resets dock size, label font, glass opacity, Top Bar defaults, and module overrides back to
+    /// the active theme's curated defaults while keeping `self.tb_theme`.
     pub fn reset_dock_style_keep_theme(&mut self) {
         let cur_theme = self.tb_theme;
-        #[cfg(test)]
-        let cur_pins = self.mac_dock_pinned.clone();
         let cur_edge = self.mac_dock_edge;
         let keep_super_dock = cur_theme.supports_super_dock() && self.mac_dock_enabled;
         self.reset_dock_widget_overrides();
         self.mac_dock_icon_size = 36;
-        self.mac_dock_mag_pct = 155;
-        self.mac_dock_bounce = true;
         self.dock_tray_native_quick_settings = false;
         self.reset_quick_settings_sections();
-        self.mac_dock_align_left = false;
-        self.mac_dock_split_tray_right = false;
-        self.tb_hover_react = true;
         self.tb_ambient_anim = true;
         self.clean_top_bar_edge = CleanTopBarEdge::Top;
         self.clean_top_bar_style = CleanTopBarStyle::Auto;
@@ -4033,10 +3978,6 @@ impl AppConfig {
         self.apply_taskbar_theme_preset(cur_theme);
         if keep_super_dock {
             self.set_super_dock_mode(true);
-        }
-        #[cfg(test)]
-        {
-            self.mac_dock_pinned = cur_pins;
         }
         self.set_mac_dock_edge_smart(cur_edge);
     }
@@ -4935,7 +4876,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                         cfg.tb_viz_accent_rgb = c;
                     }
                 }
-                "tb_hover_react" => cfg.tb_hover_react = parse_bool(val),
                 "tb_ambient_anim" => cfg.tb_ambient_anim = parse_bool(val),
                 "tb_show_fx" => cfg.tb_show_fx = parse_bool(val),
                 "anim_fps" => {
@@ -4957,8 +4897,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "mac_dock_enabled" => cfg.mac_dock_enabled = parse_bool(val),
                 "mac_dock_edge" => cfg.mac_dock_edge = MacDockEdge::from_str(val),
                 "mac_dock_icon_size" => if let Ok(v) = val.parse::<u8>() { cfg.mac_dock_icon_size = v.clamp(24, 96); },
-                "mac_dock_mag_pct" => if let Ok(v) = val.parse::<u16>() { cfg.mac_dock_mag_pct = v.clamp(100, 400); },
-                "mac_dock_bounce" => cfg.mac_dock_bounce = parse_bool(val),
                 "dock_tray_native_quick_settings" => cfg.dock_tray_native_quick_settings = parse_bool(val),
                 "qs_show_connectivity" => cfg.qs_show_connectivity = parse_bool(val),
                 "qs_show_toggles" => cfg.qs_show_toggles = parse_bool(val),
@@ -4969,8 +4907,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "qs_show_battery" => cfg.qs_show_battery = parse_bool(val),
                 "qs_show_audio_out" => cfg.qs_show_audio_out = parse_bool(val),
                 "qs_show_settings_btn" => cfg.qs_show_settings_btn = parse_bool(val),
-                "mac_dock_align_left" => cfg.mac_dock_align_left = parse_bool(val),
-                "mac_dock_split_tray_right" => cfg.mac_dock_split_tray_right = parse_bool(val),
                 "dock_bar_enabled" => {
                     cfg.dock_bar_enabled = parse_bool(val);
                     saw_dock_bar_enabled = true;
@@ -4992,16 +4928,6 @@ fn parse_config_body(text: &str, is_v5: bool) -> (AppConfig, bool, bool) {
                 "top_bar_show_search" => cfg.top_bar_show_search = parse_bool(val),
                 "top_bar_show_cc" => cfg.top_bar_show_cc = parse_bool(val),
                 "top_bar_show_clock" => cfg.top_bar_show_clock = parse_bool(val),
-                "dock_hover_anim" => {
-                    if matches!(val.trim().to_ascii_lowercase().as_str(), "off" | "none") {
-                        cfg.mac_dock_mag_pct = 100;
-                    }
-                }
-                "dock_click_anim" => {
-                    if matches!(val.trim().to_ascii_lowercase().as_str(), "off" | "none") {
-                        cfg.mac_dock_bounce = false;
-                    }
-                }
                 "dock_idle_anim" => cfg.dock_idle_anim = DockIdleAnim::from_str(val),
                 "dock_sync_win_pins" => {
                     // Retired Explorer pin-sync toggle: accept its presence only so old
@@ -5217,7 +5143,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
         "tb_viz_accent_rgb=0x{:06X}\n",
         cfg.tb_viz_accent_rgb & 0x00FF_FFFF
     ));
-    out.push_str(&format!("tb_hover_react={}\n", b(cfg.tb_hover_react)));
     out.push_str(&format!("tb_ambient_anim={}\n", b(cfg.tb_ambient_anim)));
     out.push_str(&format!("tb_show_fx={}\n", b(cfg.tb_show_fx)));
     out.push_str(&format!("performance_mode={}\n", cfg.performance_mode.as_str()));
@@ -5233,8 +5158,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("mac_dock_enabled={}\n", b(cfg.mac_dock_enabled)));
     out.push_str(&format!("mac_dock_edge={}\n", cfg.mac_dock_edge.as_str()));
     out.push_str(&format!("mac_dock_icon_size={}\n", cfg.mac_dock_icon_size));
-    out.push_str(&format!("mac_dock_mag_pct={}\n", cfg.mac_dock_mag_pct));
-    out.push_str(&format!("mac_dock_bounce={}\n", b(cfg.mac_dock_bounce)));
     out.push_str(&format!("dock_tray_native_quick_settings={}\n", b(cfg.dock_tray_native_quick_settings)));
     out.push_str(&format!("qs_show_connectivity={}\n", b(cfg.qs_show_connectivity)));
     out.push_str(&format!("qs_show_toggles={}\n", b(cfg.qs_show_toggles)));
@@ -5245,8 +5168,6 @@ pub fn serialize_config_ini(cfg: &AppConfig) -> String {
     out.push_str(&format!("qs_show_battery={}\n", b(cfg.qs_show_battery)));
     out.push_str(&format!("qs_show_audio_out={}\n", b(cfg.qs_show_audio_out)));
     out.push_str(&format!("qs_show_settings_btn={}\n", b(cfg.qs_show_settings_btn)));
-    out.push_str(&format!("mac_dock_align_left={}\n", b(cfg.mac_dock_align_left)));
-    out.push_str(&format!("mac_dock_split_tray_right={}\n", b(cfg.mac_dock_split_tray_right)));
     out.push_str(&format!("dock_bar_enabled={}\n", b(cfg.dock_bar_enabled)));
     out.push_str(&format!("menu_bar_only={}\n", b(cfg.menu_bar_only)));
     out.push_str(&format!("clean_top_bar_enabled={}\n", b(cfg.clean_top_bar_enabled)));
@@ -6238,7 +6159,6 @@ mod tests {
         cfg.mac_dock_icon_size = 48;
         cfg.w_apps.label_font_size_px = 18;
         cfg.w_apps.card_opacity_pct = 0;
-        assert!(cfg.mac_dock_pinned.is_empty());
 
         let ini = serialize_config_ini(&cfg);
         write_atomic_synced(&dst_dir.join("config.ini"), &ini).unwrap();
@@ -6248,7 +6168,6 @@ mod tests {
         assert_eq!(parsed.mac_dock_icon_size, 48);
         assert_eq!(parsed.w_apps.label_font_size_px, 18);
         assert_eq!(parsed.w_apps.card_opacity_pct, 0);
-        assert!(parsed.mac_dock_pinned.is_empty());
         assert!(!raw_ini.lines().any(|line| line.starts_with("dock_pin_")));
 
         // Clamp guard verification for dock icon size (24..=96), shelf/card opacity (0..=100), padding/spacing, and label font size (10..=20)
@@ -6361,24 +6280,34 @@ mod tests {
     }
 
     #[test]
-    fn mac_dock_magnification_roundtrip_without_pin_persistence() {
+    fn quick_settings_roundtrip_ignores_retired_dock_preferences() {
         let mut cfg = AppConfig::default();
         assert!(!cfg.dock_tray_native_quick_settings);
-        cfg.mac_dock_mag_pct = 400;
         cfg.dock_tray_native_quick_settings = true;
 
         let ini = serialize_config_ini(&cfg);
         assert!(ini.contains("dock_tray_native_quick_settings=1"));
         let parsed = parse_config_ini(&ini).expect("parsed ini");
-        assert_eq!(parsed.mac_dock_mag_pct, 400);
         assert!(parsed.dock_tray_native_quick_settings);
-        assert!(parsed.mac_dock_pinned.is_empty());
 
-        // Alias + clamp check
-        let alias_ini = ini.replace("mac_dock_mag_pct=400", "mac_dock_mag_pct=999");
-        let parsed_clamped = parse_config_ini(&alias_ini).expect("parsed alias ini");
-        assert_eq!(parsed_clamped.mac_dock_mag_pct, 400);
-
+        let legacy_ini = format!(
+            "{}tb_hover_react=0\nmac_dock_mag_pct=250\nmac_dock_bounce=0\nmac_dock_align_left=1\nmac_dock_split_tray_right=1\ndock_hover_anim=off\ndock_click_anim=off\n",
+            ini
+        );
+        let legacy_parsed = parse_config_ini(&legacy_ini).expect("legacy keys must be ignored");
+        let rewritten = serialize_config_ini(&legacy_parsed);
+        for retired_key in [
+            "tb_hover_react=",
+            "mac_dock_mag_pct=",
+            "mac_dock_bounce=",
+            "mac_dock_align_left=",
+            "mac_dock_split_tray_right=",
+        ] {
+            assert!(
+                !rewritten.lines().any(|line| line.starts_with(retired_key)),
+                "retired key was re-emitted: {retired_key}"
+            );
+        }
     }
 
     #[test]
@@ -6521,7 +6450,6 @@ dock_pin_0_path=explorer.exe
 "#;
         let (parsed, _, saw_dock_sync) = parse_config_body(legacy_ini, true);
         assert!(saw_dock_sync);
-        assert!(parsed.mac_dock_pinned.is_empty(), "legacy dock pins must be ignored");
         let saved = serialize_config_ini(&parsed);
         for retired_key in [
             "app_count=", "app_0_name=", "app_0_path=", "app1_name=", "app1_path=",
@@ -6553,21 +6481,24 @@ mode=stealth
 mac_dock_hide=stealth
 secondary_dock_edge=left
 mac_dock_dots=1
+tb_hover_react=0
 mac_dock_mag_pct=155
 mac_dock_bounce=1
+mac_dock_align_left=1
+mac_dock_split_tray_right=1
 dock_hover_anim=off
 dock_click_anim=off
 "#;
         let parsed = parse_config_ini(legacy_ini).expect("legacy INI must remain loadable");
-        assert_eq!(parsed.mac_dock_mag_pct, 100, "legacy hover OFF should disable magnification");
-        assert!(!parsed.mac_dock_bounce, "legacy click OFF should disable click bounce");
         let saved = serialize_config_ini(&parsed);
         for removed_key in [
             "wallpaper_enabled=", "wallpaper_path=", "wallpaper_theme=", "wallpaper_fps_cap=",
             "soundscape_track=", "soundscape_volume_pct=", "soundscape_pause_on_media=",
             "soundscape_custom_path=", "secondary_wallpaper_theme=", "smart_rules_enabled=",
             "smart_day_start_hour=", "smart_night_start_hour=", "smart_focus_eco_apps=",
-            "dock_sync_win_pins=", "mode=", "mac_dock_hide=", "secondary_dock_edge=", "mac_dock_dots=", "dock_hover_anim=", "dock_click_anim=",
+            "dock_sync_win_pins=", "mode=", "mac_dock_hide=", "secondary_dock_edge=", "mac_dock_dots=",
+            "tb_hover_react=", "mac_dock_mag_pct=", "mac_dock_bounce=", "mac_dock_align_left=",
+            "mac_dock_split_tray_right=", "dock_hover_anim=", "dock_click_anim=",
         ] {
             assert!(!saved.lines().any(|line| line.starts_with(removed_key)), "removed key was re-emitted: {removed_key}");
         }
@@ -6579,7 +6510,6 @@ dock_click_anim=off
         let (cfg, _, saw_dock_sync) = parse_config_body(legacy_ini, true);
         assert!(saw_dock_sync);
         assert!(!cfg.widgets_24h, "the menu-bar 24-hour preference must still load");
-        assert!(cfg.mac_dock_pinned.is_empty(), "legacy bottom-dock pins are not part of AutumnBar");
         let saved = serialize_config_ini(&cfg);
         for removed_key in [
             "dt_style=", "dt_match_wallpaper=", "dt_tr_", "apps_style=",
