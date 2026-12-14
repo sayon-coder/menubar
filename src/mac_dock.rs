@@ -507,9 +507,9 @@ pub fn register_mac_dock_class(
     }
 }
 
+#[cfg(test)]
 #[inline]
-pub #[cfg(test)]
-fn effective_pane_dock_edge(cfg: &AppConfig, _is_primary: bool) -> MacDockEdge {
+pub fn effective_pane_dock_edge(cfg: &AppConfig, _is_primary: bool) -> MacDockEdge {
     // AutumnBar uses one shared edge setting; secondary panes no longer carry
     // a separate legacy bottom-dock placement override.
     cfg.mac_dock_edge
@@ -1302,8 +1302,8 @@ impl TrayAnimState {
 /// Prevents 24/7 45-FPS idle dock repaints when:
 /// - The Clean & Minimal Top Bar owns the system tray (so no `TrayStatusCluster` is on the dock), OR
 /// - The laptop is sitting plugged in on AC at 99-100% full charge.
-pub(crate) #[cfg(test)]
-fn dock_tray_battery_shimmer_flags(
+#[cfg(test)]
+pub(crate) fn dock_tray_battery_shimmer_flags(
     has_tray_slot: bool,
     top_bar_active: bool,
     bat_charging: bool,
@@ -11440,8 +11440,8 @@ const PW_RENDERFULLCONTENT_FLAG: u32 = 0x0000_0002;
 /// UIA-discovered native tray button rectangle. Sized tightly to Windows 11's 16x16
 /// logical px tray glyphs so dark native button padding never leaks around icons.
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) #[cfg(test)]
-fn compute_tray_overflow_cutout_wells(
+#[cfg(test)]
+pub(crate) fn compute_tray_overflow_cutout_wells(
     ov_rc: RECT,
     btn_rects: &[RECT],
     u: f32,
@@ -11800,8 +11800,8 @@ pub(crate) fn render_tray_overflow_front_bits_with_capture(
 /// Renders premultiplied BGRA pixels for our front glass bar with anti-aliased tight icon-only
 /// transparent cutouts (fallback entry point when no live `PrintWindow` capture is supplied).
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) #[cfg(test)]
-fn render_tray_overflow_front_bits(
+#[cfg(test)]
+pub(crate) fn render_tray_overflow_front_bits(
     bits: &mut [u8],
     w: i32,
     h: i32,
