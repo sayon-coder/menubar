@@ -126,11 +126,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_POPUP,
 };
 
+use super::types::MacDockAction;
 use super::shared_graphics::SharedGraphicsContext;
 use super::{
     DibSurface,
     MAC_DOCK_WND_CLASS,
-    MacDockAction,
     MonitorBackdropCache,
     MonitorBackdropPane,
     TrayAnimState,
