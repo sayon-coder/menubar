@@ -1,133 +1,142 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap,
+};
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::path::Path;
-use std::sync::atomic::{  Ordering};
-use std::sync::{ Arc};
-use std::time::{Duration, Instant};
+use std::sync::atomic::{ Ordering,
+};
+use std::sync::{ Arc,
+};
+use std::time::{Duration, Instant,
+};
 
-use windows::core::{w,   PCWSTR, PWSTR};
+use windows::core::{w, PCWSTR, PWSTR,
+};
 use windows::Win32::Foundation::{
-    CloseHandle, COLORREF, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, PROPERTYKEY, RECT,
-    SIZE, SYSTEMTIME, WPARAM};
+ CloseHandle, COLORREF, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, PROPERTYKEY, RECT,
+ SIZE, SYSTEMTIME, WPARAM,
+};
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, 
-     D2D1_PIXEL_FORMAT, D2D_RECT_F,  D2D_SIZE_U};
+ D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, 
+ D2D1_PIXEL_FORMAT, D2D_RECT_F, D2D_SIZE_U,
+};
 use windows::Win32::Graphics::Direct2D::{
-    D2D1CreateFactory, ID2D1Bitmap, ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush,
-    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,   
-    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_BITMAP_PROPERTIES, 
-    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_RENDER_TARGET_PROPERTIES,
-    D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE, D2D1_ROUNDED_RECT};
+ D2D1CreateFactory, ID2D1Bitmap, ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush,
+ D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, 
+ D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_BITMAP_PROPERTIES, 
+ D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_RENDER_TARGET_PROPERTIES,
+ D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE, D2D1_ROUNDED_RECT,
+};
 use windows::Win32::Graphics::DirectWrite::{
-    DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, DWRITE_FACTORY_TYPE_SHARED,
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_REGULAR,
-    DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
-    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_WORD_WRAPPING_NO_WRAP};
+ DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, DWRITE_FACTORY_TYPE_SHARED,
+ DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_REGULAR,
+ DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+ DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_WORD_WRAPPING_NO_WRAP,
+};
 use windows::Win32::Graphics::Dwm::{
-    DwmFlush, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED,
-    DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_WINDOW_CORNER_PREFERENCE};
+ DwmFlush, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED,
+ DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_WINDOW_CORNER_PREFERENCE,
+};
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
-       CreateCompatibleDC, CreateDIBSection, CreateRectRgn,
-    DeleteDC, DeleteObject,  GetMonitorInfoW,  MonitorFromPoint,
-    SelectObject, SetWindowRgn, AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    BLENDFUNCTION, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,  MONITORINFO,
-    MONITOR_DEFAULTTONEAREST};
+ CreateCompatibleDC, CreateDIBSection, CreateRectRgn,
+ DeleteDC, DeleteObject, GetMonitorInfoW, MonitorFromPoint,
+ SelectObject, SetWindowRgn, AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+ BLENDFUNCTION, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, MONITORINFO,
+ MONITOR_DEFAULTTONEAREST,
+};
 use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory,   IWICImagingFactory};
-use windows::Win32::Storage::FileSystem::{ WIN32_FIND_DATAW};
-use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
+ CLSID_WICImagingFactory, IWICImagingFactory,
+};
+use windows::Win32::Storage::FileSystem::{ WIN32_FIND_DATAW,
+};
+use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc,
+};
 use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, 
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
-use windows::Win32::System::Power::{ SYSTEM_POWER_STATUS};
+ CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, 
+ CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
+};
+use windows::Win32::System::Power::{ SYSTEM_POWER_STATUS,
+};
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::System::Threading::{
-    AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId, OpenProcess,
-    QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+ AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId, OpenProcess,
+ QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationCondition,
-    IUIAutomationInvokePattern, IUIAutomationTogglePattern, TreeScope_Element, TreeScope_Subtree,
-    UIA_AutomationIdPropertyId, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
-    UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_InvokePatternId, UIA_NamePropertyId,
-    UIA_SplitButtonControlTypeId, UIA_TogglePatternId};
+ CUIAutomation, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationCondition,
+ IUIAutomationInvokePattern, IUIAutomationTogglePattern, TreeScope_Element, TreeScope_Subtree,
+ UIA_AutomationIdPropertyId, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
+ UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_InvokePatternId, UIA_NamePropertyId,
+ UIA_SplitButtonControlTypeId, UIA_TogglePatternId,
+};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-      SendInput,  TrackMouseEvent, INPUT, INPUT_0,
-    INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, TME_LEAVE, TRACKMOUSEEVENT,
-    VIRTUAL_KEY,  VK_LWIN, VK_RETURN};
-use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
+ SendInput, TrackMouseEvent, INPUT, INPUT_0,
+ INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, TME_LEAVE, TRACKMOUSEEVENT,
+ VIRTUAL_KEY, VK_LWIN, VK_RETURN,
+};
+use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow,
+};
 use windows::Win32::UI::Shell::{
-         
-    IShellItem,   SHCreateItemFromParsingName,
-        ShellExecuteW,
-         
-       
-        
-    SIGDN_NORMALDISPLAY};
+ IShellItem, SHCreateItemFromParsingName,
+ ShellExecuteW,
+ 
+ SIGDN_NORMALDISPLAY,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, AppendMenuW,  CheckMenuItem, CreatePopupMenu,
-    CreateWindowExW, DeregisterShellHookWindow,  DestroyMenu, DestroyWindow,
-    EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW,  
-    GetClassNameW, GetCursorPos, GetDlgItem, GetForegroundWindow, 
-      GetWindow, GetWindowLongW, GetWindowRect,
-    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
-    IsWindowVisible,  LoadCursorW, PostMessageW,  RegisterClassExW,
-    RegisterShellHookWindow, RegisterWindowMessageW, SendMessageTimeoutW, SetCursor,
-    SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync, 
-     UpdateLayeredWindow, ASFW_ANY,   
-    GWL_EXSTYLE,  GW_OWNER,  HMENU, HWND_TOPMOST,  
-    IDC_ARROW, IDC_HAND,  MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP,
-    MF_SEPARATOR, MF_STRING, MF_UNCHECKED,    
-     
-    SMTO_ABORTIFHUNG, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-    SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, 
-      SW_SHOWNORMAL,  
-         ULW_ALPHA,
-    WM_APP,   WM_NULL,  WNDCLASSEXW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP};
+ AllowSetForegroundWindow, AppendMenuW, CheckMenuItem, CreatePopupMenu,
+ CreateWindowExW, DeregisterShellHookWindow, DestroyMenu, DestroyWindow,
+ EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, 
+ GetClassNameW, GetCursorPos, GetDlgItem, GetForegroundWindow, 
+ GetWindow, GetWindowLongW, GetWindowRect,
+ GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
+ IsWindowVisible, LoadCursorW, PostMessageW, RegisterClassExW,
+ RegisterShellHookWindow, RegisterWindowMessageW, SendMessageTimeoutW, SetCursor,
+ SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync, 
+ UpdateLayeredWindow, ASFW_ANY, 
+ GWL_EXSTYLE, GW_OWNER, HMENU, HWND_TOPMOST, 
+ IDC_ARROW, IDC_HAND, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP,
+ MF_SEPARATOR, MF_STRING, MF_UNCHECKED, 
+ SMTO_ABORTIFHUNG, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+ SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, 
+ SW_SHOWNORMAL, 
+ ULW_ALPHA,
+ WM_APP, WM_NULL, WNDCLASSEXW, WS_EX_LAYERED,
+ WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+};
 use windows_core::BOOL;
-use windows_numerics::Vector2;
 
 use crate::config::{
-    save_config, to_wide, AppConfig, CleanTopBarEdge, CleanTopBarStyle,
-    MacDockEdge, TaskbarTheme};
-#[cfg(test)]
-use crate::config::{
-    
-       
-        
+ save_config, to_wide, AppConfig, CleanTopBarEdge, CleanTopBarStyle,
+ MacDockEdge, TaskbarTheme,
 };
+#[cfg(test)]
 use crate::bar_render_support::launch_app_path;
 use crate::dock_themes::{
-    bind_active_dock_backdrop_full, clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar,
-    draw_d2d_text, draw_top_bar_popover, is_dock_surface_transparent,
-    layout_clean_top_bar_cfg, layout_top_bar_popover, layout_top_bar_popover_page_cfg,
-    resolve_shelf_spec, rgb_luma, rgba as dt_rgba, shade_rgb, top_bar_popover_dims_cfg,
-    unpack_rgb, CleanTopBarItem, CleanTopBarRenderInfo, CleanTopBarSlot, ControlCenterPage,
-    DockBackdropCtx, QuickSettingsVis, TopBarPopoverHit, TopBarPopoverInfo,
-    TopBarPopoverKind, TopBarPopoverLayout};
-#[cfg(test)]
-use crate::dock_themes::{
-      
-      
-      
-      
-       
-      
+ bind_active_dock_backdrop_full, clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar,
+ draw_d2d_text, draw_top_bar_popover, is_dock_surface_transparent,
+ layout_clean_top_bar_cfg, layout_top_bar_popover, layout_top_bar_popover_page_cfg,
+ resolve_shelf_spec, rgb_luma, rgba as dt_rgba, shade_rgb, top_bar_popover_dims_cfg,
+ unpack_rgb, CleanTopBarItem, CleanTopBarRenderInfo, CleanTopBarSlot, ControlCenterPage,
+ DockBackdropCtx, QuickSettingsVis, TopBarPopoverHit, TopBarPopoverInfo,
+ TopBarPopoverKind, TopBarPopoverLayout,
 };
 #[cfg(test)]
-use crate::dock_themes::{  top_bar_popover_dims};
-use crate::liquid_backdrop::{
-    AcrylicPillRect, LiquidBackdropContext, LiquidBackdropWindow};
 #[cfg(test)]
-use crate::liquid_backdrop::BackdropBlurStyle;
+use crate::dock_themes::{ top_bar_popover_dims,
+};
+use crate::liquid_backdrop::{
+ AcrylicPillRect, LiquidBackdropContext, LiquidBackdropWindow,
+};
+#[cfg(test)]
 use crate::system_media::{
-    AudioOutputDevice, BtDeviceItem, BtDeviceKind, CcSnapshot, ProjectTopology, WifiNetworkItem};
+ AudioOutputDevice, BtDeviceItem, BtDeviceKind, CcSnapshot, ProjectTopology, WifiNetworkItem,
+};
 use crate::taskbar_hide::{
-     is_fullscreen_game_on_monitor};
+ is_fullscreen_game_on_monitor,
+};
 use crate::menu_bar_palette::effective_menu_bar_palette;
 use crate::theme::ThemePalette;
 
@@ -1023,8 +1032,8 @@ unsafe fn track_dock_popup(
     mon: RECT,
 ) -> usize {
     let h_flag = match edge {
-        MacDockEdge::Right => TPM_RIGHTALIGN,
-        MacDockEdge::Left => TPM_LEFTALIGN,
+        MacDockEdge::Right => 
+        MacDockEdge::Left => 
         MacDockEdge::Bottom | MacDockEdge::Top => {
             if pt.x > mon.right - 260 {
                 TPM_RIGHTALIGN
