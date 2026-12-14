@@ -1298,7 +1298,6 @@ pub fn is_tray_overflow_active() -> bool {
         || TRAY_OVERFLOW_ACTIVE.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-#[cfg(test)]
 
 
 /// Clips `Shell_TrayWnd` to an empty 0x0 region instead of adding `WS_EX_LAYERED` + `LWA_ALPHA=0`.
@@ -5276,7 +5275,6 @@ unsafe fn append_clean_top_bar_quick_toggle(parent: HMENU, cfg: &AppConfig) {
 
 
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 
 
 
