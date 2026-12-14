@@ -127,6 +127,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::clock::format_top_bar_clock;
+use super::helpers::{rgba, truncate_title};
 use super::types::MacDockAction;
 use super::types::{TrayAnimState, TrayBarSpec};
 use super::backdrop_cache::{MonitorBackdropCache, MonitorBackdropPane};
@@ -135,8 +136,6 @@ use super::surface::DibSurface;
 use super::{
     MAC_DOCK_WND_CLASS,
     is_tray_overflow_active,
-    rgba,
-    truncate_title,
 };
 pub(super) struct TopBarPopoverState {
     pub(super) hwnd: HWND,
