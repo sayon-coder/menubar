@@ -333,6 +333,9 @@ struct WinEntry {
 
 
 mod types;
+mod tray_state;
+use self::tray_state::{TRAY_OVERFLOW_ACTIVE, TRAY_OVERFLOW_SUMMONING};
+pub use self::tray_state::is_tray_overflow_active;
 mod window;
 pub use self::window::{register_mac_dock_class, MAC_DOCK_WND_CLASS};
 mod helpers;
@@ -811,10 +814,6 @@ pub fn compute_tray_overflow_pos(
     (raw_x.clamp(min_x, max_x), raw_y.clamp(min_y, max_y))
 }
 
-static TRAY_OVERFLOW_SUMMONING: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-static TRAY_OVERFLOW_ACTIVE: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
 static TRAY_OVERFLOW_ABORT: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 static TRAY_OVERFLOW_DISMISS_REQ: std::sync::atomic::AtomicBool =
@@ -824,10 +823,6 @@ static TRAY_OVERFLOW_DISMISSED_AT_MS: std::sync::atomic::AtomicU64 =
 static TRAY_TEMP_RGN_ACTIVE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
-pub fn is_tray_overflow_active() -> bool {
-    TRAY_OVERFLOW_SUMMONING.load(std::sync::atomic::Ordering::SeqCst)
-        || TRAY_OVERFLOW_ACTIVE.load(std::sync::atomic::Ordering::SeqCst)
-}
 
 
 
