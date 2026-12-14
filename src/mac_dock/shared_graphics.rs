@@ -195,7 +195,7 @@ impl SharedGraphicsContext {
         let dpi_f = dpi_q100 as f32 / 100.0;
         let eff_px = (size_px as f32 * dpi_f).clamp(10.0, 52.0);
         let mono_px = (11.5 * dpi_f).clamp(10.0, 32.0);
-        let clock_px = dock_clock_font_px(cfg, dpi_f);
+        let clock_px = menu_bar_clock_font_px(cfg, dpi_f);
         let top_px = (12.5 * dpi_f).clamp(10.5, 34.0);
         unsafe {
             if !labels_ready {
