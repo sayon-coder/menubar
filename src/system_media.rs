@@ -41,7 +41,7 @@ use windows::Win32::Devices::Display::{
     SDC_TOPOLOGY_EXTERNAL, SDC_TOPOLOGY_INTERNAL,
 };
 use windows::Win32::Devices::Properties::DEVPROPTYPE;
-use windows::Win32::Foundation::{CloseHandle, DEVPROPKEY, HWND, LPARAM, POINT, PROPERTYKEY, SIZE, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, DEVPROPKEY, HWND, LPARAM, PROPERTYKEY, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HGDIOBJ,
@@ -92,15 +92,10 @@ use windows::Win32::System::Threading::{
     PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, THREAD_PRIORITY_BELOW_NORMAL,
 };
 use windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED};
-use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationInvokePattern,
-    IUIAutomationScrollItemPattern, IUIAutomationTogglePattern, TreeScope_Descendants,
-    UIA_InvokePatternId, UIA_ScrollItemPatternId, UIA_TogglePatternId,
-};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    keybd_event, mouse_event, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
-    KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, VIRTUAL_KEY, VK_K, VK_LWIN, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
+    keybd_event, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
+    KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_K, VK_LWIN,
+    VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
     VK_MEDIA_PREV_TRACK,
 };
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
@@ -109,9 +104,9 @@ use windows::Win32::UI::Shell::{
     SIIGBF_THUMBNAILONLY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, EnumWindows, FindWindowW, GetClassNameW, GetCursorPos, GetSystemMetrics,
-    GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible, PostMessageW,
-    SendMessageTimeoutW, SetCursorPos, SMTO_ABORTIFHUNG, SM_CMONITORS, SW_SHOWNORMAL,
+    EnumWindows, GetClassNameW, GetSystemMetrics, GetWindowTextW, GetWindowThreadProcessId,
+    IsWindow, IsWindowVisible, PostMessageW, SendMessageTimeoutW, SMTO_ABORTIFHUNG, SM_CMONITORS,
+    SW_SHOWNORMAL,
 };
 
 #[derive(Clone)]
