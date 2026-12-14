@@ -321,9 +321,6 @@ const IDM_WINX_LOCK: usize = 4153;
 
 
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-
-
 #[derive(Clone, PartialEq)]
 struct WinEntry {
     hwnd: HWND,
@@ -1606,7 +1603,7 @@ unsafe fn trigger_tray_chevron_win_b(tray: HWND) -> HWND {
     }
 
     let _ = AllowSetForegroundWindow(ASFW_ANY);
-    send_win_chord(0x42); // Win+B focuses Windows' Notification Chevron in any OS language
+    menu_bar_engine::send_win_chord(0x42); // Win+B focuses Windows' Notification Chevron in any OS language
 
     let mut focused_tray = false;
     for _ in 0..6 {
