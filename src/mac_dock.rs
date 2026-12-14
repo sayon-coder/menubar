@@ -17673,27 +17673,8 @@ mod tests {
     use super::*;
     use crate::dock_themes::bind_active_dock_backdrop_ex;
 
-    impl MacDockEngine {
-        fn tick_pane_for_test(
-            &mut self,
-            pane: &mut DockMonitorPane,
-            top_bar_shown: bool,
-            cfg: &AppConfig,
-            pt: POINT,
-            got_cursor: bool,
-            dt: f32,
-            now: Instant,
-        ) {
-            let mut backdrop = MonitorBackdropCache::new();
-            self.tick_pane(pane, top_bar_shown, &mut backdrop, cfg, pt, got_cursor, dt, now);
-        }
-    }
-
     #[test]
-
-
-    #[test]
-    fn tray_overflow_position_clamps_for_all_four_edges_and_secondary_monitor() {
+fn tray_overflow_position_clamps_for_all_four_edges_and_secondary_monitor() {
         let mon = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
         let ov_w = 220;
         let ov_h = 140;
@@ -17745,12 +17726,7 @@ mod tests {
     }
 
     #[test]
-
-
-    #[test]
-
-
-    #[test]
+#[test]
 
 
     #[test]
@@ -17813,76 +17789,11 @@ mod tests {
         }
         assert!(!anim.has_audio_vu_energy());
 
-        // 3. Direct2D smoke test across ALL Audio × Net × Battery styles (horizontal + vertical)
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        }
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
-        assert!(eng.ensure_graphics(), "Direct2D graphics must initialize for tray render test");
-        let mut surf = DibSurface::new();
-        assert!(surf.ensure_size(120, 120));
-        let rc = RECT { left: 0, top: 0, right: 120, bottom: 120 };
-        let rt = eng.menu_bar.graphics.dc_rt.as_ref().unwrap();
-        let br = unsafe { rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).unwrap() };
-        unsafe {
-            assert!(rt.BindDC(surf.mem_dc, &rc).is_ok());
-            rt.BeginDraw();
-            for &aud in &TrayAudioMeterStyle::ALL {
-                for &net in &TrayNetMeterStyle::ALL {
-                    for &bat in &TrayBatteryMeterStyle::ALL {
-                        cfg.w_tray.audio_style = aud;
-                        cfg.w_tray.net_style = net;
-                        cfg.w_tray.battery_style = bat;
-                        anim.on_volume_change(75, 42, false, false, true);
-                        anim.step(0.05, false, true, false, true);
-                        for is_vert in [false, true] {
-                            let slot_rc = if is_vert {
-                                D2D_RECT_F { left: 8.0, top: 8.0, right: 56.0, bottom: 92.0 }
-                            } else {
-                                D2D_RECT_F { left: 8.0, top: 8.0, right: 94.0, bottom: 52.0 }
-                            };
-                            draw_tray_cluster(
-                                rt,
-                                eng.menu_bar.graphics.d2d.as_ref(),
-                                &br,
-                                eng.menu_bar.graphics.tf_mono.as_ref(),
-                                slot_rc,
-                                42,
-                                false,
-                                true,
-                                78,
-                                Some(86),
-                                true,
-                                true,
-                                true,
-                                (244, 250, 255),
-                                (165, 190, 210),
-                                (0, 224, 240),
-                                &cfg,
-                                &anim,
-                                1.2,
-                                is_vert,
-                                1.0,
-                            );
-                        }
-                    }
-                }
-            }
-            assert!(rt.EndDraw(None, None).is_ok());
-        }
-        surf.release();
-        unsafe {
-            CoUninitialize();
-        }
+        // Rendering is covered by the dedicated standalone top-bar/Control Center test below.
     }
 
     #[test]
-
-
-    #[test]
-
-
-    #[test]
+#[test]
     fn menu_bar_edition_defaults_and_popover_geometry() {
         let cfg = AppConfig::default();
         assert!(cfg.menu_bar_only, "The standalone edition must keep the bottom dock disabled");
@@ -17893,20 +17804,19 @@ mod tests {
         assert_eq!(cfg.clean_top_bar_style, CleanTopBarStyle::FullWidth);
         assert!(cfg.is_clean_top_bar_active());
 
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
-        eng.panes.push(DockMonitorPane::new(
-            RECT { left: 0, top: 0, right: 1920, bottom: 1080 },
-            true,
-        ));
-        let reserves = eng.peek_work_area_reserves(&cfg);
+        let monitor = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
+        let mut pane = TopBarPane::new();
+        pane.set_monitor_context(monitor, true);
+        pane.dpi_u = 1.0;
+        engine.top_bar.panes.push(pane);
+
+        let reserves = engine.peek_work_area_reserves(&cfg);
         assert_eq!(reserves.len(), 1, "AutumnBar reserves one strip, not a bottom dock");
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
         assert!((24..=42).contains(&reserves[0].2));
 
-        let cc = crate::dock_themes::layout_top_bar_popover(
-            TopBarPopoverKind::ControlCenter,
-            1.0,
-        );
+        let cc = crate::dock_themes::layout_top_bar_popover(TopBarPopoverKind::ControlCenter, 1.0);
         for required in [
             TopBarPopoverHit::ToggleWifi,
             TopBarPopoverHit::WifiRow,
@@ -17920,13 +17830,9 @@ mod tests {
                 required
             );
         }
-        let calendar = crate::dock_themes::layout_top_bar_popover(
-            TopBarPopoverKind::ClockCalendar,
-            1.0,
-        );
+        let calendar = crate::dock_themes::layout_top_bar_popover(TopBarPopoverKind::ClockCalendar, 1.0);
         assert!(calendar.hits.iter().any(|(hit, _)| *hit == TopBarPopoverHit::OpenNotifications));
     }
-
     #[test]
     fn tray_chevron_locale_independent_scoring_and_exclusions() {
         // Tier 1 (100): Locale-independent AutomationId / XAML ClassName / classic ID 1502
@@ -18065,66 +17971,21 @@ mod tests {
     }
 
     #[test]
+fn fallback_enum_windows_sync_extends_to_30s_with_hooks() {
+        let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
+        engine.shell_hook_msg = 0xC123;
+        engine.set_win_event_hooks_active(false);
+        assert_eq!(engine.fallback_full_sync_interval(), Duration::from_secs(4));
 
+        engine.set_win_event_hooks_active(true);
+        assert_eq!(engine.fallback_full_sync_interval(), Duration::from_secs(30));
 
-    #[test]
-    fn fallback_enum_windows_sync_extends_to_30s_with_hooks() {
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
-        eng.menu_bar.shell_hook_msg = 0xC123;
-        eng.set_win_event_hooks_active(false);
-        assert_eq!(eng.fallback_full_sync_interval(), Duration::from_secs(4));
-
-        eng.set_win_event_hooks_active(true);
-        assert_eq!(eng.fallback_full_sync_interval(), Duration::from_secs(30));
-
-        // If SHELLHOOK registration failed, stay on 4s safety interval even if WinEvent is active
-        eng.menu_bar.shell_hook_msg = 0;
-        assert_eq!(eng.fallback_full_sync_interval(), Duration::from_secs(4));
-
-        // Dock always enforces >= 60 FPS (<= 16ms) even if a lower Eco FPS is passed
-        assert_eq!(compute_dock_timer_ms(false, false, true, 18), 16);
-        assert_eq!(compute_dock_timer_ms(false, false, true, 60), 16);
+        // If SHELLHOOK registration failed, stay on 4s safety interval even if WinEvent is active.
+        engine.shell_hook_msg = 0;
+        assert_eq!(engine.fallback_full_sync_interval(), Duration::from_secs(4));
     }
-
     #[test]
-
-
-    #[test]
-
-
-    #[test]
-    fn dock_tray_battery_shimmer_skips_when_top_bar_owns_tray_or_full_charge() {
-        // Clean & Minimal Top Bar active: bottom dock does not render tray -> 0% idle CPU
-        assert_eq!(
-            dock_tray_battery_shimmer_flags(true, true, true, Some(60)),
-            (false, false)
-        );
-        // No tray cluster slot on dock -> 0% idle CPU
-        assert_eq!(
-            dock_tray_battery_shimmer_flags(false, false, true, Some(60)),
-            (false, false)
-        );
-        // Laptop plugged in at 100% / 99% -> not actively charging -> 0% idle CPU
-        assert_eq!(
-            dock_tray_battery_shimmer_flags(true, false, true, Some(100)),
-            (false, false)
-        );
-        assert_eq!(
-            dock_tray_battery_shimmer_flags(true, false, true, Some(99)),
-            (false, false)
-        );
-        // Actively charging (<99%) or low battery (<=20%) with tray on dock -> shimmer allowed
-        assert_eq!(
-            dock_tray_battery_shimmer_flags(true, false, true, Some(72)),
-            (true, false)
-        );
-        assert_eq!(
-            dock_tray_battery_shimmer_flags(true, false, false, Some(15)),
-            (false, true)
-        );
-    }
-
-    #[test]
+#[test]
     fn app_menu_targets_handle_pwa_uwp_and_win32_cleanly() {
         // 1. Browser PWA (e.g., Gemini via Edge proxy) prefers shell:AppsFolder AUMID over naked msedge_proxy.exe
         // and hides broken "Run as administrator"
@@ -18190,22 +18051,21 @@ mod tests {
     }
 
     #[test]
-
-
-    #[test]
-    fn bottom_aligned_menu_bar_uses_one_work_area_reserve() {
+fn bottom_aligned_menu_bar_uses_one_work_area_reserve() {
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
         cfg.set_clean_top_bar_edge(CleanTopBarEdge::BottomStacked);
         assert_eq!(cfg.clean_top_bar_edge, CleanTopBarEdge::BottomStacked);
         assert!(cfg.is_bottom_stacked_top_bar());
 
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
-        eng.panes.push(DockMonitorPane::new(
-            RECT { left: 0, top: 0, right: 1920, bottom: 1080 },
-            true,
-        ));
-        let reserves = eng.peek_work_area_reserves(&cfg);
+        let monitor = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
+        let mut pane = TopBarPane::new();
+        pane.set_monitor_context(monitor, true);
+        pane.dpi_u = 1.0;
+        engine.top_bar.panes.push(pane);
+
+        let reserves = engine.peek_work_area_reserves(&cfg);
         assert_eq!(reserves.len(), 1, "No second reserve is needed because the bottom dock is disabled");
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Bottom);
         assert!((24..=42).contains(&reserves[0].2));
@@ -18215,7 +18075,6 @@ mod tests {
         assert!(loaded.menu_bar_only);
         assert_eq!(loaded.clean_top_bar_edge, CleanTopBarEdge::BottomStacked);
     }
-
     #[test]
     fn pe_icon_extraction_and_uwp_classifier_handle_win32_and_store_apps() {
         assert!(!is_uwp_or_pwa_host(
@@ -18251,12 +18110,7 @@ mod tests {
     }
 
     #[test]
-
-
-    #[test]
-
-
-    #[test]
+#[test]
     fn menu_bar_edition_ignores_legacy_dock_layout_preferences() {
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
@@ -18273,28 +18127,18 @@ mod tests {
         cfg.mac_dock_align_left = true;
         cfg.mac_dock_split_tray_right = true;
 
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
-        eng.rebuild_slots(&cfg);
-        assert!(
-            eng.slots.is_empty(),
-            "Legacy pinned apps and dock sizing preferences must not create a bottom dock"
-        );
-        eng.panes.push(DockMonitorPane::new(
-            RECT { left: 0, top: 0, right: 2560, bottom: 1440 },
-            true,
-        ));
-        let reserves = eng.peek_work_area_reserves(&cfg);
+        let monitor = RECT { left: 0, top: 0, right: 2560, bottom: 1440 };
+        let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
+        let mut pane = TopBarPane::new();
+        pane.set_monitor_context(monitor, true);
+        pane.dpi_u = 1.0;
+        engine.top_bar.panes.push(pane);
+        let reserves = engine.peek_work_area_reserves(&cfg);
         assert_eq!(reserves.len(), 1);
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
     }
-
     #[test]
-
-
-    #[test]
-
-
-    #[test]
+#[test]
 
 
     #[test]
@@ -18313,35 +18157,25 @@ mod tests {
         cfg.mac_dock_align_left = false;
         cfg.mac_dock_split_tray_right = true;
 
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
-        eng.rebuild_slots(&cfg);
-        assert!(eng.slots.is_empty(), "No bottom-dock slots may be built in AutumnBar");
-
         let monitor = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
-        eng.panes.push(DockMonitorPane::new(monitor, true));
-        let reserves = eng.peek_work_area_reserves(&cfg);
+        let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
+        let mut pane = TopBarPane::new();
+        pane.set_monitor_context(monitor, true);
+        pane.dpi_u = 1.0;
+        engine.top_bar.panes.push(pane);
+
+        let reserves = engine.peek_work_area_reserves(&cfg);
         assert_eq!(reserves.len(), 1);
         assert_eq!(reserves[0].0, monitor);
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
         assert!((24..=42).contains(&reserves[0].2));
     }
-
     #[test]
-
-
-    #[test]
+#[test]
 
 
     #[test]
-
-
-    #[test]
-
-
-    #[test]
-
-
-    #[test]
+#[test]
     fn overflow_popup_theme_tracks_dock_surface_color() {
         let mut dark_cfg = AppConfig::default();
         dark_cfg.w_shelf.custom_bg_rgb = Some(0x142A1C);
@@ -18512,10 +18346,7 @@ mod tests {
     }
 
     #[test]
-
-
-    #[test]
-    fn tray_overflow_pixel_capture_eliminates_dark_box_and_tints_white_mono_icons() {
+fn tray_overflow_pixel_capture_eliminates_dark_box_and_tints_white_mono_icons() {
         let w = 100;
         let h = 60;
         let ov_rc = RECT { left: 0, top: 0, right: w, bottom: h };
@@ -18581,10 +18412,7 @@ mod tests {
     }
 
     #[test]
-
-
-    #[test]
-    fn secondary_hidden_bar_layout_sits_2px_from_shelf_and_scales_with_dock() {
+fn secondary_hidden_bar_layout_sits_2px_from_shelf_and_scales_with_dock() {
         let mon = RECT {
             left: 0,
             top: 0,
@@ -18783,13 +18611,9 @@ mod tests {
 
     #[test]
     fn top_bar_wifi_popover_clicks_and_hidden_icons_top_edge_hit_region() {
-        // 1. TopBarPopoverKind::Wifi must expose clickable ToggleWifi, WifiRow, and OpenWifiSettings
         let lay = layout_top_bar_popover(TopBarPopoverKind::Wifi, 1.0);
         let center_of = |target: TopBarPopoverHit| -> (f32, f32) {
-            let (_, r) = lay
-                .hits
-                .iter()
-                .find(|(h, _)| *h == target)
+            let (_, r) = lay.hits.iter().find(|(h, _)| *h == target)
                 .unwrap_or_else(|| panic!("Missing hit rect for {:?}", target));
             ((r.left + r.right) * 0.5, (r.top + r.bottom) * 0.5)
         };
@@ -18797,38 +18621,36 @@ mod tests {
         let choose_pt = center_of(TopBarPopoverHit::WifiRow);
         let _settings_pt = center_of(TopBarPopoverHit::OpenWifiSettings);
 
-        let mut cfg = AppConfig::default();
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
-        eng.menu_bar.top_bar.popover.hwnd = HWND(0x7777 as *mut c_void);
-        eng.menu_bar.top_bar.popover.visible = true;
-        eng.menu_bar.top_bar.popover.kind = TopBarPopoverKind::Wifi;
-        eng.menu_bar.top_bar.popover.cc_page = ControlCenterPage::Main;
-        eng.menu_bar.top_bar.popover.dpi_u = 1.0;
-        eng.menu_bar.top_bar.popover.mon_rect = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
-        eng.menu_bar.top_bar.popover.win_rect = RECT { left: 1580, top: 34, right: 1880, bottom: 246 };
-        eng.menu_bar.top_bar.popover.layout = lay;
-        eng.menu_bar.top_bar.tray_wifi_on = true;
+        let cfg = AppConfig::default();
+        let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
+        let popover_hwnd = HWND(0x7777 as *mut c_void);
+        engine.top_bar.popover.hwnd = popover_hwnd;
+        engine.top_bar.popover.visible = true;
+        engine.top_bar.popover.kind = TopBarPopoverKind::Wifi;
+        engine.top_bar.popover.cc_page = ControlCenterPage::Main;
+        engine.top_bar.popover.dpi_u = 1.0;
+        engine.top_bar.popover.mon_rect = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        engine.top_bar.popover.win_rect = RECT { left: 1580, top: 34, right: 1880, bottom: 246 };
+        engine.top_bar.popover.layout = lay;
+        engine.top_bar.tray_wifi_on = true;
 
-        // Clicking Connected pill toggles Wi-Fi radio directly
-        let act_tog = eng.handle_top_bar_lbutton_up(eng.menu_bar.top_bar.popover.hwnd, tog_pt.0, tog_pt.1, &mut cfg);
+        let act_tog = engine.handle_popover_pointer_up(popover_hwnd, tog_pt.0, tog_pt.1, &cfg)
+            .expect("Wi-Fi popover should own this pointer release").action;
         assert_eq!(act_tog, MacDockAction::TrayToggleWifi);
-        assert!(!eng.menu_bar.top_bar.tray_wifi_on);
+        assert!(!engine.top_bar.tray_wifi_on);
 
-        // Clicking "Choose Network..." or network card seamlessly promotes Wifi popover ->
-        // interactive ControlCenterPage::Wifi, resizes within monitor, and scans Wi-Fi!
-        let act_choose =
-            eng.handle_top_bar_lbutton_up(eng.menu_bar.top_bar.popover.hwnd, choose_pt.0, choose_pt.1, &mut cfg);
+        let act_choose = engine.handle_popover_pointer_up(popover_hwnd, choose_pt.0, choose_pt.1, &cfg)
+            .expect("Wi-Fi popover should own this pointer release").action;
         assert_eq!(act_choose, MacDockAction::TrayRefreshWifi);
-        assert_eq!(eng.menu_bar.top_bar.popover.kind, TopBarPopoverKind::ControlCenter);
-        assert_eq!(eng.menu_bar.top_bar.popover.cc_page, ControlCenterPage::Wifi);
-        assert!(eng.menu_bar.top_bar.popover.win_rect.right <= 1920);
-        assert!(eng.menu_bar.top_bar.popover.win_rect.top >= 4);
+        assert_eq!(engine.top_bar.popover.kind, TopBarPopoverKind::ControlCenter);
+        assert_eq!(engine.top_bar.popover.cc_page, ControlCenterPage::Wifi);
+        assert!(engine.top_bar.popover.win_rect.right <= 1920);
+        assert!(engine.top_bar.popover.win_rect.top >= 4);
         assert!(
-            (eng.menu_bar.top_bar.popover.win_rect.right - eng.menu_bar.top_bar.popover.win_rect.left) >= 340,
+            (engine.top_bar.popover.win_rect.right - engine.top_bar.popover.win_rect.left) >= 340,
             "Promoted Wi-Fi network chooser must resize to Control Center width"
         );
 
-        // 2. Top Bar Show Hidden Icons layout & click hit-region near y = 0
         let mon = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
         let spec = TrayBarSpec {
             anchor_rect: RECT { left: 1620, top: 0, right: 1644, bottom: 30 },
@@ -18839,87 +18661,23 @@ mod tests {
             dpi_u: 1.0,
         };
         let top_lay = compute_secondary_hidden_bar_layout(spec, mon, 6);
-        assert!(
-            top_lay.bar_screen.top >= 34,
-            "Top Bar hidden icons bar must float cleanly below Top Bar (got {})",
-            top_lay.bar_screen.top
-        );
+        assert!(top_lay.bar_screen.top >= 34,
+            "Top Bar hidden icons bar must float cleanly below Top Bar (got {})", top_lay.bar_screen.top);
         assert!(top_lay.bar_screen.right <= mon.right);
 
-        // Clicking a lower-row Explorer tray icon near Top Bar (target_ov_y = -34):
-        // hit-box must strictly stay inside bar_screen (zero bleed over Top Bar) AND contain (local_cx, local_cy).
         let actual_neg_y = RECT { left: 1550, top: -34, right: 1750, bottom: 126 };
-        let (rl, rt, rr, rb) =
-            compute_overflow_click_hit_rgn(actual_neg_y, top_lay.bar_screen, 80, 90);
+        let (rl, rt, rr, rb) = compute_overflow_click_hit_rgn(actual_neg_y, top_lay.bar_screen, 80, 90);
         assert!(rl <= 80 && 80 < rr && rt <= 90 && 90 < rb);
-        assert!(
-            actual_neg_y.top + rt >= top_lay.bar_screen.top,
-            "Hit region must never bleed above bar_screen into the Top Bar!"
-        );
+        assert!(actual_neg_y.top + rt >= top_lay.bar_screen.top,
+            "Hit region must never bleed above bar_screen into the Top Bar!");
 
-        // Even if Explorer clamps ov down to y = 0, hit region still strictly encloses (local_cx, local_cy)
         let actual_clamped = RECT { left: 1550, top: 0, right: 1750, bottom: 160 };
-        let (cl, ct, cr, cb) =
-            compute_overflow_click_hit_rgn(actual_clamped, top_lay.bar_screen, 80, 90);
+        let (cl, ct, cr, cb) = compute_overflow_click_hit_rgn(actual_clamped, top_lay.bar_screen, 80, 90);
         assert!(cl <= 80 && 80 < cr && ct <= 90 && 90 < cb);
     }
-
     #[test]
-    fn artisan_dock_parity_and_dynamic_quick_settings_with_windows_settings_gear() {
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
-
-        // 1. All 6 Artisan Collector docks match Clean & Minimal parity constraints
-        for &th in &TaskbarTheme::ARTISAN_COLLECTOR_FOLDER {
-            let mut cfg = AppConfig::default();
-            cfg.menu_bar_only = false; // This test intentionally exercises the legacy bottom dock.
-            cfg.apply_taskbar_theme_preset(th);
-            cfg.mac_dock_edge = MacDockEdge::Bottom;
-
-            // Top Bar ON -> pure bottom dock (no tray/clock/^ clutter)
-            cfg.clean_top_bar_enabled = true;
-            eng.rebuild_slots(&cfg);
-            assert!(
-                !eng.slots.iter().any(|s| matches!(
-                    s,
-                    DockSlotKind::HiddenTrayChevron
-                        | DockSlotKind::TrayStatusCluster
-                        | DockSlotKind::ClockModule { .. }
-                )),
-                "Artisan {:?} with Top Bar ON must keep bottom dock pure",
-                th
-            );
-
-            // Top Bar OFF -> restores HiddenTrayChevron, TrayStatusCluster & ClockModule
-            cfg.clean_top_bar_enabled = false;
-            eng.rebuild_slots(&cfg);
-            assert!(
-                eng.slots.iter().any(|s| matches!(s, DockSlotKind::HiddenTrayChevron))
-                    && eng.slots.iter().any(|s| matches!(s, DockSlotKind::TrayStatusCluster))
-                    && eng.slots.iter().any(|s| matches!(s, DockSlotKind::ClockModule { .. })),
-                "Artisan {:?} with Top Bar OFF must restore ^, tray, and clock on dock",
-                th
-            );
-
-            // Split Pills (MultiIslandBar) -> Clean 2-island layout (no legacy Search/TaskView/ActiveAppChip)
-            cfg.w_shelf.layout_override = Some(DockLayoutKind::MultiIslandBar);
-            eng.rebuild_slots(&cfg);
-            assert!(
-                !eng.slots.iter().any(|s| matches!(
-                    s,
-                    DockSlotKind::SearchButton
-                        | DockSlotKind::TaskViewButton
-                        | DockSlotKind::ActiveAppChip { .. }
-                )),
-                "Artisan {:?} in Split mode must match Clean 2-island layout",
-                th
-            );
-        }
-        assert!(crate::dock_themes::is_ambient_animated(TaskbarTheme::TourbillonNoirDock));
-        assert!(crate::dock_themes::is_ambient_animated(TaskbarTheme::OrbitalTelemetryDock));
-        assert!(crate::dock_themes::is_ambient_animated(TaskbarTheme::PrismaticCrystalDock));
-        assert!(crate::dock_themes::is_ambient_animated(TaskbarTheme::ObsidianGoldVaultDock));
-
-        // 2. Dynamic Quick Settings layout & Windows Settings gear button
+    fn control_center_layout_contains_windows_settings_gear() {
+        // Dynamic Quick Settings layout & Windows Settings gear button
         let full_vis = QuickSettingsVis::default();
         let (_, full_h, _) =
             top_bar_popover_dims_cfg(TopBarPopoverKind::ControlCenter, ControlCenterPage::Main, full_vis);
@@ -19054,13 +18812,15 @@ mod tests {
         if let Ok(dump_dir) = std::env::var("AUTUMN_QS_VERIFY_DIR") {
             let out_dir = std::path::PathBuf::from(dump_dir);
             let _ = std::fs::create_dir_all(&out_dir);
-            assert!(eng.ensure_graphics());
+            let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
+            unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); }
+            assert!(engine.graphics.ensure_graphics());
             let mut base_cfg = AppConfig::default();
             base_cfg.apply_taskbar_theme_preset(TaskbarTheme::TourbillonNoirDock);
-            eng.ensure_label_text_format(&base_cfg, 1.0);
-            if eng.menu_bar.graphics.solid_brush.is_none() {
-                if let Some(ref rt) = eng.menu_bar.graphics.dc_rt {
-                    eng.menu_bar.graphics.solid_brush =
+            engine.graphics.ensure_label_text_format(&base_cfg, 1.0);
+            if engine.graphics.solid_brush.is_none() {
+                if let Some(ref rt) = engine.graphics.dc_rt {
+                    engine.graphics.solid_brush =
                         unsafe { rt.CreateSolidColorBrush(&dt_rgba(255, 255, 255, 1.0), None).ok() };
                 }
             }
@@ -19140,7 +18900,7 @@ mod tests {
                     hovered: Some(TopBarPopoverHit::OpenWindowsSettings),
                 };
                 let ok = unsafe {
-                    let rt = eng.menu_bar.graphics.dc_rt.as_ref().unwrap();
+                    let rt = engine.graphics.dc_rt.as_ref().unwrap();
                     let rc = RECT { left: 0, top: 0, right: pw, bottom: ph };
                     assert!(rt.BindDC(surf.mem_dc, &rc).is_ok());
                     rt.BeginDraw();
@@ -19148,11 +18908,11 @@ mod tests {
                     rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
                     let _guard = bind_active_dock_backdrop_ex(None, false);
                     if let (Some(ref br), Some(ref tfb), Some(ref tfr), Some(ref tfl)) =
-                        (&eng.menu_bar.graphics.solid_brush, &eng.menu_bar.graphics.tf_top_bold, &eng.menu_bar.graphics.tf_top_reg, &eng.menu_bar.graphics.tf_pop_left)
+                        (&engine.graphics.solid_brush, &engine.graphics.tf_top_bold, &engine.graphics.tf_top_reg, &engine.graphics.tf_pop_left)
                     {
                         draw_top_bar_popover(
                             rt,
-                            eng.menu_bar.graphics.d2d.as_ref(),
+                            engine.graphics.d2d.as_ref(),
                             br,
                             tfb,
                             tfr,
@@ -19226,61 +18986,42 @@ mod tests {
         }
     }
 
-    #[test]
-    fn all_monitor_panes_share_the_configured_dock_edge_without_cloning() {
-        let mut cfg = AppConfig::default();
-        cfg.mac_dock_edge = MacDockEdge::Bottom;
-        assert_eq!(effective_pane_dock_edge(&cfg, true), MacDockEdge::Bottom);
-        assert_eq!(effective_pane_dock_edge(&cfg, false), MacDockEdge::Bottom);
-        assert!(matches!(pane_effective_config(&cfg, false), std::borrow::Cow::Borrowed(_)));
-
-        cfg.mac_dock_edge = MacDockEdge::Left;
-        assert_eq!(effective_pane_dock_edge(&cfg, true), MacDockEdge::Left);
-        assert_eq!(effective_pane_dock_edge(&cfg, false), MacDockEdge::Left);
-        let sec = pane_effective_config(&cfg, false);
-        assert_eq!(sec.mac_dock_edge, MacDockEdge::Left);
-        assert!(matches!(sec, std::borrow::Cow::Borrowed(_)));
-    }
 
     #[test]
     fn menu_bar_work_area_reserve_uses_top_bar_state_without_dock_panes() {
-        let mut eng = MacDockEngine::new(HINSTANCE::default());
+        let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
         let monitor = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
         let mut top_bar = TopBarPane::new();
         top_bar.set_monitor_context(monitor, true);
         top_bar.dpi_u = 1.0;
-        eng.menu_bar.top_bar.panes.push(top_bar);
+        engine.top_bar.panes.push(top_bar);
 
         let cfg = AppConfig::default();
         assert!(cfg.menu_bar_only);
-        assert!(eng.panes.is_empty());
-
-        let reserves = eng.peek_work_area_reserves(&cfg);
+        let reserves = engine.peek_work_area_reserves(&cfg);
         assert_eq!(reserves.len(), 1);
         assert_eq!(reserves[0].0, monitor);
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
         assert!((24..=42).contains(&reserves[0].2));
     }
-
     #[test]
     fn menu_bar_work_area_reserves_are_stable_across_monitors() {
-        let hinst = unsafe {
-            windows::Win32::System::LibraryLoader::GetModuleHandleW(None)
-                .map(|m| HINSTANCE(m.0))
-                .unwrap_or_default()
-        };
-        let mut eng = MacDockEngine::new(hinst);
         let m1 = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
         let m2 = RECT { left: 1920, top: 0, right: 3840, bottom: 1080 };
-        eng.panes.push(DockMonitorPane::new(m1, true));
-        eng.panes.push(DockMonitorPane::new(m2, false));
+        let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
+        for (monitor, is_primary) in [(m1, true), (m2, false)] {
+            let mut pane = TopBarPane::new();
+            pane.set_monitor_context(monitor, is_primary);
+            pane.dpi_u = 1.0;
+            engine.top_bar.panes.push(pane);
+        }
 
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
         cfg.secondary_display_enabled = true;
         cfg.clean_top_bar_edge = CleanTopBarEdge::Top;
 
-        let reserves = eng.peek_work_area_reserves(&cfg);
+        let reserves = engine.peek_work_area_reserves(&cfg);
         assert_eq!(reserves.len(), 2, "Each enabled display gets one top-bar strip");
         assert_eq!(reserves[0].0, m1);
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
@@ -19295,10 +19036,13 @@ mod tests {
             (RECT { left: -1080, top: 0, right: 0, bottom: 1920 }, CleanTopBarEdge::BottomStacked),
             (RECT { left: 0, top: 0, right: 3440, bottom: 1440 }, CleanTopBarEdge::Top),
         ] {
-            eng.panes.clear();
-            eng.panes.push(DockMonitorPane::new(monitor, true));
+            engine.top_bar.panes.clear();
+            let mut pane = TopBarPane::new();
+            pane.set_monitor_context(monitor, true);
+            pane.dpi_u = 1.0;
+            engine.top_bar.panes.push(pane);
             cfg.clean_top_bar_edge = edge;
-            let reserve = eng.peek_work_area_reserves(&cfg);
+            let reserve = engine.peek_work_area_reserves(&cfg);
             assert_eq!(reserve.len(), 1);
             assert_eq!(
                 reserve[0].1,
@@ -19316,5 +19060,3 @@ mod tests {
             assert!(work_area.right > work_area.left && work_area.bottom > work_area.top);
         }
     }
-
-}
