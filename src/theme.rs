@@ -275,8 +275,6 @@ pub enum ColorHarmonyMood {
     VibrantMulti,
 }
 
-impl ColorHarmonyMood {
-}
 
 /// Rich perceptual + spatial + visual-saliency wallpaper color profile extracted via 8-cluster
 /// OKLab K-Means++. Drives edge-adaptive glass tinting, multi-hue accents, WCAG contrast, and
