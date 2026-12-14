@@ -3,7 +3,7 @@ use std::mem::size_of;
 
 use std::time::{Duration, Instant};
 
-use windows::core::{w, PCWSTR, PWSTR};
+use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
     COLORREF,
     HINSTANCE,
@@ -79,8 +79,6 @@ use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED,
 };
 
-use windows::Win32::System::Threading::{
-};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     CUIAutomation,
@@ -115,8 +113,6 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     TRACKMOUSEEVENT,
     VIRTUAL_KEY,
     VK_RETURN,
-};
-use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow,
@@ -187,8 +183,6 @@ use crate::dock_themes::{
     unpack_rgb,
 };
 
-use crate::system_media::{
-};
 use crate::menu_bar_palette::effective_menu_bar_palette;
 
 
@@ -3763,7 +3757,27 @@ pub(crate) fn compute_dock_glass_menu_theme(cfg: &AppConfig) -> crate::glass_men
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dock_themes::bind_active_dock_backdrop_ex;
+    use crate::config::{CleanTopBarEdge, CleanTopBarStyle};
+    use crate::dock_themes::{
+        bind_active_dock_backdrop_ex,
+        draw_top_bar_popover,
+        layout_top_bar_popover,
+        layout_top_bar_popover_page_cfg,
+        top_bar_popover_dims_cfg,
+        ControlCenterPage,
+        QuickSettingsVis,
+        TopBarPopoverHit,
+        TopBarPopoverInfo,
+        TopBarPopoverKind,
+    };
+    use crate::menu_bar::top_bar_pane::TopBarPane;
+    use crate::system_media::{AudioOutputDevice, ProjectTopology};
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB,
+        BITMAPINFO,
+        BITMAPINFOHEADER,
+        DIB_RGB_COLORS,
+    };
 
     #[test]
     fn tray_overflow_position_clamps_for_all_four_edges_and_secondary_monitor() {
@@ -4737,6 +4751,7 @@ mod tests {
                         ph as u32,
                         Some(src.as_mut_ptr() as *mut c_void),
                         &mut bi,
+                        DIB_RGB_COLORS,
                     );
                 }
                 let mut out = vec![0u8; (pw as usize) * (ph as usize) * 4];
