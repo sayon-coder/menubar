@@ -81,6 +81,8 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 
 ## Progress in this continuation
 
+- The first shelf-renderer gate identified shared live hidden-tray/context-menu dependencies. Restored `resolve_shelf_spec`, RGB/luminance helpers and the `dt_rgba` alias to the production import set for `MenuBarEngine`'s empty-area glass menu and hidden-tray overflow surface. The renderer helpers themselves are not being removed from the active path; only unused legacy shelf/card art is test-only. Windows CI is rerunning this refined boundary.
+
 - Gated the dock-only shelf/card/art render functions, legacy backdrop/keycap/tooltip/clock helpers and dock-specific text/cache render routines to test builds; the one top-bar popover layout helper was already test-only. A dependency-graph audit identified no live menu-bar callers. Split the legacy renderer imports in `mac_dock.rs`; retained the standalone bar renderer and popover APIs. Windows MSVC CI is pending.
 
 - Follow-up to the config gate: move legacy pin/spacer imports into the same test-only module scope so the production `mac_dock` support module no longer imports types that are absent from release builds. Windows CI is required before treating this as verified.
