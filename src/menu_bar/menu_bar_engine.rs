@@ -86,10 +86,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos,
 };
 
-use super::{
-    MacDockAction,
-    send_win_chord,
-};
 use super::types::MacDockAction;
 use super::shared_graphics::SharedGraphicsContext;
 use super::top_bar_pane::{
