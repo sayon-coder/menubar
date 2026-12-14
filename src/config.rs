@@ -2092,8 +2092,10 @@ impl TaskbarTheme {
     }
 }
 
+#[cfg(test)]
 pub const DOCK_SPACER_PATH: &str = "__autumn_spacer__";
 
+#[cfg(test)]
 #[derive(Clone, PartialEq, Eq)]
 pub struct AppShortcut {
     pub name: String,
@@ -2102,10 +2104,12 @@ pub struct AppShortcut {
     pub offset_y: i32,
 }
 
+#[cfg(test)]
 pub fn is_dock_spacer_pin(pin: &AppShortcut) -> bool {
     pin.path.eq_ignore_ascii_case(DOCK_SPACER_PATH)
 }
 
+#[cfg(test)]
 pub fn make_dock_spacer_pin() -> AppShortcut {
     AppShortcut {
         name: "Spacer".to_string(),
@@ -2230,6 +2234,7 @@ pub struct AppConfig {
     /// When `true` in Split Pills (`MultiIslandBar`), pins the System Tray + Clock pill flush to the
     /// right monitor corner (exact Windows 11 Split Pills behavior) while Apps align Center or Left.
     pub mac_dock_split_tray_right: bool,
+    #[cfg(test)]
     pub mac_dock_pinned: Vec<AppShortcut>,
 
     // Native Taskbar custom pill/tray background colors (e.g., Autumn Crystal / Split Pills)
@@ -3460,6 +3465,7 @@ impl DockShelfFrameConfig {
     }
 }
 
+#[cfg(test)]
 pub const MAX_PINNED_APPS: usize = 32;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3790,6 +3796,7 @@ impl Default for AppConfig {
             qs_show_settings_btn: true,
             mac_dock_align_left: false,
             mac_dock_split_tray_right: false,
+            #[cfg(test)]
             mac_dock_pinned: Vec::new(),
 
             dock_bar_enabled: true,
@@ -3966,6 +3973,7 @@ impl AppConfig {
     /// overrides back to the active theme's curated defaults while keeping `self.tb_theme` & pins!
     pub fn reset_dock_style_keep_theme(&mut self) {
         let cur_theme = self.tb_theme;
+        #[cfg(test)]
         let cur_pins = self.mac_dock_pinned.clone();
         let cur_edge = self.mac_dock_edge;
         let keep_super_dock = cur_theme.supports_super_dock() && self.mac_dock_enabled;
@@ -3999,7 +4007,10 @@ impl AppConfig {
         if keep_super_dock {
             self.set_super_dock_mode(true);
         }
-        self.mac_dock_pinned = cur_pins;
+        #[cfg(test)]
+        {
+            self.mac_dock_pinned = cur_pins;
+        }
         self.set_mac_dock_edge_smart(cur_edge);
     }
 
