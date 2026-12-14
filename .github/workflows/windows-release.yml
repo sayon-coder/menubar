@@ -1,0 +1,60 @@
+name: AutumnBar Windows x64 release build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-release:
+    name: Build single-file AutumnBar package
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install stable MSVC Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Compile AutumnBar version resource
+        shell: pwsh
+        run: |
+          $kitRoot = Join-Path ([Environment]::GetEnvironmentVariable("ProgramFiles(x86)")) "Windows Kits\10\bin"
+          $rc = Get-ChildItem -Path $kitRoot -Filter rc.exe -Recurse -ErrorAction Stop |
+            Where-Object { $_.FullName -match "\\x64\\rc\.exe$" } |
+            Sort-Object -Property FullName -Descending |
+            Select-Object -First 1
+          if (-not $rc) { throw "Windows SDK x64 resource compiler was not found." }
+          & $rc.FullName /nologo /fo assets\AutumnBar.res assets\AutumnBar.rc
+          if ($LASTEXITCODE -ne 0) { throw "AutumnBar resource compilation failed." }
+
+      - name: Build AutumnBar executable
+        run: cargo build --locked --release --bin AutumnBar
+
+      - name: Assemble single-executable package
+        shell: pwsh
+        run: |
+          $package = "dist\AutumnBar-Windows-x64"
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          Copy-Item "target\release\AutumnBar.exe" "$package\AutumnBar.exe"
+          Copy-Item "LICENSE" "$package\LICENSE"
+          Copy-Item "PRIVACY.md" "$package\PRIVACY.md"
+          Compress-Archive -Path "$package\*" -DestinationPath "dist\AutumnBar-Windows-x64.zip" -CompressionLevel Optimal -Force
+
+      - name: Upload Windows x64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutumnBar-Windows-x64
+          path: dist/AutumnBar-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30

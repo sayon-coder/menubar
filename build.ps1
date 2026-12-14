@@ -1,51 +1,92 @@
+$ErrorActionPreference = "Stop"
 Push-Location $PSScriptRoot
 try {
-    $vcvars = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
-    foreach ($rcBase in @("AutumnDeck", "AutumnWatchdog")) {
+    # Prefer Cargo from the standard per-user Rust installation when it is not already on PATH.
+    if (-not (Get-Command cargo.exe -ErrorAction SilentlyContinue)) {
+        $cargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
+        if (Test-Path $cargoBin) {
+            $env:PATH = "$cargoBin;$env:PATH"
+        }
+    }
+    if (-not (Get-Command cargo.exe -ErrorAction SilentlyContinue)) {
+        throw "Cargo was not found. Install the Rust MSVC toolchain or add %USERPROFILE%\.cargo\bin to PATH."
+    }
+
+    # Locate the Windows SDK resource compiler without hard-coding a Visual Studio edition.
+    $rcCommand = Get-Command rc.exe -ErrorAction SilentlyContinue
+    $rcPath = if ($rcCommand) { $rcCommand.Source } else { $null }
+    if (-not $rcPath) {
+        $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+        if ($pf86) {
+            $kitRoot = Join-Path $pf86 "Windows Kits\10\bin"
+            if (Test-Path $kitRoot) {
+                $rcFile = Get-ChildItem -Path $kitRoot -Filter rc.exe -Recurse -ErrorAction SilentlyContinue |
+                    Where-Object { $_.FullName -match "\\x64\\rc\.exe$" } |
+                    Sort-Object -Property FullName -Descending |
+                    Select-Object -First 1
+                if ($rcFile) { $rcPath = $rcFile.FullName }
+            }
+        }
+    }
+
+    foreach ($rcBase in @("AutumnBar", "AutumnWatchdog")) {
         $rcFile = Join-Path $PSScriptRoot "assets\$rcBase.rc"
-        $icoFile = Join-Path $PSScriptRoot "assets\AutumnDeck.ico"
         $resFile = Join-Path $PSScriptRoot "assets\$rcBase.res"
-        $needRes = (Test-Path $rcFile) -and (Test-Path $icoFile) -and (
-            (-not (Test-Path $resFile)) -or
-            ((Get-Item $rcFile).LastWriteTime -gt (Get-Item $resFile).LastWriteTime) -or
-            ((Get-Item $icoFile).LastWriteTime -gt (Get-Item $resFile).LastWriteTime)
-        )
-        if ($needRes -and (Test-Path $vcvars)) {
-            cmd /c "call `"$vcvars`" >nul && rc /nologo /fo`"$resFile`" `"$rcFile`""
+        if ($rcPath -and (Test-Path $rcFile)) {
+            & $rcPath /nologo "/fo$resFile" $rcFile
+            if ($LASTEXITCODE -ne 0) {
+                throw "Resource compilation failed for $rcBase.rc (exit $LASTEXITCODE)."
+            }
+        } else {
+            if (Test-Path $resFile) { Remove-Item $resFile -Force }
+            Write-Warning "rc.exe not found; building $rcBase without an embedded version resource."
         }
     }
 
     $ErrorActionPreference = "Continue"
-    & cargo build --release --offline 2>&1 | ForEach-Object { "$_" }
+    & cargo build --release --offline --locked 2>&1 | ForEach-Object { "$_" }
     $buildCode = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     if ($buildCode -ne 0) {
         exit $buildCode
     }
 
-    $built = Join-Path $PSScriptRoot "target\release\AutumnDeck.exe"
-    $out = Join-Path $PSScriptRoot "AutumnDeck.exe"
-    $old = Join-Path $PSScriptRoot "AutumnDeck.old.exe"
+    $built = Join-Path $PSScriptRoot "target\release\AutumnBar.exe"
+    $out = Join-Path $PSScriptRoot "AutumnBar.exe"
+    $old = Join-Path $PSScriptRoot "AutumnBar.old.exe"
     $wdBuilt = Join-Path $PSScriptRoot "target\release\AutumnWatchdog.exe"
     $wdOut = Join-Path $PSScriptRoot "AutumnWatchdog.exe"
     $wdOld = Join-Path $PSScriptRoot "AutumnWatchdog.old.exe"
 
-    foreach ($pname in @("AutumnDeck", "AutumnTaskbar", "AutumnWatchdog")) {
-        $proc = Get-Process $pname -ErrorAction SilentlyContinue
-        if ($proc -and ($pname -ne "AutumnWatchdog") -and (Test-Path $out)) {
-            try { & $out --quit 2>$null } catch {}
-            for ($w = 0; $w -lt 25; $w++) {
-                Start-Sleep -Milliseconds 120
-                if (-not (Get-Process $pname -ErrorAction SilentlyContinue)) { break }
+    if (-not (Test-Path $built)) {
+        throw "The release build completed without producing target\release\AutumnBar.exe."
+    }
+
+    # Retire current and legacy app processes before replacing the executable.
+    foreach ($pname in @("AutumnBar", "AutumnDeck", "AutumnTaskbar")) {
+        $procs = Get-Process -Name $pname -ErrorAction SilentlyContinue
+        foreach ($proc in $procs) {
+            if (Test-Path $out) {
+                try { & $out --quit 2>$null } catch {}
+                for ($w = 0; $w -lt 30; $w++) {
+                    Start-Sleep -Milliseconds 100
+                    if (-not (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue)) { break }
+                }
+            }
+            if (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue) {
+                $runningExe = $proc.Path
+                if ($runningExe -and (Test-Path $runningExe)) {
+                    try { & $runningExe --restore 2>$null } catch {}
+                }
+                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             }
         }
-        if (Get-Process $pname -ErrorAction SilentlyContinue) {
-            Get-Process $pname -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 150
-            if (($pname -ne "AutumnWatchdog") -and (Test-Path $out)) {
-                try { & $out --restore 2>$null } catch {}
-            }
-        }
+    }
+
+    # Allow any compatibility watchdog launched by an older build to finish recovery.
+    for ($w = 0; $w -lt 30; $w++) {
+        if (-not (Get-Process -Name "AutumnWatchdog" -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 100
     }
 
     if (Test-Path $old) { Remove-Item $old -Force -ErrorAction SilentlyContinue }
@@ -60,7 +101,7 @@ try {
         Remove-Item $wdOld -Force -ErrorAction SilentlyContinue
     }
 
-    Write-Host "BUILD_OK size=$((Get-Item $out).Length)"
+    Write-Host "BUILD_OK path=$out size=$((Get-Item $out).Length)"
 } finally {
     Pop-Location
 }

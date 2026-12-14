@@ -1,6 +1,6 @@
 #include <winver.h>
 
-1 ICON "AutumnDeck.ico"
+1 ICON "AutumnBar.ico"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION 2,2,1,0
@@ -15,13 +15,13 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName", "AutumnDeck"
-            VALUE "FileDescription", "AutumnDeck Desktop Suite"
+            VALUE "CompanyName", "AutumnBar"
+            VALUE "FileDescription", "AutumnBar Menu Bar"
             VALUE "FileVersion", "2.2.1.0"
-            VALUE "InternalName", "AutumnDeck"
-            VALUE "LegalCopyright", "Copyright (C) 2026 AutumnDeck"
-            VALUE "OriginalFilename", "AutumnDeck.exe"
-            VALUE "ProductName", "AutumnDeck"
+            VALUE "InternalName", "AutumnBar"
+            VALUE "LegalCopyright", "Copyright (C) 2026 AutumnBar"
+            VALUE "OriginalFilename", "AutumnBar.exe"
+            VALUE "ProductName", "AutumnBar"
             VALUE "ProductVersion", "2.2.1.0"
         END
     END
