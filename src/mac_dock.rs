@@ -19060,3 +19060,5 @@ mod tests {
             assert!(work_area.right > work_area.left && work_area.bottom > work_area.top);
         }
     }
+
+}
