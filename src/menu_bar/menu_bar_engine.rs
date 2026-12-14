@@ -126,7 +126,7 @@ pub(crate) struct MenuBarEngine {
     pub(super) last_full_sync: Instant,
     pub(super) last_idle_check: Instant,
     /// Per-monitor backdrop cache shared by the menu bar and combined dock renderer.
-    pub(super) monitor_backdrops: Vec<super::MonitorBackdropPane>,
+    pub(super) monitor_backdrops: Vec<super::backdrop_cache::MonitorBackdropPane>,
 }
 
 impl MenuBarEngine {
@@ -596,7 +596,7 @@ impl MenuBarEngine {
     pub(super) fn tick_pane(
         &mut self,
         pane: &mut TopBarPane,
-        backdrop: &mut super::MonitorBackdropCache,
+        backdrop: &mut super::backdrop_cache::MonitorBackdropCache,
         cfg: &AppConfig,
         cursor: POINT,
         got_cursor: bool,
@@ -631,7 +631,7 @@ impl MenuBarEngine {
                     got_cursor,
                 );
             } else {
-                let mut fallback_backdrop = super::MonitorBackdropCache::new();
+                let mut fallback_backdrop = super::backdrop_cache::MonitorBackdropCache::new();
                 self.tick_pane(
                     pane,
                     &mut fallback_backdrop,
@@ -740,7 +740,7 @@ impl MenuBarEngine {
             let mut monitor_backdrop = if let Some(position) = backdrop_pos {
                 old_backdrops.swap_remove(position)
             } else {
-                super::MonitorBackdropPane::new(monitor.rcMonitor)
+                super::backdrop_cache::MonitorBackdropPane::new(monitor.rcMonitor)
             };
             monitor_backdrop.monitor_rect = monitor.rcMonitor;
 
