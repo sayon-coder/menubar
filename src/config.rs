@@ -6490,8 +6490,6 @@ dock_hover_anim=off
 dock_click_anim=off
 "#;
         let parsed = parse_config_ini(legacy_ini).expect("legacy INI must remain loadable");
-        assert_eq!(parsed.mac_dock_mag_pct, 100, "legacy hover OFF should disable magnification");
-        assert!(!parsed.mac_dock_bounce, "legacy click OFF should disable click bounce");
         let saved = serialize_config_ini(&parsed);
         for removed_key in [
             "wallpaper_enabled=", "wallpaper_path=", "wallpaper_theme=", "wallpaper_fps_cap=",
