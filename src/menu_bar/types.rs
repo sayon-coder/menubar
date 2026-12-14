@@ -1,5 +1,6 @@
 use crate::system_media::ProjectTopology;
 
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum MacDockAction {
     None,
     OpenSettingsDock,
