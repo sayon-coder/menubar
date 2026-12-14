@@ -17,71 +17,142 @@ mod theme;
 use std::fs;
 use std::path::PathBuf;
 use std::ptr::null_mut;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering,
-};
-use std::time::{Duration, Instant,
-};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
-use windows::core::{w, PCWSTR,
-};
+use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
- CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT,
- POINT, RECT, WAIT_ABANDONED, WAIT_OBJECT_0, WPARAM,
+    CloseHandle,
+    GetLastError,
+    ERROR_ALREADY_EXISTS,
+    HANDLE,
+    HINSTANCE,
+    HWND,
+    LPARAM,
+    LRESULT,
+    POINT,
+    RECT,
+    WAIT_ABANDONED,
+    WAIT_OBJECT_0,
+    WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
- CreateBitmap, CreateDIBSection, DeleteObject,
- BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HGDIOBJ,
+    CreateBitmap,
+    CreateDIBSection,
+    DeleteObject,
+    BITMAPINFO,
+    BITMAPINFOHEADER,
+    BI_RGB,
+    DIB_RGB_COLORS,
+    HBITMAP,
+    HGDIOBJ,
 };
-use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod,
-};
-use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED,
-};
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW,
-};
-use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS,
-};
+use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
+use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::{
- CreateEventW, CreateMutexW, GetCurrentProcess, OpenEventW, OpenProcess, ReleaseMutex, SetEvent,
- TerminateProcess, WaitForSingleObject, EVENT_ALL_ACCESS, INFINITE, PROCESS_SYNCHRONIZE,
+    CreateEventW,
+    CreateMutexW,
+    GetCurrentProcess,
+    OpenEventW,
+    OpenProcess,
+    ReleaseMutex,
+    SetEvent,
+    TerminateProcess,
+    WaitForSingleObject,
+    EVENT_ALL_ACCESS,
+    INFINITE,
+    PROCESS_SYNCHRONIZE,
 };
-use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK,
-};
+use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::HiDpi::{
- SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+    SetProcessDpiAwarenessContext,
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
 use windows::Win32::UI::Shell::{
- Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
- NOTIFYICONDATAW,
+    Shell_NotifyIconW,
+    NIF_ICON,
+    NIF_MESSAGE,
+    NIF_TIP,
+    NIM_ADD,
+    NIM_DELETE,
+    NIM_MODIFY,
+    NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
- AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
- DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, FindWindowW,
- GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetWindowLongW,
- GetWindowThreadProcessId, IsWindowVisible, KillTimer, PostMessageW, PostQuitMessage,
- RegisterClassExW, RegisterWindowMessageW, SendMessageTimeoutW, SetForegroundWindow, SetTimer,
- SetWindowPos, TrackPopupMenu, TranslateMessage, GWL_EXSTYLE, GWL_STYLE, HICON, HMENU,
- HWND_TOP, ICONINFO, MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG,
- SMTO_ABORTIFHUNG,
- SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD,
- TPM_RIGHTBUTTON, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION,
- WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_QUERYENDSESSION, WM_RBUTTONUP, WM_SETTINGCHANGE,
- WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+    AppendMenuW,
+    CreateIconIndirect,
+    CreatePopupMenu,
+    CreateWindowExW,
+    DefWindowProcW,
+    DestroyIcon,
+    DestroyMenu,
+    DestroyWindow,
+    DispatchMessageW,
+    FindWindowW,
+    GetClassNameW,
+    GetCursorPos,
+    GetForegroundWindow,
+    GetMessageW,
+    GetWindowLongW,
+    GetWindowThreadProcessId,
+    IsWindowVisible,
+    KillTimer,
+    PostMessageW,
+    PostQuitMessage,
+    RegisterClassExW,
+    RegisterWindowMessageW,
+    SendMessageTimeoutW,
+    SetForegroundWindow,
+    SetTimer,
+    SetWindowPos,
+    TrackPopupMenu,
+    TranslateMessage,
+    GWL_EXSTYLE,
+    GWL_STYLE,
+    HICON,
+    HMENU,
+    HWND_TOP,
+    ICONINFO,
+    MF_CHECKED,
+    MF_SEPARATOR,
+    MF_STRING,
+    MF_UNCHECKED,
+    MSG,
+    SMTO_ABORTIFHUNG,
+    SWP_NOACTIVATE,
+    SWP_NOMOVE,
+    SWP_NOSIZE,
+    TPM_BOTTOMALIGN,
+    TPM_LEFTALIGN,
+    TPM_RETURNCMD,
+    TPM_RIGHTBUTTON,
+    WM_APP,
+    WM_CLOSE,
+    WM_DESTROY,
+    WM_DISPLAYCHANGE,
+    WM_ENDSESSION,
+    WM_LBUTTONDBLCLK,
+    WM_LBUTTONUP,
+    WM_NULL,
+    WM_QUERYENDSESSION,
+    WM_RBUTTONUP,
+    WM_SETTINGCHANGE,
+    WM_TIMER,
+    WNDCLASSEXW,
+    WS_CHILD,
+    WS_EX_TOOLWINDOW,
+    WS_POPUP,
 };
 
-use config::{
- flush_pending_config_save, load_config, save_config_async,
- to_wide, AppConfig,
-};
+use config::{flush_pending_config_save, load_config, save_config_async, to_wide, AppConfig};
 use mac_dock::MacDockAction;
 use mac_dock::menu_bar_engine::MenuBarEngine;
-use menu_bar_ui::{MenuBarUi, MenuBarUiCommand,
-};
-use system_media::{CcAction, SystemMediaEngine,
-};
-use taskbar_hide::{
- is_fullscreen_game_or_app_active, TaskbarHider,
-};
+use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
+use system_media::{CcAction, SystemMediaEngine};
+use taskbar_hide::{is_fullscreen_game_or_app_active, TaskbarHider};
 
 const WM_APP_TRAY: u32 = WM_APP + 1;
 const WM_APP_FORCE_SHOW: u32 = WM_APP + 12;
@@ -194,7 +265,7 @@ struct AppState {
     game_mode_active: bool,
     on_battery_or_saver: bool,
     external_app_focused: bool,
-    last_dock_reserves: Vec<(RECT, taskbar_hide:: i32)>,
+    last_dock_reserves: Vec<(RECT, taskbar_hide::TaskbarEdge, i32)>,
     last_workarea_watchdog: Instant,
     shutting_down: bool,
     os_session_ending: bool,
