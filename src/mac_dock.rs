@@ -238,7 +238,6 @@ use crate::config::{
     MacDockEdge,
     TaskbarTheme,
 };
-#[cfg(test)]
 
 use crate::bar_render_support::launch_app_path;
 use crate::dock_themes::{
@@ -268,9 +267,6 @@ use crate::dock_themes::{
     TopBarPopoverKind,
     TopBarPopoverLayout,
 };
-#[cfg(test)]
-
-#[cfg(test)]
 
 use crate::liquid_backdrop::{AcrylicPillRect, LiquidBackdropContext, LiquidBackdropWindow};
 use crate::system_media::{
@@ -4962,6 +4958,9 @@ mod tests {
     }
 
     #[test]
+
+
+    #[test]
     fn tray_anim_state_tracks_live_volume_network_and_audio_data() {
         let mut anim = TrayAnimState::default();
         anim.seed_volume(70, false);
@@ -5184,6 +5183,9 @@ mod tests {
         assert_eq!(engine.fallback_full_sync_interval(), Duration::from_secs(4));
     }
     #[test]
+    
+
+    #[test]
     fn tray_chevron_candidate_excludes_autumndeck_own_tray_icon() {
         // Regression for Bug 5: AutumnDeck's own system tray icon must NEVER score as the
         // Show Hidden Icons chevron (even inside TrayNotifyWnd with cls="Button").
@@ -5244,6 +5246,9 @@ mod tests {
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
     }
     #[test]
+
+
+    #[test]
     fn menu_bar_edition_keeps_native_taskbar_and_reserves_top_edge() {
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
@@ -5261,6 +5266,9 @@ mod tests {
         assert_eq!(reserves[0].1, crate::taskbar_hide::TaskbarEdge::Top);
         assert!((24..=42).contains(&reserves[0].2));
     }
+    #[test]
+
+
     #[test]
     fn overflow_popup_theme_tracks_dock_surface_color() {
         let mut dark_cfg = AppConfig::default();
