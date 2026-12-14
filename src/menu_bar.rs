@@ -349,6 +349,7 @@ pub fn register_mac_dock_class(
 
 
 mod types;
+mod helpers;
 mod clock;
 use self::clock::{format_top_bar_clock, menu_bar_clock_font_px};
 mod surface;
@@ -730,24 +731,6 @@ fn should_dismiss_overflow_on_esc(
     esc_suppressed: bool,
 ) -> bool {
     !popup_open && !esc_suppressed && esc_down && !esc_was_down
-}
-
-fn rgba(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
-    D2D1_COLOR_F {
-        r: r as f32 / 255.0,
-        g: g as f32 / 255.0,
-        b: b as f32 / 255.0,
-        a: a.clamp(0.0, 1.0),
-    }
-}
-
-fn truncate_title(s: &str, max_chars: usize) -> String {
-    let t = s.trim();
-    if t.chars().count() <= max_chars {
-        t.to_string()
-    } else {
-        t.chars().take(max_chars.saturating_sub(2)).collect::<String>() + ".."
-    }
 }
 
 unsafe fn force_foreground_for_menu(hwnd: HWND) -> HWND {
