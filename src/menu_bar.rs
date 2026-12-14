@@ -1,21 +1,16 @@
-use std::collections::{HashMap};
 use std::ffi::c_void;
 use std::mem::size_of;
-use std::path::Path;
 
 use std::time::{Duration, Instant};
 
-use windows::core::{w, PCWSTR, PWSTR};
+use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
-    CloseHandle,
     COLORREF,
-    HANDLE,
     HINSTANCE,
     HWND,
     LPARAM,
     LRESULT,
     POINT,
-    PROPERTYKEY,
     RECT,
     SIZE,
     WPARAM,
@@ -48,11 +43,9 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED,
     DWRITE_FONT_STRETCH_NORMAL,
     DWRITE_FONT_STYLE_NORMAL,
-    DWRITE_FONT_WEIGHT_REGULAR,
     DWRITE_FONT_WEIGHT_SEMI_BOLD,
     DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
     DWRITE_TEXT_ALIGNMENT_CENTER,
-    DWRITE_TEXT_ALIGNMENT_LEADING,
     DWRITE_WORD_WRAPPING_NO_WRAP,
 };
 use windows::Win32::Graphics::Dwm::{
@@ -60,54 +53,32 @@ use windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute,
     DwmSetWindowAttribute,
     DWMWA_CLOAKED,
-    DWMWA_EXTENDED_FRAME_BOUNDS,
     DWMWA_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
-    CreateCompatibleDC,
-    CreateDIBSection,
     CreateRectRgn,
-    DeleteDC,
     DeleteObject,
     GetMonitorInfoW,
     MonitorFromPoint,
-    SelectObject,
     SetWindowRgn,
     AC_SRC_ALPHA,
     AC_SRC_OVER,
-    BITMAPINFO,
-    BITMAPINFOHEADER,
-    BI_RGB,
     BLENDFUNCTION,
-    DIB_RGB_COLORS,
-    HBITMAP,
     HDC,
     HGDIOBJ,
     MONITORINFO,
     MONITOR_DEFAULTTONEAREST,
 };
-use windows::Win32::Graphics::Imaging::{CLSID_WICImagingFactory, IWICImagingFactory};
 
-use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
 use windows::Win32::System::Com::{
     CoCreateInstance,
     CoInitializeEx,
-    CoTaskMemFree,
     CoUninitialize,
     CLSCTX_INPROC_SERVER,
     COINIT_APARTMENTTHREADED,
 };
 
-use windows::Win32::System::Threading::{
-    AttachThreadInput,
-    GetCurrentProcessId,
-    GetCurrentThreadId,
-    OpenProcess,
-    QueryFullProcessImageNameW,
-    PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION,
-};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     CUIAutomation,
@@ -141,26 +112,12 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     TME_LEAVE,
     TRACKMOUSEEVENT,
     VIRTUAL_KEY,
-    VK_LWIN,
     VK_RETURN,
-};
-use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
-use windows::Win32::UI::Shell::{
-    IShellItem,
-    SHCreateItemFromParsingName,
-    ShellExecuteW,
-    SIGDN_NORMALDISPLAY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow,
-    AppendMenuW,
-    CheckMenuItem,
-    CreatePopupMenu,
     CreateWindowExW,
-    DeregisterShellHookWindow,
-    DestroyMenu,
     DestroyWindow,
-    EnumChildWindows,
     EnumWindows,
     FindWindowExW,
     FindWindowW,
@@ -168,20 +125,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos,
     GetDlgItem,
     GetForegroundWindow,
-    GetWindow,
     GetWindowLongW,
     GetWindowRect,
-    GetWindowTextLengthW,
-    GetWindowTextW,
     GetWindowThreadProcessId,
-    IsIconic,
     IsWindow,
     IsWindowVisible,
     LoadCursorW,
     PostMessageW,
     RegisterClassExW,
-    RegisterShellHookWindow,
-    RegisterWindowMessageW,
     SendMessageTimeoutW,
     SetCursor,
     SetForegroundWindow,
@@ -191,18 +142,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     UpdateLayeredWindow,
     ASFW_ANY,
     GWL_EXSTYLE,
-    GW_OWNER,
-    HMENU,
     HWND_TOPMOST,
     IDC_ARROW,
     IDC_HAND,
-    MF_BYCOMMAND,
-    MF_CHECKED,
-    MF_GRAYED,
-    MF_POPUP,
-    MF_SEPARATOR,
-    MF_STRING,
-    MF_UNCHECKED,
     SMTO_ABORTIFHUNG,
     SWP_HIDEWINDOW,
     SWP_NOACTIVATE,
@@ -213,7 +155,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOZORDER,
     SWP_SHOWWINDOW,
     SW_HIDE,
-    SW_SHOWNORMAL,
     ULW_ALPHA,
     WM_APP,
     WM_NULL,
@@ -227,56 +168,22 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows_core::BOOL;
 
 use crate::config::{
-    save_config,
-    to_wide,
     AppConfig,
-    CleanTopBarEdge,
-    CleanTopBarStyle,
     MacDockEdge,
     TaskbarTheme,
 };
 
-use crate::bar_render_support::launch_app_path;
 use crate::dock_themes::{
-    bind_active_dock_backdrop_full,
-    clean_acrylic_tint_abgr_for_cfg,
-    draw_clean_top_bar,
     draw_d2d_text,
-    draw_top_bar_popover,
     is_dock_surface_transparent,
-    layout_clean_top_bar_cfg,
-    layout_top_bar_popover,
-    layout_top_bar_popover_page_cfg,
     resolve_shelf_spec,
     rgb_luma,
     rgba as dt_rgba,
     shade_rgb,
-    top_bar_popover_dims_cfg,
     unpack_rgb,
-    CleanTopBarItem,
-    CleanTopBarRenderInfo,
-    CleanTopBarSlot,
-    ControlCenterPage,
-    DockBackdropCtx,
-    QuickSettingsVis,
-    TopBarPopoverHit,
-    TopBarPopoverInfo,
-    TopBarPopoverKind,
-    TopBarPopoverLayout,
 };
 
-use crate::liquid_backdrop::{AcrylicPillRect, LiquidBackdropContext, LiquidBackdropWindow};
-use crate::system_media::{
-    AudioOutputDevice,
-    BtDeviceItem,
-    BtDeviceKind,
-    CcSnapshot,
-    ProjectTopology,
-    WifiNetworkItem,
-};
-use crate::taskbar_hide::{is_fullscreen_game_on_monitor};
 use crate::menu_bar_palette::effective_menu_bar_palette;
-use crate::theme::ThemePalette;
 
 
 
@@ -287,404 +194,40 @@ use crate::theme::ThemePalette;
 
 
 
-
-
-
-#[derive(Clone, PartialEq)]
-struct WinEntry {
-    hwnd: HWND,
-    title: String,
-    exe_path: String,
-    aumid: String,
-    icon_hwnd: HWND,
-    is_iconic: bool,
-}
 
 
 
 
 
 mod types;
+mod window_inventory;
 mod menu_commands;
 mod tray_state;
 use self::tray_state::{TRAY_OVERFLOW_ACTIVE, TRAY_OVERFLOW_SUMMONING};
+#[allow(unused_imports)]
 pub use self::tray_state::is_tray_overflow_active;
 mod window;
-pub use self::window::{register_mac_dock_class, MAC_DOCK_WND_CLASS};
+pub use self::window::register_mac_dock_class;
+#[allow(unused_imports)]
+pub use self::window::MAC_DOCK_WND_CLASS;
 mod helpers;
 mod clock;
-use self::clock::{format_top_bar_clock, menu_bar_clock_font_px};
 mod surface;
 use self::surface::DibSurface;
 pub use types::MacDockAction;
-use self::types::{TrayAnimState, TrayBarSpec};
+use self::types::TrayBarSpec;
+#[cfg(test)]
+use self::types::TrayAnimState;
 
 pub(crate) mod menu_bar_engine;
 pub(crate) mod top_bar_pane;
-use self::top_bar_pane::TopBarPane;
 
 /// Shared Direct2D/DirectWrite/WIC resources owned by MenuBarEngine for the menu bar.
 mod backdrop_cache;
-use self::backdrop_cache::{MonitorBackdropCache, MonitorBackdropPane};
+use self::backdrop_cache::MonitorBackdropPane;
 
 mod shared_graphics;
-use self::shared_graphics::SharedGraphicsContext;
 
-
-/// Collects strictly bounded screen-space Windows 11 DWM Acrylic/Blur backdrop rectangles for
-/// ANY Super-Taskbar / Virtual Dock theme when `SurfaceMode::Blur` or `SurfaceMode::Acrylic` is
-/// selected (inset by 2px so native `DWMWCP_ROUND` sits 100% inside the anti-aliased rim,
-/// NEVER pokes out, and NEVER extends above the dock!).
-fn canonical_exe_name(path: &str) -> String {
-    Path::new(path.trim())
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase()
-}
-
-fn shell_display_name(parsing_path: &str) -> Option<String> {
-    if parsing_path.is_empty() {
-        return None;
-    }
-    unsafe {
-        let wide = to_wide(parsing_path);
-        let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None).ok()?;
-        let pw = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;
-        let s = pw.to_string().ok();
-        CoTaskMemFree(Some(pw.0 as *const c_void));
-        s.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
-    }
-}
-
-fn pretty_app_name(exe_path: &str, title: &str, aumid: &str) -> String {
-    let exe = canonical_exe_name(exe_path);
-    match exe.as_str() {
-        "explorer.exe" => return "File Explorer".to_string(),
-        "msedge.exe" => return "Microsoft Edge".to_string(),
-        "chrome.exe" => return "Google Chrome".to_string(),
-        "windowsterminal.exe" | "wt.exe" => return "Terminal".to_string(),
-        "systemsettings.exe" => return "Settings".to_string(),
-        "winstore.app.exe" => return "Microsoft Store".to_string(),
-        "calculatorapp.exe" => return "Calculator".to_string(),
-        "mspaint.exe" => return "Paint".to_string(),
-        "code.exe" => return "VS Code".to_string(),
-        "whatsapp.exe" => return "WhatsApp".to_string(),
-        "olk.exe" | "outlook.exe" => return "Outlook".to_string(),
-        _ => {}
-    }
-    let low_exe = exe_path.to_ascii_lowercase();
-    if !aumid.is_empty()
-        && (exe_path.is_empty()
-            || low_exe.starts_with("shell:")
-            || low_exe.contains("\\windowsapps\\")
-            || exe == "applicationframehost.exe")
-    {
-        if let Some(disp) = shell_display_name(&format!("shell:AppsFolder\\{}", aumid)) {
-            return disp;
-        }
-    }
-    if !exe_path.is_empty() && !low_exe.starts_with("shell:") && exe != "applicationframehost.exe" {
-        if let Some(stem) = Path::new(exe_path).file_stem().and_then(|s| s.to_str()) {
-            if !stem.is_empty() {
-                let mut chars = stem.chars();
-                if let Some(c) = chars.next() {
-                    return format!("{}{}", c.to_uppercase(), chars.as_str());
-                }
-            }
-        }
-    }
-    let t = title.trim();
-    if t.chars().count() > 26 {
-        t.chars().take(24).collect::<String>() + ".."
-    } else if !t.is_empty() {
-        t.to_string()
-    } else {
-        "App".to_string()
-    }
-}
-
-fn foreground_app_full_title(win: Option<&WinEntry>) -> String {
-    let Some(win) = win else {
-        return "Desktop".to_string();
-    };
-    let app_name = pretty_app_name(&win.exe_path, &win.title, &win.aumid);
-    let title = win.title.trim();
-    if !title.is_empty() && !title.eq_ignore_ascii_case(&app_name) {
-        format!("{} - {}", app_name, title)
-    } else {
-        app_name
-    }
-}
-
-fn query_process_exe(pid: u32) -> String {
-    if pid == 0 {
-        return String::new();
-    }
-    unsafe {
-        let Ok(hproc) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
-            return String::new();
-        };
-        let mut buf = [0u16; 520];
-        let mut sz = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(
-            hproc,
-            PROCESS_NAME_WIN32,
-            windows::core::PWSTR(buf.as_mut_ptr()),
-            &mut sz,
-        )
-        .is_ok();
-        let _ = CloseHandle(hproc);
-        if ok && sz > 0 {
-            String::from_utf16_lossy(&buf[..sz as usize])
-        } else {
-            String::new()
-        }
-    }
-}
-
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetApplicationUserModelId(
-        hprocess: HANDLE,
-        application_user_model_id_length: *mut u32,
-        application_user_model_id: PWSTR,
-    ) -> u32;
-}
-
-fn query_process_aumid(pid: u32) -> String {
-    if pid == 0 {
-        return String::new();
-    }
-    unsafe {
-        let Ok(hproc) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
-            return String::new();
-        };
-        let mut buf = [0u16; 260];
-        let mut len = buf.len() as u32;
-        let rc = GetApplicationUserModelId(hproc, &mut len, PWSTR(buf.as_mut_ptr()));
-        let _ = CloseHandle(hproc);
-        if rc == 0 && len > 1 {
-            let s_len = (len as usize).saturating_sub(1).min(buf.len());
-            String::from_utf16_lossy(&buf[..s_len]).trim().to_string()
-        } else {
-            String::new()
-        }
-    }
-}
-
-fn query_window_aumid(hwnd: HWND) -> String {
-    const PKEY_AUMID: PROPERTYKEY = PROPERTYKEY {
-        fmtid: windows::core::GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
-        pid: 5,
-    };
-    unsafe {
-        let Ok(ps) = SHGetPropertyStoreForWindow::<IPropertyStore>(hwnd) else {
-            return String::new();
-        };
-        let Ok(mut pv) = ps.GetValue(&PKEY_AUMID) else {
-            return String::new();
-        };
-        let aumid = if let Ok(pw) = PropVariantToStringAlloc(&pv) {
-            let s = pw.to_string().unwrap_or_default().trim().to_string();
-            CoTaskMemFree(Some(pw.0 as *const c_void));
-            s
-        } else {
-            String::new()
-        };
-        let _ = PropVariantClear(&mut pv);
-        aumid
-    }
-}
-
-fn resolve_uwp_child(frame_hwnd: HWND, frame_pid: u32) -> Option<(HWND, u32, String)> {
-    struct Ctx {
-        frame_pid: u32,
-        found: Option<(HWND, u32, String)>,
-    }
-    unsafe extern "system" fn child_cb(hwnd: HWND, lp: LPARAM) -> BOOL {
-        let ctx = &mut *(lp.0 as *mut Ctx);
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid != 0 && pid != ctx.frame_pid {
-            let exe = query_process_exe(pid);
-            if !exe.is_empty() {
-                ctx.found = Some((hwnd, pid, exe));
-                return BOOL(0);
-            }
-        }
-        BOOL(1)
-    }
-    let mut ctx = Ctx {
-        frame_pid,
-        found: None,
-    };
-    unsafe {
-        let _ = EnumChildWindows(
-            Some(frame_hwnd),
-            Some(child_cb),
-            LPARAM((&mut ctx as *mut Ctx) as isize),
-        );
-    }
-    ctx.found
-}
-
-fn collect_foreground_window(
-    hwnd: HWND,
-    proc_cache: &mut HashMap<u32, (String, String)>,
-    hwnd_aumid_cache: &mut HashMap<isize, String>,
-) -> Option<WinEntry> {
-    if hwnd.0.is_null() || !unsafe { IsWindow(Some(hwnd)).as_bool() }
-        || !unsafe { IsWindowVisible(hwnd).as_bool() }
-    {
-        return None;
-    }
-    if proc_cache.len() > 128 {
-        proc_cache.clear();
-    }
-    if hwnd_aumid_cache.len() > 256 {
-        hwnd_aumid_cache.clear();
-    }
-
-    unsafe {
-        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        const WS_EX_TOOLWINDOW_FLAG: u32 = 0x0000_0080;
-        const WS_EX_APPWINDOW_FLAG: u32 = 0x0004_0000;
-        const WS_EX_NOACTIVATE_FLAG: u32 = 0x0800_0000;
-        if (ex & WS_EX_TOOLWINDOW_FLAG) != 0 {
-            return None;
-        }
-        if (ex & WS_EX_NOACTIVATE_FLAG) != 0 && (ex & WS_EX_APPWINDOW_FLAG) == 0 {
-            return None;
-        }
-        let owner = GetWindow(hwnd, GW_OWNER).unwrap_or_default();
-        if !owner.0.is_null() && (ex & WS_EX_APPWINDOW_FLAG) == 0 {
-            return None;
-        }
-        let mut cloaked = 0u32;
-        if DwmGetWindowAttribute(
-            hwnd,
-            DWMWA_CLOAKED,
-            &mut cloaked as *mut u32 as *mut c_void,
-            size_of::<u32>() as u32,
-        )
-        .is_ok()
-            && cloaked != 0
-        {
-            return None;
-        }
-        if !IsIconic(hwnd).as_bool() {
-            let mut rc = RECT::default();
-            if GetWindowRect(hwnd, &mut rc).is_err()
-                || (rc.right - rc.left) <= 2
-                || (rc.bottom - rc.top) <= 2
-            {
-                return None;
-            }
-        }
-
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid == 0 || pid == std::process::id() {
-            return None;
-        }
-
-        let mut cls_buf = [0u16; 96];
-        let cls_len = GetClassNameW(hwnd, &mut cls_buf);
-        let cls = if cls_len > 0 {
-            String::from_utf16_lossy(&cls_buf[..cls_len as usize])
-        } else {
-            String::new()
-        };
-        if matches!(
-            cls.as_str(),
-            "Progman"
-                | "WorkerW"
-                | "Shell_TrayWnd"
-                | "Shell_SecondaryTrayWnd"
-                | "Windows.UI.Core.CoreWindow"
-                | "ApplicationManager_DesktopShellWindow"
-                | "ForegroundStaging"
-        ) {
-            return None;
-        }
-
-        let title_len = GetWindowTextLengthW(hwnd);
-        if title_len <= 0 {
-            return None;
-        }
-        let mut title_buf = vec![0u16; (title_len as usize).saturating_add(2)];
-        let got = GetWindowTextW(hwnd, &mut title_buf);
-        let title = if got > 0 {
-            String::from_utf16_lossy(&title_buf[..got as usize]).trim().to_string()
-        } else {
-            String::new()
-        };
-        if title.is_empty() {
-            return None;
-        }
-
-        let (mut exe_path, mut aumid) = if let Some((cached_exe, cached_aumid)) = proc_cache.get(&pid) {
-            (cached_exe.clone(), cached_aumid.clone())
-        } else {
-            let exe = query_process_exe(pid);
-            let app_id = query_process_aumid(pid);
-            if !exe.is_empty() || !app_id.is_empty() {
-                proc_cache.insert(pid, (exe.clone(), app_id.clone()));
-            }
-            (exe, app_id)
-        };
-
-        let hwnd_raw = hwnd.0 as isize;
-        let mut icon_hwnd = hwnd;
-        if canonical_exe_name(&exe_path) == "applicationframehost.exe" {
-            let window_aumid = if let Some(cached) = hwnd_aumid_cache.get(&hwnd_raw) {
-                cached.clone()
-            } else {
-                let value = query_window_aumid(hwnd);
-                hwnd_aumid_cache.insert(hwnd_raw, value.clone());
-                value
-            };
-            if !window_aumid.is_empty() {
-                aumid = window_aumid;
-            }
-            if let Some((child_hwnd, child_pid, child_exe)) = resolve_uwp_child(hwnd, pid) {
-                exe_path = child_exe;
-                icon_hwnd = child_hwnd;
-                if aumid.is_empty() {
-                    aumid = query_process_aumid(child_pid);
-                }
-            } else if !aumid.is_empty() {
-                exe_path = format!("shell:AppsFolder\\{}", aumid);
-            } else if title.eq_ignore_ascii_case("settings") {
-                exe_path = r"C:\Windows\ImmersiveControlPanel\SystemSettings.exe".to_string();
-                aumid = "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel".to_string();
-            } else {
-                exe_path.clear();
-            }
-        } else if aumid.is_empty() {
-            aumid = if let Some(cached) = hwnd_aumid_cache.get(&hwnd_raw) {
-                cached.clone()
-            } else {
-                let value = query_window_aumid(hwnd);
-                hwnd_aumid_cache.insert(hwnd_raw, value.clone());
-                value
-            };
-        }
-        if canonical_exe_name(&exe_path) == "textinputhost.exe" {
-            return None;
-        }
-
-        Some(WinEntry {
-            hwnd,
-            title,
-            exe_path,
-            aumid,
-            icon_hwnd,
-            is_iconic: IsIconic(hwnd).as_bool(),
-        })
-    }
-}
 
 fn should_dismiss_overflow_on_esc(
     popup_open: bool,
@@ -4214,7 +3757,27 @@ pub(crate) fn compute_dock_glass_menu_theme(cfg: &AppConfig) -> crate::glass_men
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dock_themes::bind_active_dock_backdrop_ex;
+    use crate::config::{CleanTopBarEdge, CleanTopBarStyle};
+    use crate::dock_themes::{
+        bind_active_dock_backdrop_ex,
+        draw_top_bar_popover,
+        layout_top_bar_popover,
+        layout_top_bar_popover_page_cfg,
+        top_bar_popover_dims_cfg,
+        ControlCenterPage,
+        QuickSettingsVis,
+        TopBarPopoverHit,
+        TopBarPopoverInfo,
+        TopBarPopoverKind,
+    };
+    use crate::menu_bar::top_bar_pane::TopBarPane;
+    use crate::system_media::{AudioOutputDevice, ProjectTopology};
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB,
+        BITMAPINFO,
+        BITMAPINFOHEADER,
+        DIB_RGB_COLORS,
+    };
 
     #[test]
     fn tray_overflow_position_clamps_for_all_four_edges_and_secondary_monitor() {

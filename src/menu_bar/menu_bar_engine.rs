@@ -17,9 +17,6 @@ use crate::dock_themes::{
 use crate::system_media::{
     CcSnapshot,
 };
-use std::collections::{
-    HashMap,
-};
 use std::ffi::{
     c_void,
 };
@@ -648,12 +645,12 @@ impl MenuBarEngine {
     /// Refreshes the active-application label used by the standalone menu bar.
     /// Process/AUMID caches remain shared with the host to avoid duplicate shell lookups.
     pub(super) fn refresh_foreground_app_label(&mut self, foreground_hwnd: HWND) -> bool {
-        let foreground = super::collect_foreground_window(
+        let foreground = super::window_inventory::collect_foreground_window(
             foreground_hwnd,
             &mut self.proc_cache,
             &mut self.hwnd_aumid_cache,
         );
-        let full_title = super::foreground_app_full_title(foreground.as_ref());
+        let full_title = super::window_inventory::foreground_app_full_title(foreground.as_ref());
         let app_title = super::helpers::truncate_title(&full_title, 22);
         let changed = self.top_bar.fg_full_title != full_title
             || self.top_bar.fg_app_title != app_title;
