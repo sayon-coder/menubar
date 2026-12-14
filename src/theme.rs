@@ -1,9 +1,11 @@
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock,
+};
 
-use windows::core::{ Interface, PCWSTR};
+use windows::core::{ Interface, PCWSTR,
+};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Direct2D::Common::D2D1_COLOR_F;
 use windows::Win32::Graphics::Gdi::{
@@ -1377,7 +1379,7 @@ impl ThemePalette {
     /// Fast perceptual OKLab/OKLCH palette extraction from BGRA pixel buffer (static or live video).
     #[allow(dead_code)]
     pub fn from_bgra_pixels(bgra: &[u8], w: u32, h: u32) -> Self {
-        Self::analyze_bgra_pixels(bgra, w, h).0
+        Self::analyze_bgra_pixels(bgra,  h).0
     }
 
     pub fn delta_distance(self, other: Self) -> i32 {
@@ -1489,7 +1491,7 @@ fn is_near_black_bgra(bgra: &[u8], w: u32, h: u32) -> bool {
 
 impl ExtractedCache {
     fn update(&mut self, source_key: &str, bgra: &[u8], w: u32, h: u32, smooth: bool) -> bool {
-        let (sampled, sampled_prof) = ThemePalette::analyze_bgra_pixels(bgra, w, h);
+        let (sampled, sampled_prof) = ThemePalette::analyze_bgra_pixels(bgra,  h);
         let Some(prev) = self.state.as_mut() else {
             self.state = Some(ExtractedState {
                 source_key: source_key.to_string(),
@@ -1516,7 +1518,7 @@ impl ExtractedCache {
             + prev.target_palette.preview_b.1 as u16
             + prev.target_palette.preview_b.2 as u16)
             / 3;
-        if prev_luma > 16 && is_near_black_bgra(bgra, w, h) {
+        if prev_luma > 16 && is_near_black_bgra(bgra,  h) {
             return false;
         }
 
@@ -1553,14 +1555,14 @@ fn state_lock() -> &'static Mutex<ExtractedCache> {
 /// Returns `true` if the extracted palette changed meaningfully.
 pub fn update_extracted_palette_from_bgra(source_key: &str, bgra: &[u8], w: u32, h: u32) -> bool {
     let mut guard = state_lock().lock().unwrap_or_else(|e| e.into_inner());
-    guard.update(source_key, bgra, w, h, false)
+    guard.update(source_key, bgra,  h, false)
 }
 
 /// Updates cached dynamic wallpaper palette from a playing live-video frame with temporal
 /// damping and scene-transition hysteresis so colors glide smoothly with zero flicker.
 pub fn update_extracted_live_frame_from_bgra(source_key: &str, bgra: &[u8], w: u32, h: u32) -> bool {
     let mut guard = state_lock().lock().unwrap_or_else(|e| e.into_inner());
-    guard.update(source_key, bgra, w, h, true)
+    guard.update(source_key, bgra,  h, true)
 }
 
 pub fn extracted_wallpaper_palette() -> Option<(String, ThemePalette)> {
@@ -1691,7 +1693,7 @@ fn sample_via_shell_thumb(path: &str, size: i32) -> Option<(Vec<u8>, u32, u32)> 
         if res == 0 {
             return None;
         }
-        Some((bgra, w, h))
+        Some((bgra,  h))
     }
 }
 
@@ -1944,8 +1946,8 @@ pub fn ensure_wallpaper_palette_for_config(_cfg: &AppConfig, force_resample: boo
         if let Some(bgra) = sample_via_wic(&key, 96, 54) {
             return update_extracted_palette_from_bgra(&key, &bgra, 96, 54);
         }
-        if let Some((bgra, w, h)) = sample_via_shell_thumb(&key, 96) {
-            return update_extracted_palette_from_bgra(&key, &bgra, w, h);
+        if let Some((bgra,  h)) = sample_via_shell_thumb(&key, 96) {
+            return update_extracted_palette_from_bgra(&key, &bgra,  h);
         }
         if let Some(wp) = current_windows_desktop_wallpaper_path() {
             if let Some(bgra) = sample_via_wic(&wp, 96, 54) {
@@ -2048,7 +2050,7 @@ mod tests {
         }
 
         // 2. Multi-zone scene: bright warm paper sky (top 65%), golden amber center burst, emerald green grass bottom 25%
-        let (w, h) = (64usize, 36usize);
+        let ( h) = (64usize, 36usize);
         let mut bgra = vec![0u8; w * h * 4];
         for y in 0..h {
             for x in 0..w {
