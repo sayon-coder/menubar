@@ -1469,7 +1469,7 @@ impl MenuBarEngine {
 
 
 /// Sends a Windows-key chord from the menu-bar engine without exposing keyboard injection to the host.
-fn send_win_chord(vk_byte: u16) {
+pub(super) fn send_win_chord(vk_byte: u16) {
     let seq = [
         INPUT {
             r#type: INPUT_KEYBOARD,
