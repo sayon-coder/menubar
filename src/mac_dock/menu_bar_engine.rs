@@ -80,8 +80,6 @@ impl MenuBarEngine {
         self.graphics.tf_input = None;
         self.graphics.tf_input_sub = None;
         self.graphics.tf_mono = None;
-        self.graphics.tf_tray = None;
-        self.graphics.tf_tray_key = (0, 0);
         self.graphics.tf_top_bold = None;
         self.graphics.tf_top_reg = None;
         self.graphics.tf_pop_left = None;
