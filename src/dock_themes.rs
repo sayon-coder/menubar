@@ -1033,6 +1033,7 @@ fn native_fx_dock_spec(
     bg_top: (u8, u8, u8),
     bg_mid: (u8, u8, u8),
     bg_bot: (u8, u8, u8),
+    rim: (u8, u8, u8),
 ) -> DockVisualSpec {
     DockVisualSpec {
         layout: DockLayoutKind::FishEyeShelf,
@@ -1045,7 +1046,6 @@ fn native_fx_dock_spec(
         bg_alpha_bias: 0.86,
         rim_outer: (rim.0, rim.1, rim.2, 0.80),
         rim_inner: (255, 255, 255, 0.24),
-        ambient_animated,
         light_mode_paper: false,
     }
 }
@@ -1984,109 +1984,127 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             DockArtLayer::ObsidianMagma,
             (26, 12, 10),
             (18, 9, 8),
-            (12, 6, 5)
+            (12, 6, 5),
+            (255, 144, 52)
         ),
         TaskbarTheme::HoverSnowfall => native_fx_dock_spec(
             DockArtLayer::ZenCalmMist,
             (14, 24, 38),
             (11, 20, 32),
-            (10, 16, 26)
+            (10, 16, 26),
+            (158, 224, 255)
         ),
         TaskbarTheme::HoverWaterRipples => native_fx_dock_spec(
             DockArtLayer::CrystalWater,
             (10, 24, 34),
             (8, 20, 29),
-            (6, 16, 24)
+            (6, 16, 24),
+            (86, 236, 248)
         ),
         TaskbarTheme::HoverSakuraWind => native_fx_dock_spec(
             DockArtLayer::SakuraPetals,
             (26, 14, 22),
             (22, 12, 19),
-            (18, 10, 16)
+            (18, 10, 16),
+            (255, 162, 200)
         ),
         TaskbarTheme::HoverNebulaStardust => native_fx_dock_spec(
             DockArtLayer::StarfieldWarp,
             (14, 12, 28),
             (11, 10, 24),
-            (9, 8, 20)
+            (9, 8, 20),
+            (158, 144, 255)
         ),
         TaskbarTheme::HoverNeonPlasma => native_fx_dock_spec(
             DockArtLayer::PrismSpectral,
             (16, 10, 30),
             (13, 9, 26),
-            (10, 8, 22)
+            (10, 8, 22),
+            (96, 238, 255)
         ),
         TaskbarTheme::KineticCupertinoWave => native_fx_dock_spec(
             DockArtLayer::AquaReflect,
             (28, 34, 48),
             (22, 27, 39),
-            (16, 20, 30)
+            (16, 20, 30),
+            (224, 238, 255)
         ),
         TaskbarTheme::KineticLiquidMercury => native_fx_dock_spec(
             DockArtLayer::LiquidChrome,
             (24, 28, 34),
             (18, 21, 26),
-            (12, 14, 18)
+            (12, 14, 18),
+            (236, 244, 252)
         ),
         TaskbarTheme::KineticHydroChamber => native_fx_dock_spec(
             DockArtLayer::CrystalWater,
             (10, 34, 48),
             (9, 27, 40),
-            (8, 20, 32)
+            (8, 20, 32),
+            (124, 244, 255)
         ),
         TaskbarTheme::KineticQuantumCollider => native_fx_dock_spec(
             DockArtLayer::PrismSpectral,
             (14, 12, 30),
             (11, 10, 25),
-            (8, 8, 20)
+            (8, 8, 20),
+            (118, 236, 255)
         ),
         TaskbarTheme::KineticBiolumAbyss => native_fx_dock_spec(
             DockArtLayer::BiolumTendrils,
             (6, 16, 30),
             (5, 13, 26),
-            (4, 10, 22)
+            (4, 10, 22),
+            (64, 244, 228)
         ),
         TaskbarTheme::KineticSynthTrampoline => native_fx_dock_spec(
             DockArtLayer::VaporGrid,
             (22, 8, 36),
             (17, 7, 30),
-            (12, 6, 24)
+            (12, 6, 24),
+            (255, 86, 194)
         ),
         TaskbarTheme::LiveMusicBars => native_fx_dock_spec(
             DockArtLayer::CyberHud,
             (14, 16, 36),
             (11, 12, 30),
-            (8, 9, 24)
+            (8, 9, 24),
+            (0, 232, 255)
         ),
         TaskbarTheme::NeonWave => native_fx_dock_spec(
             DockArtLayer::VaporGrid,
             (28, 12, 34),
             (22, 9, 28),
-            (16, 7, 22)
+            (16, 7, 22),
+            (255, 92, 174)
         ),
         TaskbarTheme::PureClearPulse => native_fx_dock_spec(
             DockArtLayer::CrystalWater,
             (12, 30, 38),
             (10, 24, 32),
-            (8, 18, 26)
+            (8, 18, 26),
+            (192, 250, 255)
         ),
         TaskbarTheme::MirrorBeatPill => native_fx_dock_spec(
             DockArtLayer::LiquidChrome,
             (18, 20, 38),
             (14, 16, 31),
-            (10, 12, 24)
+            (10, 12, 24),
+            (206, 220, 248)
         ),
         TaskbarTheme::BassPulseSplit => native_fx_dock_spec(
             DockArtLayer::PhosphorCrt,
             (16, 20, 18),
             (13, 16, 14),
-            (10, 12, 11)
+            (10, 12, 11),
+            (152, 255, 76)
         ),
         TaskbarTheme::VuPeakStudio => native_fx_dock_spec(
             DockArtLayer::PhosphorCrt,
             (14, 18, 18),
             (11, 14, 14),
-            (8, 10, 11)
+            (8, 10, 11),
+            (68, 232, 126)
         ),
         _ => DockVisualSpec {
             // QuartzShellDock (authentic floating curved shelf + parabolic wave)
