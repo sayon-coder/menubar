@@ -7,7 +7,7 @@ mod dock_themes;
 mod glass_menu;
 mod liquid_backdrop;
 mod legacy_restore;
-mod mac_dock;
+mod menu_bar;
 mod menu_bar_palette;
 mod menu_bar_ui;
 mod system_media;
@@ -148,8 +148,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use config::{flush_pending_config_save, load_config, save_config_async, to_wide, AppConfig};
-use mac_dock::MacDockAction;
-use mac_dock::menu_bar_engine::MenuBarEngine;
+use menu_bar::MacDockAction;
+use menu_bar::menu_bar_engine::MenuBarEngine;
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
 use system_media::{CcAction, SystemMediaEngine};
 use taskbar_hide::{is_fullscreen_game_or_app_active, TaskbarHider};
@@ -164,8 +164,8 @@ const WM_APP_DEFERRED_INIT: u32 = WM_APP + 24;
 const WM_APP_MAC_DOCK_SYNC: u32 = WM_APP + 27;
 const WM_APP_EXPORT_LOGS: u32 = WM_APP + 29;
 const WM_APP_DUPLICATE_LAUNCH: u32 = WM_APP + 35;
-const WM_APP_TRAY_OVERFLOW_FALLBACK: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_FALLBACK;
-const WM_APP_TRAY_OVERFLOW_DONE: u32 = mac_dock::WM_APP_TRAY_OVERFLOW_DONE;
+const WM_APP_TRAY_OVERFLOW_FALLBACK: u32 = menu_bar::WM_APP_TRAY_OVERFLOW_FALLBACK;
+const WM_APP_TRAY_OVERFLOW_DONE: u32 = menu_bar::WM_APP_TRAY_OVERFLOW_DONE;
 
 const TIMER_DOCK_IDLE_POLL: usize = 103;
 const TIMER_ENSURE_TASKBAR: usize = 104;
@@ -802,7 +802,7 @@ fn main() {
     let hinst: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default().into() };
 
     register_hidden_class(hinst);
-    mac_dock::register_mac_dock_class(hinst, global_wnd_proc);
+    menu_bar::register_mac_dock_class(hinst, global_wnd_proc);
     menu_bar_ui::register_menu_bar_ui_class(hinst, global_wnd_proc);
 
     let hidden_hwnd = unsafe {
@@ -1693,7 +1693,7 @@ unsafe extern "system" fn global_wnd_proc(
             let mouse_msg = (lparam.0 & 0xFFFF) as u32;
             match mouse_msg {
                 WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
-                    if !mac_dock::is_tray_overflow_suppressing_tray_click() {
+                    if !menu_bar::is_tray_overflow_suppressing_tray_click() {
                         
                         state.menu_bar_ui.open(&state.config);
                         
@@ -2132,7 +2132,7 @@ fn restore_on_exit(state: &mut AppState) {
     }
     state.unhook_all();
     // Restore Windows taskbar, workarea, and native surface IMMEDIATELY before slow COM/thread teardown
-    mac_dock::restore_tray_cloak_and_alpha();
+    menu_bar::restore_tray_cloak_and_alpha();
     state.menu_bar.disable();
     TaskbarHider::uncloak_taskbar_windows();
     TaskbarHider::emergency_restore_windows_taskbar();
