@@ -108,6 +108,8 @@ pub struct DockVisualSpec {
     pub bg_alpha_bias: f32,
     pub rim_outer: (u8, u8, u8, f32),
     pub rim_inner: (u8, u8, u8, f32),
+    pub dot_active: (u8, u8, u8),
+    pub dot_glow: (u8, u8, u8),
     pub light_mode_paper: bool,
 }
 
@@ -1033,6 +1035,7 @@ fn native_fx_dock_spec(
     bg_top: (u8, u8, u8),
     bg_mid: (u8, u8, u8),
     bg_bot: (u8, u8, u8),
+    accent: (u8, u8, u8),
     rim: (u8, u8, u8),
 ) -> DockVisualSpec {
     DockVisualSpec {
@@ -1045,6 +1048,9 @@ fn native_fx_dock_spec(
         bg_alpha_bias: 0.86,
         rim_outer: (rim.0, rim.1, rim.2, 0.80),
         rim_inner: (255, 255, 255, 0.24),
+        dot_active: accent,
+        dot_glow: accent,
+        ambient_animated,
         light_mode_paper: false,
     }
 }
@@ -1062,6 +1068,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.24,
             rim_outer: (255, 255, 255, 0.88),
             rim_inner: (255, 255, 255, 0.54),
+            dot_active: (42, 126, 238),
+            dot_glow: (94, 168, 250),
             light_mode_paper: true,
         },
         TaskbarTheme::Os26LiquidGlassDark => DockVisualSpec {
@@ -1074,6 +1082,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.20,
             rim_outer: (236, 246, 255, 0.68),
             rim_inner: (255, 255, 255, 0.26),
+            dot_active: (242, 248, 255),
+            dot_glow: (146, 206, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::MatterTilesLight => DockVisualSpec {
@@ -1086,6 +1096,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (255, 255, 255, 0.94),
             rim_inner: (255, 255, 255, 0.60),
+            dot_active: (224, 72, 132),
+            dot_glow: (224, 72, 132),
             light_mode_paper: true,
         },
         TaskbarTheme::MatterTilesDark => DockVisualSpec {
@@ -1098,6 +1110,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (248, 224, 248, 0.34),
             rim_inner: (255, 255, 255, 0.14),
+            dot_active: (255, 255, 255),
+            dot_glow: (236, 108, 214),
             light_mode_paper: false,
         },
         TaskbarTheme::OneUiLightChips => DockVisualSpec {
@@ -1110,6 +1124,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.84,
             rim_outer: (228, 236, 250, 0.34),
             rim_inner: (255, 255, 255, 0.14),
+            dot_active: (168, 92, 255),
+            dot_glow: (168, 92, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::OneUiDarkChips => DockVisualSpec {
@@ -1122,6 +1138,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.86,
             rim_outer: (255, 255, 255, 0.92),
             rim_inner: (192, 204, 226, 0.42),
+            dot_active: (62, 128, 242),
+            dot_glow: (76, 142, 246),
             light_mode_paper: true,
         },
         TaskbarTheme::SquircleFrosted => DockVisualSpec {
@@ -1134,6 +1152,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (248, 226, 210, 0.42),
             rim_inner: (255, 242, 232, 0.16),
+            dot_active: (255, 236, 222),
+            dot_glow: (218, 164, 132),
             light_mode_paper: false,
         },
         TaskbarTheme::BubblesDark => DockVisualSpec {
@@ -1146,6 +1166,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (134, 168, 231, 0.62),
             rim_inner: (255, 255, 255, 0.16),
+            dot_active: (134, 168, 231),
+            dot_glow: (134, 168, 231),
             light_mode_paper: false,
         },
         TaskbarTheme::BubblesLight => DockVisualSpec {
@@ -1158,6 +1180,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (255, 255, 255, 0.94),
             rim_inner: (184, 206, 238, 0.50),
+            dot_active: (64, 134, 242),
+            dot_glow: (84, 152, 246),
             light_mode_paper: true,
         },
         TaskbarTheme::PillsDetached => DockVisualSpec {
@@ -1170,6 +1194,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (218, 232, 248, 0.48),
             rim_inner: (255, 255, 255, 0.16),
+            dot_active: (178, 214, 248),
+            dot_glow: (166, 202, 238),
             light_mode_paper: false,
         },
         TaskbarTheme::RosePineTiles => DockVisualSpec {
@@ -1182,6 +1208,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (235, 188, 186, 0.74),
             rim_inner: (196, 167, 231, 0.26),
+            dot_active: (235, 188, 186),
+            dot_glow: (235, 188, 186),
             light_mode_paper: false,
         },
         TaskbarTheme::CatppuccinTiles => DockVisualSpec {
@@ -1194,6 +1222,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (180, 190, 254, 0.74),
             rim_inner: (203, 166, 247, 0.24),
+            dot_active: (180, 190, 254),
+            dot_glow: (180, 190, 254),
             light_mode_paper: false,
         },
         TaskbarTheme::LiquidGlassClear => DockVisualSpec {
@@ -1206,6 +1236,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.14,
             rim_outer: (255, 255, 255, 0.84),
             rim_inner: (255, 255, 255, 0.36),
+            dot_active: (255, 255, 255),
+            dot_glow: (224, 248, 212),
             light_mode_paper: false,
         },
         TaskbarTheme::DockLikeLight => DockVisualSpec {
@@ -1218,6 +1250,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (255, 255, 255, 0.94),
             rim_inner: (186, 202, 228, 0.42),
+            dot_active: (64, 126, 234),
+            dot_glow: (96, 148, 232),
             light_mode_paper: true,
         },
         TaskbarTheme::DockLikeDark => DockVisualSpec {
@@ -1230,6 +1264,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.88,
             rim_outer: (148, 178, 224, 0.50),
             rim_inner: (255, 255, 255, 0.16),
+            dot_active: (116, 168, 248),
+            dot_glow: (116, 168, 248),
             light_mode_paper: false,
         },
         TaskbarTheme::BlobLight => DockVisualSpec {
@@ -1242,6 +1278,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (255, 255, 255, 0.90),
             rim_inner: (184, 198, 222, 0.36),
+            dot_active: (54, 126, 240),
+            dot_glow: (64, 134, 242),
             light_mode_paper: true,
         },
         TaskbarTheme::LuminosityFloat => DockVisualSpec {
@@ -1254,6 +1292,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.56,
             rim_outer: (244, 186, 218, 0.52),
             rim_inner: (255, 232, 244, 0.22),
+            dot_active: (255, 196, 218),
+            dot_glow: (244, 112, 156),
             light_mode_paper: false,
         },
         TaskbarTheme::BorderlessGhost => DockVisualSpec {
@@ -1266,6 +1306,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (218, 234, 252, 0.26),
             rim_inner: (255, 255, 255, 0.08),
+            dot_active: (255, 255, 255),
+            dot_glow: (196, 224, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::AerisGlassLight => DockVisualSpec {
@@ -1278,6 +1320,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.78,
             rim_outer: (255, 255, 255, 0.92),
             rim_inner: (146, 204, 244, 0.42),
+            dot_active: (46, 138, 228),
+            dot_glow: (96, 176, 246),
             light_mode_paper: true,
         },
         TaskbarTheme::CleanSlateCards => DockVisualSpec {
@@ -1290,6 +1334,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.84,
             rim_outer: (132, 226, 240, 0.52),
             rim_inner: (186, 242, 250, 0.18),
+            dot_active: (132, 226, 240),
+            dot_glow: (132, 226, 240),
             light_mode_paper: false,
         },
         TaskbarTheme::CyberpunkHudDock => DockVisualSpec {
@@ -1302,6 +1348,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.92,
             rim_outer: (0, 240, 255, 0.82),
             rim_inner: (255, 56, 128, 0.36),
+            dot_active: (0, 244, 255),
+            dot_glow: (0, 240, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::DynamicCapsuleDock => DockVisualSpec {
@@ -1314,6 +1362,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (196, 212, 232, 0.46),
             rim_inner: (255, 255, 255, 0.16),
+            dot_active: (94, 234, 212),
+            dot_glow: (94, 234, 212),
             light_mode_paper: false,
         },
         TaskbarTheme::FrutigerAquaDock => DockVisualSpec {
@@ -1326,6 +1376,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.85,
             rim_outer: (146, 238, 255, 0.76),
             rim_inner: (240, 252, 255, 0.44),
+            dot_active: (168, 248, 255),
+            dot_glow: (74, 224, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::InvisibleGhostDock => DockVisualSpec {
@@ -1338,6 +1390,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.0,
             rim_outer: (255, 255, 255, 0.0),
             rim_inner: (255, 255, 255, 0.0),
+            dot_active: (255, 255, 255),
+            dot_glow: (180, 220, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::AuroraRibbonDock => DockVisualSpec {
@@ -1350,6 +1404,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.86,
             rim_outer: (116, 244, 206, 0.62),
             rim_inner: (188, 240, 255, 0.24),
+            dot_active: (92, 252, 198),
+            dot_glow: (72, 236, 196),
             light_mode_paper: false,
         },
         TaskbarTheme::NextSlatePlankDock => DockVisualSpec {
@@ -1362,6 +1418,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (178, 192, 214, 0.56),
             rim_inner: (238, 244, 255, 0.26),
+            dot_active: (132, 212, 255),
+            dot_glow: (120, 196, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::KumikoWoodDock => DockVisualSpec {
@@ -1374,6 +1432,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (230, 182, 102, 0.72),
             rim_inner: (255, 224, 170, 0.28),
+            dot_active: (236, 86, 62),
+            dot_glow: (242, 128, 64),
             light_mode_paper: false,
         },
         TaskbarTheme::LiquidChromeDock => DockVisualSpec {
@@ -1386,6 +1446,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.88,
             rim_outer: (234, 242, 254, 0.72),
             rim_inner: (255, 255, 255, 0.36),
+            dot_active: (252, 254, 255),
+            dot_glow: (206, 226, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::SakuraBreezeDock => DockVisualSpec {
@@ -1398,6 +1460,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.84,
             rim_outer: (255, 174, 210, 0.58),
             rim_inner: (255, 224, 238, 0.24),
+            dot_active: (255, 168, 208),
+            dot_glow: (255, 134, 188),
             light_mode_paper: false,
         },
         TaskbarTheme::SolsticeAstrolabeDock => DockVisualSpec {
@@ -1410,6 +1474,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.93,
             rim_outer: (226, 182, 92, 0.78),
             rim_inner: (255, 228, 158, 0.32),
+            dot_active: (250, 214, 126),
+            dot_glow: (234, 188, 92),
             light_mode_paper: false,
         },
         TaskbarTheme::VaporwaveHorizonDock => DockVisualSpec {
@@ -1422,6 +1488,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.92,
             rim_outer: (255, 104, 194, 0.78),
             rim_inner: (255, 194, 102, 0.34),
+            dot_active: (255, 106, 210),
+            dot_glow: (255, 92, 198),
             light_mode_paper: false,
         },
         TaskbarTheme::EditorialPaperDock => DockVisualSpec {
@@ -1434,6 +1502,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.96,
             rim_outer: (34, 32, 28, 0.88),
             rim_inner: (120, 112, 100, 0.32),
+            dot_active: (208, 62, 42),
+            dot_glow: (208, 62, 42),
             light_mode_paper: true,
         },
         TaskbarTheme::BiolumAbyssDock => DockVisualSpec {
@@ -1446,6 +1516,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.89,
             rim_outer: (58, 242, 232, 0.70),
             rim_inner: (166, 136, 255, 0.32),
+            dot_active: (72, 252, 240),
+            dot_glow: (46, 236, 232),
             light_mode_paper: false,
         },
         TaskbarTheme::TerminalPhosphorDock => DockVisualSpec {
@@ -1458,6 +1530,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.94,
             rim_outer: (76, 255, 132, 0.78),
             rim_inner: (128, 255, 168, 0.24),
+            dot_active: (108, 255, 152),
+            dot_glow: (76, 255, 132),
             light_mode_paper: false,
         },
         TaskbarTheme::PrismRefractionDock => DockVisualSpec {
@@ -1470,6 +1544,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.86,
             rim_outer: (232, 246, 255, 0.74),
             rim_inner: (255, 184, 240, 0.34),
+            dot_active: (255, 255, 255),
+            dot_glow: (132, 238, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::ObsidianEmberDock => DockVisualSpec {
@@ -1482,6 +1558,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.93,
             rim_outer: (255, 118, 44, 0.72),
             rim_inner: (255, 204, 104, 0.26),
+            dot_active: (255, 186, 84),
+            dot_glow: (255, 118, 40),
             light_mode_paper: false,
         },
         TaskbarTheme::BauhausGeometricDock => DockVisualSpec {
@@ -1494,6 +1572,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.92,
             rim_outer: (226, 222, 212, 0.68),
             rim_inner: (255, 255, 255, 0.16),
+            dot_active: (246, 198, 52),
+            dot_glow: (246, 198, 52),
             light_mode_paper: false,
         },
         TaskbarTheme::StarfieldWarpDock => DockVisualSpec {
@@ -1506,6 +1586,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (146, 212, 255, 0.66),
             rim_inner: (184, 198, 255, 0.24),
+            dot_active: (184, 236, 255),
+            dot_glow: (122, 206, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::KatanaGlassDock => DockVisualSpec {
@@ -1518,6 +1600,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.72,
             rim_outer: (228, 234, 242, 0.40),
             rim_inner: (255, 255, 255, 0.18),
+            dot_active: (246, 249, 252),
+            dot_glow: (220, 230, 244),
             light_mode_paper: false,
         },
         TaskbarTheme::TourbillonNoirDock => DockVisualSpec {
@@ -1530,6 +1614,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.94,
             rim_outer: (218, 178, 138, 0.84),
             rim_inner: (255, 238, 214, 0.32),
+            dot_active: (238, 184, 108),
+            dot_glow: (232, 172, 92),
             light_mode_paper: false,
         },
         TaskbarTheme::KyotoHinokiDock => DockVisualSpec {
@@ -1542,6 +1628,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.97,
             rim_outer: (216, 180, 124, 0.86),
             rim_inner: (248, 234, 206, 0.30),
+            dot_active: (126, 204, 138),
+            dot_glow: (126, 204, 138),
             light_mode_paper: false,
         },
         TaskbarTheme::OrbitalTelemetryDock => DockVisualSpec {
@@ -1554,6 +1642,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (92, 218, 255, 0.78),
             rim_inner: (168, 236, 255, 0.24),
+            dot_active: (86, 224, 255),
+            dot_glow: (86, 224, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::PrismaticCrystalDock => DockVisualSpec {
@@ -1566,6 +1656,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.62,
             rim_outer: (222, 244, 255, 0.86),
             rim_inner: (238, 186, 255, 0.38),
+            dot_active: (136, 234, 255),
+            dot_glow: (224, 164, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::ObsidianGoldVaultDock => DockVisualSpec {
@@ -1578,6 +1670,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.96,
             rim_outer: (242, 201, 107, 0.86),
             rim_inner: (255, 240, 196, 0.24),
+            dot_active: (246, 208, 114),
+            dot_glow: (242, 198, 96),
             light_mode_paper: false,
         },
         TaskbarTheme::AlabasterBrassDock => DockVisualSpec {
@@ -1590,6 +1684,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.94,
             rim_outer: (192, 152, 88, 0.84),
             rim_inner: (255, 252, 246, 0.72),
+            dot_active: (184, 134, 62),
+            dot_glow: (208, 164, 96),
             light_mode_paper: true,
         },
         TaskbarTheme::BrushedTitaniumDock => DockVisualSpec {
@@ -1602,6 +1698,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.96,
             rim_outer: (224, 230, 240, 0.78),
             rim_inner: (255, 255, 255, 0.34),
+            dot_active: (255, 118, 36),
+            dot_glow: (255, 134, 54),
             light_mode_paper: false,
         },
         TaskbarTheme::VacuumTubeHiFiDock => DockVisualSpec {
@@ -1614,6 +1712,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.96,
             rim_outer: (232, 192, 122, 0.78),
             rim_inner: (255, 180, 74, 0.32),
+            dot_active: (255, 166, 54),
+            dot_glow: (255, 148, 38),
             light_mode_paper: false,
         },
         TaskbarTheme::SwissHorologyDock => DockVisualSpec {
@@ -1626,6 +1726,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.95,
             rim_outer: (220, 230, 244, 0.82),
             rim_inner: (146, 186, 255, 0.34),
+            dot_active: (214, 32, 74),
+            dot_glow: (116, 174, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::SaddleLeatherDock => DockVisualSpec {
@@ -1638,6 +1740,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.97,
             rim_outer: (218, 176, 114, 0.74),
             rim_inner: (248, 228, 192, 0.28),
+            dot_active: (236, 190, 102),
+            dot_glow: (230, 176, 86),
             light_mode_paper: false,
         },
         TaskbarTheme::ObsidianCarbonDock => DockVisualSpec {
@@ -1650,6 +1754,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.96,
             rim_outer: (144, 150, 162, 0.62),
             rim_inner: (255, 255, 255, 0.16),
+            dot_active: (228, 22, 52),
+            dot_glow: (228, 26, 56),
             light_mode_paper: false,
         },
         TaskbarTheme::VintageCassetteDock => DockVisualSpec {
@@ -1662,6 +1768,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.97,
             rim_outer: (218, 210, 196, 0.72),
             rim_inner: (255, 164, 58, 0.24),
+            dot_active: (255, 148, 36),
+            dot_glow: (255, 132, 24),
             light_mode_paper: false,
         },
         TaskbarTheme::RealisticWaterDock => DockVisualSpec {
@@ -1674,6 +1782,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.84,
             rim_outer: (192, 250, 255, 0.84),
             rim_inner: (238, 254, 255, 0.44),
+            dot_active: (182, 254, 255),
+            dot_glow: (64, 232, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::RainWindowDock => DockVisualSpec {
@@ -1686,6 +1796,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.86,
             rim_outer: (186, 218, 246, 0.68),
             rim_inner: (226, 242, 255, 0.30),
+            dot_active: (164, 218, 255),
+            dot_glow: (126, 192, 246),
             light_mode_paper: false,
         },
         TaskbarTheme::OceanTideDock => DockVisualSpec {
@@ -1698,6 +1810,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (210, 248, 246, 0.74),
             rim_inner: (142, 236, 232, 0.34),
+            dot_active: (166, 250, 242),
+            dot_glow: (86, 226, 222),
             light_mode_paper: false,
         },
         TaskbarTheme::ZenCalmMistDock => DockVisualSpec {
@@ -1710,6 +1824,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.88,
             rim_outer: (204, 224, 214, 0.58),
             rim_inner: (238, 246, 242, 0.24),
+            dot_active: (196, 232, 214),
+            dot_glow: (164, 210, 192),
             light_mode_paper: false,
         },
         TaskbarTheme::CalmKoiPondDock => DockVisualSpec {
@@ -1722,6 +1838,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (162, 216, 198, 0.66),
             rim_inner: (248, 174, 118, 0.24),
+            dot_active: (250, 148, 86),
+            dot_glow: (248, 154, 92),
             light_mode_paper: false,
         },
         TaskbarTheme::SunlitForestCanopyDock => DockVisualSpec {
@@ -1734,6 +1852,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.91,
             rim_outer: (208, 220, 152, 0.64),
             rim_inner: (248, 238, 174, 0.28),
+            dot_active: (244, 224, 128),
+            dot_glow: (232, 214, 122),
             light_mode_paper: false,
         },
         TaskbarTheme::CarraraMarbleDock => DockVisualSpec {
@@ -1746,6 +1866,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.96,
             rim_outer: (196, 162, 92, 0.78),
             rim_inner: (255, 255, 255, 0.65),
+            dot_active: (186, 142, 62),
+            dot_glow: (206, 166, 86),
             light_mode_paper: true,
         },
         TaskbarTheme::WarmWalnutDeskDock => DockVisualSpec {
@@ -1758,6 +1880,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.97,
             rim_outer: (212, 168, 98, 0.72),
             rim_inner: (246, 212, 152, 0.24),
+            dot_active: (232, 184, 98),
+            dot_glow: (224, 174, 88),
             light_mode_paper: false,
         },
         TaskbarTheme::FrostedGlacierIceDock => DockVisualSpec {
@@ -1770,6 +1894,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.84,
             rim_outer: (224, 248, 255, 0.86),
             rim_inner: (255, 255, 255, 0.48),
+            dot_active: (226, 250, 255),
+            dot_glow: (144, 228, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::SilkLinenCalmDock => DockVisualSpec {
@@ -1782,6 +1908,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.95,
             rim_outer: (184, 158, 132, 0.74),
             rim_inner: (255, 252, 246, 0.62),
+            dot_active: (168, 116, 78),
+            dot_glow: (188, 138, 98),
             light_mode_paper: true,
         },
         TaskbarTheme::AbyssalTrenchDock => DockVisualSpec {
@@ -1794,6 +1922,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.94,
             rim_outer: (0, 255, 204, 0.86),
             rim_inner: (0, 114, 187, 0.45),
+            dot_active: (0, 255, 204),
+            dot_glow: (0, 255, 204),
             light_mode_paper: false,
         },
         TaskbarTheme::GoldenHourHorizonDock => DockVisualSpec {
@@ -1806,6 +1936,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.92,
             rim_outer: (255, 209, 102, 0.88),
             rim_inner: (255, 227, 216, 0.42),
+            dot_active: (255, 209, 102),
+            dot_glow: (255, 158, 0),
             light_mode_paper: false,
         },
         // ── Live & Crystal Folder Super-Dock Specs (8 curated themes) ──
@@ -1819,6 +1951,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.08,
             rim_outer: (245, 166, 66, 0.92),
             rim_inner: (255, 240, 214, 0.34),
+            dot_active: (245, 166, 66),
+            dot_glow: (248, 168, 62),
             light_mode_paper: false,
         },
         TaskbarTheme::WallpaperGlass => DockVisualSpec {
@@ -1831,6 +1965,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.72,
             rim_outer: (218, 236, 255, 0.72),
             rim_inner: (255, 255, 255, 0.28),
+            dot_active: (132, 214, 255),
+            dot_glow: (116, 202, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::FrostedSplit => DockVisualSpec {
@@ -1843,6 +1979,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.80,
             rim_outer: (220, 234, 252, 0.74),
             rim_inner: (255, 255, 255, 0.30),
+            dot_active: (156, 224, 255),
+            dot_glow: (130, 210, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::AuroraBorealis => DockVisualSpec {
@@ -1855,6 +1993,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.86,
             rim_outer: (92, 244, 198, 0.82),
             rim_inner: (164, 128, 255, 0.40),
+            dot_active: (92, 244, 198),
+            dot_glow: (72, 236, 188),
             light_mode_paper: false,
         },
         TaskbarTheme::CyberNeonDock => DockVisualSpec {
@@ -1867,6 +2007,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.90,
             rim_outer: (0, 238, 255, 0.88),
             rim_inner: (255, 48, 178, 0.44),
+            dot_active: (0, 238, 255),
+            dot_glow: (0, 238, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::SunsetEmber => DockVisualSpec {
@@ -1879,6 +2021,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.86,
             rim_outer: (255, 166, 76, 0.86),
             rim_inner: (255, 106, 124, 0.40),
+            dot_active: (255, 178, 84),
+            dot_glow: (255, 146, 62),
             light_mode_paper: false,
         },
         TaskbarTheme::LiquidChrome => DockVisualSpec {
@@ -1891,6 +2035,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.88,
             rim_outer: (234, 242, 252, 0.88),
             rim_inner: (180, 198, 222, 0.42),
+            dot_active: (240, 248, 255),
+            dot_glow: (210, 230, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::StarlightMinimal => DockVisualSpec {
@@ -1903,6 +2049,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.84,
             rim_outer: (186, 212, 255, 0.66),
             rim_inner: (238, 244, 255, 0.24),
+            dot_active: (218, 236, 255),
+            dot_glow: (182, 212, 255),
             light_mode_paper: false,
         },
         // ── OS & Iconic Docks Folder Super-Dock Specs (6 curated themes) ──
@@ -1916,6 +2064,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.78,
             rim_outer: (236, 242, 252, 0.70),
             rim_inner: (255, 255, 255, 0.30),
+            dot_active: (255, 255, 255),
+            dot_glow: (224, 236, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::DynamicIslandDock => DockVisualSpec {
@@ -1928,6 +2078,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.96,
             rim_outer: (146, 162, 188, 0.56),
             rim_inner: (255, 255, 255, 0.18),
+            dot_active: (255, 255, 255),
+            dot_glow: (126, 212, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::FrutigerAero7 => DockVisualSpec {
@@ -1940,6 +2092,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.84,
             rim_outer: (186, 240, 255, 0.88),
             rim_inner: (255, 255, 255, 0.48),
+            dot_active: (168, 246, 255),
+            dot_glow: (132, 236, 255),
             light_mode_paper: false,
         },
         TaskbarTheme::UnixPolybar => DockVisualSpec {
@@ -1952,6 +2106,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.94,
             rim_outer: (102, 217, 239, 0.76),
             rim_inner: (255, 255, 255, 0.14),
+            dot_active: (102, 217, 239),
+            dot_glow: (102, 217, 239),
             light_mode_paper: false,
         },
         TaskbarTheme::CyberArasakaDeck => DockVisualSpec {
@@ -1964,6 +2120,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.94,
             rim_outer: (255, 58, 76, 0.90),
             rim_inner: (255, 198, 64, 0.42),
+            dot_active: (255, 64, 82),
+            dot_glow: (255, 58, 76),
             light_mode_paper: false,
         },
         TaskbarTheme::Retro95Classic => DockVisualSpec {
@@ -1976,6 +2134,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.98,
             rim_outer: (248, 248, 248, 0.92),
             rim_inner: (128, 128, 128, 0.85),
+            dot_active: (0, 0, 128),
+            dot_glow: (0, 84, 227),
             light_mode_paper: true,
         },
         // Interactive Hover FX, Kinetic FX & Music Visualizer Super-Dock palettes
@@ -1984,6 +2144,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (26, 12, 10),
             (18, 9, 8),
             (12, 6, 5),
+            (255, 118, 34),
             (255, 144, 52)
         ),
         TaskbarTheme::HoverSnowfall => native_fx_dock_spec(
@@ -1991,6 +2152,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (14, 24, 38),
             (11, 20, 32),
             (10, 16, 26),
+            (120, 212, 255),
             (158, 224, 255)
         ),
         TaskbarTheme::HoverWaterRipples => native_fx_dock_spec(
@@ -1998,6 +2160,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (10, 24, 34),
             (8, 20, 29),
             (6, 16, 24),
+            (46, 222, 240),
             (86, 236, 248)
         ),
         TaskbarTheme::HoverSakuraWind => native_fx_dock_spec(
@@ -2005,6 +2168,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (26, 14, 22),
             (22, 12, 19),
             (18, 10, 16),
+            (255, 138, 180),
             (255, 162, 200)
         ),
         TaskbarTheme::HoverNebulaStardust => native_fx_dock_spec(
@@ -2012,6 +2176,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (14, 12, 28),
             (11, 10, 24),
             (9, 8, 20),
+            (152, 126, 255),
             (158, 144, 255)
         ),
         TaskbarTheme::HoverNeonPlasma => native_fx_dock_spec(
@@ -2019,6 +2184,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (16, 10, 30),
             (13, 9, 26),
             (10, 8, 22),
+            (64, 240, 255),
             (96, 238, 255)
         ),
         TaskbarTheme::KineticCupertinoWave => native_fx_dock_spec(
@@ -2026,6 +2192,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (28, 34, 48),
             (22, 27, 39),
             (16, 20, 30),
+            (184, 220, 255),
             (224, 238, 255)
         ),
         TaskbarTheme::KineticLiquidMercury => native_fx_dock_spec(
@@ -2033,6 +2200,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (24, 28, 34),
             (18, 21, 26),
             (12, 14, 18),
+            (214, 228, 244),
             (236, 244, 252)
         ),
         TaskbarTheme::KineticHydroChamber => native_fx_dock_spec(
@@ -2040,6 +2208,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (10, 34, 48),
             (9, 27, 40),
             (8, 20, 32),
+            (48, 228, 244),
             (124, 244, 255)
         ),
         TaskbarTheme::KineticQuantumCollider => native_fx_dock_spec(
@@ -2047,6 +2216,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (14, 12, 30),
             (11, 10, 25),
             (8, 8, 20),
+            (56, 226, 255),
             (118, 236, 255)
         ),
         TaskbarTheme::KineticBiolumAbyss => native_fx_dock_spec(
@@ -2054,6 +2224,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (6, 16, 30),
             (5, 13, 26),
             (4, 10, 22),
+            (20, 241, 217),
             (64, 244, 228)
         ),
         TaskbarTheme::KineticSynthTrampoline => native_fx_dock_spec(
@@ -2061,6 +2232,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (22, 8, 36),
             (17, 7, 30),
             (12, 6, 24),
+            (255, 52, 168),
             (255, 86, 194)
         ),
         TaskbarTheme::LiveMusicBars => native_fx_dock_spec(
@@ -2068,6 +2240,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (14, 16, 36),
             (11, 12, 30),
             (8, 9, 24),
+            (0, 232, 255),
             (0, 232, 255)
         ),
         TaskbarTheme::NeonWave => native_fx_dock_spec(
@@ -2075,6 +2248,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (28, 12, 34),
             (22, 9, 28),
             (16, 7, 22),
+            (255, 56, 168),
             (255, 92, 174)
         ),
         TaskbarTheme::PureClearPulse => native_fx_dock_spec(
@@ -2082,6 +2256,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (12, 30, 38),
             (10, 24, 32),
             (8, 18, 26),
+            (76, 240, 222),
             (192, 250, 255)
         ),
         TaskbarTheme::MirrorBeatPill => native_fx_dock_spec(
@@ -2089,6 +2264,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (18, 20, 38),
             (14, 16, 31),
             (10, 12, 24),
+            (122, 134, 255),
             (206, 220, 248)
         ),
         TaskbarTheme::BassPulseSplit => native_fx_dock_spec(
@@ -2096,6 +2272,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (16, 20, 18),
             (13, 16, 14),
             (10, 12, 11),
+            (140, 255, 58),
             (152, 255, 76)
         ),
         TaskbarTheme::VuPeakStudio => native_fx_dock_spec(
@@ -2103,6 +2280,7 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             (14, 18, 18),
             (11, 14, 14),
             (8, 10, 11),
+            (52, 232, 108),
             (68, 232, 126)
         ),
         _ => DockVisualSpec {
@@ -2116,6 +2294,8 @@ pub fn dock_spec(theme: TaskbarTheme) -> DockVisualSpec {
             bg_alpha_bias: 0.82,
             rim_outer: (206, 228, 252, 0.55),
             rim_inner: (255, 255, 255, 0.22),
+            dot_active: (255, 255, 255),
+            dot_glow: (206, 228, 252),
             light_mode_paper: false,
         },
     }
