@@ -2350,7 +2350,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::create_dir_all(&dir);
 
-        // Without AutumnWatchdog.exe beside AutumnDeck.exe, falls back to self --watchdog
+        // Without AutumnWatchdog.exe beside AutumnBar.exe, falls back to self --watchdog
         let (exe_fb, args_fb) = build_watchdog_target(&dir, 4242, false);
         assert_eq!(exe_fb, dir.join("AutumnBar.exe"));
         assert_eq!(args_fb, vec!["--watchdog", "4242"]);
@@ -2359,7 +2359,7 @@ mod tests {
         assert_eq!(exe_fb_p, dir.join("AutumnBar.exe"));
         assert_eq!(args_fb_p, vec!["--portable", "--watchdog", "4242"]);
 
-        // When AutumnWatchdog.exe exists beside AutumnDeck.exe, uses isolated helper binary
+        // When AutumnWatchdog.exe exists beside AutumnBar.exe, uses isolated helper binary
         let helper = dir.join("AutumnWatchdog.exe");
         let _ = fs::write(&helper, b"");
         let (exe_h, args_h) = build_watchdog_target(&dir, 9876, false);
@@ -2401,7 +2401,7 @@ mod tests {
         );
         assert!(
             should_use_explorer_com_for_watchdog(
-                Path::new(r"C:\Program Files\AutumnDeck\AutumnDeck.exe"),
+                Path::new(r"C:\Program Files\AutumnBar\AutumnBar.exe"),
                 false
             ),
             "Unpackaged install keeps Explorer COM detached watchdog launch"
