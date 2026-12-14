@@ -8849,6 +8849,7 @@ fn canonical_exe_name(path: &str) -> String {
         .to_ascii_lowercase()
 }
 
+#[cfg(test)]
 fn normalize_exe_alias(exe: &str) -> String {
     match exe {
         "wt.exe" => "windowsterminal.exe".to_string(),
@@ -8875,6 +8876,7 @@ fn running_launch_target(exe_path: &str, windows: &[WinEntry]) -> String {
     }
 }
 
+#[cfg(test)]
 fn aumid_from_pin_path(path: &str) -> String {
     let t = path.trim();
     if t.len() > 17 && t[..17].eq_ignore_ascii_case("shell:appsfolder\\") {
@@ -8886,6 +8888,7 @@ fn aumid_from_pin_path(path: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn aumid_family(aumid: &str) -> String {
     aumid
         .split('!')
@@ -8928,6 +8931,7 @@ fn window_matches_pinned(pin_name: &str, pin_path: &str, target_exe: &str, w: &W
     !match_key.is_empty() && !wkey.is_empty() && wkey == match_key
 }
 
+#[cfg(test)]
 fn canonical_match_key(name: &str, path: &str, resolved_target: &str) -> String {
     let tgt = normalize_exe_alias(&canonical_exe_name(resolved_target));
     if !tgt.is_empty() && tgt.ends_with(".exe") {
@@ -9612,6 +9616,7 @@ unsafe fn load_window_bitmap(
     None
 }
 
+#[cfg(test)]
 unsafe fn wic_src_to_pbgra(
     wic: &IWICImagingFactory,
     src: &IWICBitmapSource,
@@ -9638,6 +9643,7 @@ unsafe fn wic_src_to_pbgra(
     Some(trim_transparent_icon_pbgra(w, h, buf))
 }
 
+#[cfg(test)]
 fn is_uwp_or_pwa_host(exe_path: &str, aumid: &str) -> bool {
     let low_exe = exe_path.to_ascii_lowercase();
     let low_aumid = aumid.to_ascii_lowercase();
@@ -9653,6 +9659,7 @@ fn is_uwp_or_pwa_host(exe_path: &str, aumid: &str) -> bool {
         || (low_aumid.contains('!') && low_aumid.contains('_'))
 }
 
+#[cfg(test)]
 fn expand_windows_env_vars(raw: &str) -> String {
     if !raw.contains('%') {
         return raw.to_string();
@@ -9683,6 +9690,7 @@ fn expand_windows_env_vars(raw: &str) -> String {
     out
 }
 
+#[cfg(test)]
 fn is_pe_icon_container(path: &str) -> bool {
     let low = path.to_ascii_lowercase();
     if low.starts_with("shell:") || low.contains("\\windowsapps\\") {
@@ -9698,6 +9706,7 @@ fn is_pe_icon_container(path: &str) -> bool {
     )
 }
 
+#[cfg(test)]
 unsafe fn extract_pe_icon_hicon(path: &str, icon_index: i32) -> Option<HICON> {
     if !is_pe_icon_container(path) || !Path::new(path).exists() {
         return None;
@@ -9726,6 +9735,7 @@ unsafe fn extract_pe_icon_hicon(path: &str, icon_index: i32) -> Option<HICON> {
     }
 }
 
+#[cfg(test)]
 unsafe fn extract_pe_icon_pbgra(
     wic: &IWICImagingFactory,
     path: &str,
@@ -9743,6 +9753,7 @@ unsafe fn extract_pe_icon_pbgra(
     res
 }
 
+#[cfg(test)]
 unsafe fn extract_lnk_pe_icon_pbgra(
     wic: &IWICImagingFactory,
     lnk_path: &str,
@@ -9786,6 +9797,7 @@ unsafe fn extract_lnk_pe_icon_pbgra(
     None
 }
 
+#[cfg(test)]
 unsafe fn shell_path_to_pbgra(
     wic: &IWICImagingFactory,
     parsing_path: &str,
@@ -9996,6 +10008,7 @@ unsafe fn decode_dock_icon_pbgra(
     None
 }
 
+#[cfg(test)]
 unsafe fn hicon_to_d2d(
     wic: &IWICImagingFactory,
     rt: &ID2D1DCRenderTarget,
@@ -10488,6 +10501,7 @@ fn close_window_gracefully(hwnd: HWND) -> bool {
     }
 }
 
+#[cfg(test)]
 fn bring_window_to_front(hwnd: HWND) {
     unsafe {
         if hwnd.0.is_null() || !IsWindow(Some(hwnd)).as_bool() {
@@ -10631,6 +10645,7 @@ fn is_point_on_dock_reveal_edge(
     }
 }
 
+#[cfg(test)]
 fn is_point_on_screen_edge(pt: POINT, mon: RECT, edge: MacDockEdge, margin: i32) -> bool {
     let m = margin.max(2);
     match edge {
@@ -10696,6 +10711,7 @@ unsafe fn restore_prev_fg(dock_hwnd: HWND, prev_fg: HWND) {
     }
 }
 
+#[cfg(test)]
 unsafe fn track_dock_popup(
     hwnd: HWND,
     hmenu: HMENU,
@@ -10830,6 +10846,7 @@ pub fn is_tray_overflow_active() -> bool {
         || TRAY_OVERFLOW_ACTIVE.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+#[cfg(test)]
 pub fn is_any_tray_overflow_open() -> bool {
     if is_tray_overflow_active() {
         return true;
@@ -11521,6 +11538,7 @@ pub(crate) fn compute_tray_overflow_cutout_wells(
 /// masks strictly around each icon's actual non-background glyph pixels so ZERO black/dark native
 /// background boxes appear around icons (and automatically dark-tints white-outline monochrome
 /// dark-mode tray icons when rendered on a light glass theme).
+#[cfg(test)]
 #[cfg_attr(not(test), allow(dead_code))]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_tray_overflow_front_bits_with_capture(
@@ -15520,6 +15538,7 @@ unsafe fn show_properties_dialog(target: &str) {
     let _ = ShellExecuteExW(&mut sei);
 }
 
+#[cfg(test)]
 unsafe fn find_context_menu_start_cmd(
     cm: &IContextMenu,
     hmenu: HMENU,
@@ -15648,6 +15667,7 @@ unsafe fn show_native_shell_context_menu(
     let _ = DestroyMenu(hmenu);
 }
 
+#[cfg(test)]
 fn start_programs_lnk_path(name: &str) -> Option<std::path::PathBuf> {
     let appdata = std::env::var_os("APPDATA")?;
     let clean: String = name
@@ -15770,6 +15790,7 @@ unsafe fn add_grayed_item(hmenu: HMENU, id: usize, label: &str) {
     let _ = AppendMenuW(hmenu, MF_STRING | MF_GRAYED, id, PCWSTR(w.as_ptr()));
 }
 
+#[cfg(test)]
 unsafe fn add_theme_override_submenu(
     parent: HMENU,
     base_id: usize,
@@ -16453,6 +16474,7 @@ unsafe fn draw_hidden_tray_chevron_badge(
     rt.DrawLine(apex, p1, br, w_st, None);
 }
 
+#[cfg(test)]
 unsafe fn draw_d2d_arc(
     rt: &ID2D1DCRenderTarget,
     d2d: Option<&ID2D1Factory>,
@@ -16521,6 +16543,7 @@ unsafe fn draw_d2d_arc(
     }
 }
 
+#[cfg(test)]
 unsafe fn draw_charge_bolt(
     rt: &ID2D1DCRenderTarget,
     cx: f32,
@@ -17463,6 +17486,7 @@ struct TrayClusterPoints {
     battery: Option<(f32, f32)>,
 }
 
+#[cfg(test)]
 fn tray_cluster_slot_span_cfg(
     is_vertical: bool,
     base_sz: f32,
@@ -17503,6 +17527,7 @@ fn tray_cluster_slot_span_cfg(
     }
 }
 
+#[cfg(test)]
 #[allow(dead_code)]
 fn tray_cluster_slot_span(
     is_vertical: bool,
@@ -17530,6 +17555,7 @@ fn tray_cluster_slot_span(
     }
 }
 
+#[cfg(test)]
 fn tray_cluster_item_centers(
     rect: D2D_RECT_F,
     is_vertical: bool,

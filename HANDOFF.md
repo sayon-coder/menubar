@@ -81,9 +81,11 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 
 ## Progress in this continuation
 
+- Gated 26 further helpers that are only reachable from test-only dock support or have no live runtime callers: pinned-app/AUMID matching, legacy dock icon/WIC conversion, dock popup/legacy menu helpers, the unused alternate tray-overflow front-bitmap renderer, dock-only arc/battery art and old tray-cluster geometry. Preserved the live `TrayOverflowBackdrop` overlay and sprite extraction, active battery animation methods, keyboard/input-language formatting, active glass-menu theme, native host-menu and taskbar recovery paths. Windows MSVC CI is pending for this batch.
+
 - The first shelf-renderer gate identified shared live hidden-tray/context-menu dependencies. Restored `resolve_shelf_spec`, RGB/luminance helpers and the `dt_rgba` alias to the production import set for `MenuBarEngine`'s empty-area glass menu and hidden-tray overflow surface. The renderer helpers themselves are not being removed from the active path; only unused legacy shelf/card art is test-only. Windows CI is rerunning this refined boundary.
 
-- Gated the dock-only shelf/card/art render functions, legacy backdrop/keycap/tooltip/clock helpers and dock-specific text/cache render routines to test builds; the one top-bar popover layout helper was already test-only. A dependency-graph audit identified no live menu-bar callers. Split the legacy renderer imports in `mac_dock.rs`; retained the standalone bar renderer and popover APIs. Windows MSVC CI is pending.
+- The shelf/card renderer gate is verified on Windows: run [49251791034](https://github.com/sayon-coder/menubar/actions/runs/49251791034) passed `cargo check --locked --all-targets` and the full suite (**110 passed, 0 failed**). The active hidden-tray overlay, tray sprite extraction, work-area recovery, context-menu color resolver and `resolve_shelf_spec`/RGB/RGBA helpers remain in the production dependency graph.
 
 - Follow-up to the config gate: move legacy pin/spacer imports into the same test-only module scope so the production `mac_dock` support module no longer imports types that are absent from release builds. Windows CI is required before treating this as verified.
 
