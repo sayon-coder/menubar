@@ -17,9 +17,6 @@ use crate::dock_themes::{
 use crate::system_media::{
     CcSnapshot,
 };
-use std::collections::{
-    HashMap,
-};
 use std::ffi::{
     c_void,
 };
