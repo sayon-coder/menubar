@@ -113,10 +113,9 @@ use crate::config::{
 };
 #[cfg(test)]
 use crate::config::{
-    is_dock_spacer_pin, make_dock_spacer_pin, AppShortcut, DockClockEngine,
+    DockClockEngine,
     DockClockWheelAction, DockDividerStyle, DockIndicatorStyle, DockRunningLabelMode,
     DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape, StartBadgeStyle,
-    DOCK_SPACER_PATH, MAX_PINNED_APPS,
 };
 use crate::bar_render_support::{
     launch_app_path, trim_transparent_icon_pbgra, wic_src_to_d2d,
@@ -5649,21 +5648,10 @@ mod tests {
     }
     #[test]
 #[test]
-    fn menu_bar_edition_ignores_legacy_dock_layout_preferences() {
+    fn menu_bar_edition_reserves_only_the_top_bar() {
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
         cfg.mac_dock_icon_size = 96;
-        cfg.mac_dock_mag_pct = 250;
-        cfg.mac_dock_pinned = (0..24)
-            .map(|i| crate::config::AppShortcut {
-                name: format!("Legacy{}", i),
-                path: format!(r"C:\Windows\System32\legacy{}.exe", i),
-                offset_x: 0,
-                offset_y: 0,
-            })
-            .collect();
-        cfg.mac_dock_align_left = true;
-        cfg.mac_dock_split_tray_right = true;
 
         let monitor = RECT { left: 0, top: 0, right: 2560, bottom: 1440 };
         let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
@@ -5680,20 +5668,9 @@ mod tests {
 
 
     #[test]
-    fn menu_bar_edition_keeps_native_taskbar_and_ignores_dock_alignment_modes() {
+    fn menu_bar_edition_keeps_native_taskbar_and_reserves_top_edge() {
         let mut cfg = AppConfig::default();
         cfg.apply_menu_bar_edition();
-        cfg.mac_dock_pinned = (0..5)
-            .map(|i| crate::config::AppShortcut {
-                name: format!("App{}", i),
-                path: format!(r"C:\Windows\System32\app{}.exe", i),
-                offset_x: 0,
-                offset_y: 0,
-            })
-            .collect();
-        cfg.pill_mode = crate::config::PillMode::SplitPills;
-        cfg.mac_dock_align_left = false;
-        cfg.mac_dock_split_tray_right = true;
 
         let monitor = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
         let mut engine = menu_bar_engine::MenuBarEngine::new(HINSTANCE::default());
