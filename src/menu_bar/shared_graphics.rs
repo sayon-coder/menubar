@@ -10,6 +10,7 @@ use windows::Win32::Graphics::Direct2D::Common::{
 };
 use windows::Win32::Graphics::Direct2D::{
     D2D1CreateFactory,
+    D2D1_BITMAP_PROPERTIES,
     ID2D1DCRenderTarget,
     ID2D1Factory,
     ID2D1SolidColorBrush,
