@@ -77,6 +77,7 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 
 ## Progress in this continuation
 
+- Split compiler-confirmed unused legacy dock/taskbar imports into `#[cfg(test)]` import groups so they are not part of the production compilation path. Removed three unread AppState remnants from the retired taskbar peek/preview controller and unused taskbar imports. This is cleanup only; native taskbar visibility and work-area reservation/recovery are unchanged. Fresh Windows MSVC CI and release packaging are required.
 - Follow-up: removed both remaining legacy Luxury HUD cache clear calls from alternate shutdown/recovery cleanup paths; all production call sites are now gone.
 - Removed the remaining production lifecycle hooks for the old Luxury HUD/OS26 dock rendering caches. Their cache entry/store types, thread-local stores, eviction and clear helpers are now test-only; `MenuBarEngine` releases its own Direct2D target directly, and app shutdown no longer calls dormant dock-cache cleanup. Marked the legacy `AppConfig::is_dock_all_elements_off` summary test-only so its widget predicates can remain test-only too. Fresh Windows CI is required.
 - Follow-up to the first theme-isolation CI attempt: split the test-only dock-theme imports out of `mac_dock.rs` and gated the old Luxury HUD render-target cache owner/entry types together with their test-only hashing/drawing helpers. Top-bar theme, popover and paint imports remain unconditional. This corrects the dependency boundary exposed by the first compile failure; fresh CI is required.

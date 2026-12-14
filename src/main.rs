@@ -62,17 +62,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
-use config::{
-    flush_pending_config_save, get_native_autohide, load_config, save_config_async,
-    to_wide, AppConfig,
-};
+use config::{flush_pending_config_save, load_config, save_config_async, to_wide, AppConfig};
+#[cfg(test)]
+use config::{get_native_autohide};
 use mac_dock::MacDockAction;
 use mac_dock::menu_bar_engine::MenuBarEngine;
 use menu_bar_ui::{MenuBarUi, MenuBarUiCommand};
 use system_media::{CcAction, SystemMediaEngine};
-use taskbar_hide::{
-    is_fullscreen_game_or_app_active, TaskbarEdge, TaskbarHider,
-};
+use taskbar_hide::{is_fullscreen_game_or_app_active, TaskbarHider};
+#[cfg(test)]
+use taskbar_hide::{TaskbarEdge};
 
 const WM_APP_TRAY: u32 = WM_APP + 1;
 const WM_APP_FORCE_SHOW: u32 = WM_APP + 12;
@@ -174,10 +173,7 @@ struct AppState {
     media_engine: SystemMediaEngine,
     tray_icon: HICON,
     taskbar_created_msg: u32,
-    peek_leave_ticks: u8,
-    preview_hold_ticks: u8,
     boot_settle_ticks: u8,
-    settle_hide_retries: u8,
     wts_registered: bool,
     viz_timer_ms: u32,
     dock_timer_ms: u32,
@@ -787,10 +783,7 @@ fn main() {
         media_engine,
         tray_icon,
         taskbar_created_msg,
-        peek_leave_ticks: 0,
-        preview_hold_ticks: 0,
         boot_settle_ticks: 8,
-        settle_hide_retries: 0,
         wts_registered: false,
         viz_timer_ms: 0,
         dock_timer_ms: 0,

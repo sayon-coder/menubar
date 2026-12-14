@@ -1,28 +1,28 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap};
+#[cfg(test)]
+use std::collections::{HashSet};
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::path::Path;
+#[cfg(test)]
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+#[cfg(test)]
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
-use windows::core::{w, Interface, PCSTR, PCWSTR, PWSTR};
+use windows::core::{w, PCWSTR, PWSTR};
+#[cfg(test)]
+use windows::core::{Interface, PCSTR};
 use windows::Win32::Foundation::{
     CloseHandle, COLORREF, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, PROPERTYKEY, RECT,
     SIZE, SYSTEMTIME, WPARAM,
 };
-use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW,
-    D2D1_FIGURE_END_OPEN, D2D1_PIXEL_FORMAT, D2D_RECT_F, D2D_SIZE_F, D2D_SIZE_U,
-};
-use windows::Win32::Graphics::Direct2D::{
-    D2D1CreateFactory, ID2D1Bitmap, ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush,
-    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL,
-    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_BITMAP_PROPERTIES, D2D1_ELLIPSE,
-    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_RENDER_TARGET_PROPERTIES,
-    D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE, D2D1_ROUNDED_RECT,
-    D2D1_SWEEP_DIRECTION_CLOCKWISE,
-};
+use windows::Win32::Graphics::Direct2D::Common::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F, D2D_SIZE_U};
+#[cfg(test)]
+use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN, D2D_SIZE_F};
+use windows::Win32::Graphics::Direct2D::{D2D1CreateFactory, ID2D1Bitmap, ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_BITMAP_PROPERTIES, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE, D2D1_ROUNDED_RECT};
+#[cfg(test)]
+use windows::Win32::Graphics::Direct2D::{D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL, D2D1_ELLIPSE, D2D1_SWEEP_DIRECTION_CLOCKWISE};
 use windows::Win32::Graphics::DirectWrite::{
     DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, DWRITE_FACTORY_TYPE_SHARED,
     DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_REGULAR,
@@ -34,23 +34,19 @@ use windows::Win32::Graphics::Dwm::{
     DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
-use windows::Win32::Graphics::Gdi::{
-    BeginPaint, BitBlt, ClientToScreen, CreateCompatibleDC, CreateDIBSection, CreateRectRgn,
-    DeleteDC, DeleteObject, EndPaint, GetMonitorInfoW, InvalidateRect, MonitorFromPoint,
-    SelectObject, SetWindowRgn, AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    BLENDFUNCTION, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, HPALETTE, MONITORINFO,
-    MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, SRCCOPY,
-};
-use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPBGRA, IWICBitmapSource, IWICImagingFactory,
-    WICBitmapDitherTypeNone, WICBitmapPaletteTypeCustom, WICBitmapUseAlpha,
-};
+use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, CreateRectRgn, DeleteDC, DeleteObject, GetMonitorInfoW, MonitorFromPoint, SelectObject, SetWindowRgn, AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, BLENDFUNCTION, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+#[cfg(test)]
+use windows::Win32::Graphics::Gdi::{BeginPaint, BitBlt, ClientToScreen, EndPaint, InvalidateRect, HPALETTE, PAINTSTRUCT, SRCCOPY};
+use windows::Win32::Graphics::Imaging::{CLSID_WICImagingFactory, IWICImagingFactory};
+#[cfg(test)]
+use windows::Win32::Graphics::Imaging::{GUID_WICPixelFormat32bppPBGRA, IWICBitmapSource, WICBitmapDitherTypeNone, WICBitmapPaletteTypeCustom, WICBitmapUseAlpha};
+#[cfg(test)]
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, WIN32_FIND_DATAW};
 use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
-use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile,
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, STGM_READ,
-};
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+#[cfg(test)]
+use windows::Win32::System::Com::{IPersistFile, STGM_READ};
+#[cfg(test)]
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::System::Threading::{
@@ -66,53 +62,23 @@ use windows::Win32::UI::Accessibility::{
     UIA_SplitButtonControlTypeId, UIA_TogglePatternId,
 };
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, ReleaseCapture, SendInput, SetCapture, TrackMouseEvent, INPUT, INPUT_0,
-    INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, TME_LEAVE, TRACKMOUSEEVENT,
-    VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_RETURN, VK_SHIFT,
-};
+use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, TrackMouseEvent, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, TME_LEAVE, TRACKMOUSEEVENT, VIRTUAL_KEY, VK_LWIN, VK_RETURN};
+#[cfg(test)]
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, ReleaseCapture, SetCapture, VK_CONTROL, VK_SHIFT};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
-use windows::Win32::UI::Shell::{
-    BHID_SFUIObject, DragAcceptFiles, DragFinish, DragQueryFileW, DragQueryPoint, IContextMenu,
-    IShellItem, IShellItemImageFactory, IShellLinkW, SHCreateItemFromParsingName,
-    SHEmptyRecycleBinW, SHGetFileInfoW, SHQueryRecycleBinW, ShellExecuteExW, ShellExecuteW,
-    ShellLink, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, CMF_EXPLORE, CMF_NORMAL, GCS_VERBW,
-    HDROP, SEE_MASK_INVOKEIDLIST, SEE_MASK_UNICODE, SHELLEXECUTEINFOW,
-    SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHQUERYRBINFO,
-    SIGDN_NORMALDISPLAY, SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SLGP_RAWPATH,
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, AppendMenuW, BringWindowToTop, CheckMenuItem, CreatePopupMenu,
-    CreateWindowExW, DeregisterShellHookWindow, DestroyIcon, DestroyMenu, DestroyWindow,
-    EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetAncestor, GetClassLongPtrW,
-    GetClassNameW, GetCursorPos, GetDlgItem, GetForegroundWindow, GetLastActivePopup,
-    GetMenuItemCount, GetMenuItemInfoW, GetWindow, GetWindowLongW, GetWindowRect,
-    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
-    IsWindowVisible, IsZoomed, LoadCursorW, PostMessageW, PrivateExtractIconsW, RegisterClassExW,
-    RegisterShellHookWindow, RegisterWindowMessageW, SendMessageTimeoutW, SetCursor,
-    SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync, SwitchToThisWindow,
-    TrackPopupMenu, UpdateLayeredWindow, ASFW_ANY, GA_ROOTOWNER, GCLP_HICON, GCLP_HICONSM,
-    GWL_EXSTYLE, GWL_STYLE, GW_OWNER, HICON, HMENU, HWND_TOPMOST, ICON_BIG, ICON_SMALL2,
-    IDC_ARROW, IDC_HAND, MENUITEMINFOW, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP,
-    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MIIM_ID, MIIM_STRING, SC_CLOSE, SC_MAXIMIZE,
-    SC_MINIMIZE, SC_RESTORE,
-    SMTO_ABORTIFHUNG, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-    SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_MAXIMIZE,
-    SW_MINIMIZE, SW_RESTORE, SW_SHOWNORMAL, SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN,
-    TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_RIGHTBUTTON, TPM_TOPALIGN, ULW_ALPHA,
-    WM_APP, WM_CLOSE, WM_GETICON, WM_NULL, WM_SYSCOMMAND, WNDCLASSEXW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_SYSMENU,
-};
+use windows::Win32::UI::Shell::{IShellItem, SHCreateItemFromParsingName, ShellExecuteW, SIGDN_NORMALDISPLAY};
+#[cfg(test)]
+use windows::Win32::UI::Shell::{BHID_SFUIObject, DragAcceptFiles, DragFinish, DragQueryFileW, DragQueryPoint, IContextMenu, IShellItemImageFactory, IShellLinkW, SHEmptyRecycleBinW, SHGetFileInfoW, SHQueryRecycleBinW, ShellExecuteExW, ShellLink, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, CMF_EXPLORE, CMF_NORMAL, GCS_VERBW, HDROP, SEE_MASK_INVOKEIDLIST, SEE_MASK_UNICODE, SHELLEXECUTEINFOW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHQUERYRBINFO, SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SLGP_RAWPATH};
+use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, AppendMenuW, CheckMenuItem, CreatePopupMenu, CreateWindowExW, DeregisterShellHookWindow, DestroyMenu, DestroyWindow, EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetDlgItem, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, LoadCursorW, PostMessageW, RegisterClassExW, RegisterShellHookWindow, RegisterWindowMessageW, SendMessageTimeoutW, SetCursor, SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync, UpdateLayeredWindow, ASFW_ANY, GWL_EXSTYLE, GW_OWNER, HMENU, HWND_TOPMOST, IDC_ARROW, IDC_HAND, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, SMTO_ABORTIFHUNG, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNORMAL, ULW_ALPHA, WM_APP, WM_NULL, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP};
+#[cfg(test)]
+use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, DestroyIcon, GetAncestor, GetClassLongPtrW, GetLastActivePopup, GetMenuItemCount, GetMenuItemInfoW, IsZoomed, PrivateExtractIconsW, SwitchToThisWindow, TrackPopupMenu, GA_ROOTOWNER, GCLP_HICON, GCLP_HICONSM, GWL_STYLE, HICON, ICON_BIG, ICON_SMALL2, MENUITEMINFOW, MIIM_ID, MIIM_STRING, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_RIGHTBUTTON, TPM_TOPALIGN, WM_CLOSE, WM_GETICON, WM_SYSCOMMAND, WS_SYSMENU};
 use windows_core::BOOL;
+#[cfg(test)]
 use windows_numerics::Vector2;
 
-use crate::config::{
-    save_config, to_wide, AppConfig, AppShortcut, CleanTopBarEdge, CleanTopBarStyle,
-    DockClockEngine, DockClockWheelAction, DockDividerStyle, DockIndicatorStyle,
-    DockRunningLabelMode, DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape,
-    MacDockEdge, StartBadgeStyle, TaskbarTheme, TrayAudioMeterStyle,
-    TrayBatteryMeterStyle, TrayNetMeterStyle,
-};
+use crate::config::{save_config, to_wide, AppConfig, CleanTopBarEdge, CleanTopBarStyle, MacDockEdge, TaskbarTheme, TrayAudioMeterStyle, TrayBatteryMeterStyle, TrayNetMeterStyle};
+#[cfg(test)]
+use crate::config::{AppShortcut, DockClockEngine, DockClockWheelAction, DockDividerStyle, DockIndicatorStyle, DockRunningLabelMode, DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape, StartBadgeStyle};
 #[cfg(test)]
 use crate::config::{
     is_dock_spacer_pin, make_dock_spacer_pin, DOCK_SPACER_PATH, MAX_PINNED_APPS,
@@ -122,17 +88,9 @@ use crate::bar_render_support::launch_app_path;
 use crate::bar_render_support::{
     load_app_bitmap_for_path, trim_transparent_icon_pbgra, wic_src_to_d2d,
 };
-use crate::dock_themes::{
-    bind_active_dock_backdrop_full, bind_active_dock_backdrop_wp,
-    clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar, draw_d2d_text,
-    draw_top_bar_popover, is_dock_surface_transparent, layout_clean_top_bar_cfg,
-    layout_top_bar_popover, layout_top_bar_popover_page_cfg, resolve_shelf_spec,
-    rgb_luma, rgba as dt_rgba, shade_rgb, top_bar_popover_dims_cfg, unpack_rgb,
-    CleanTopBarItem, CleanTopBarRenderInfo, CleanTopBarSlot, ControlCenterPage,
-    DockArtLayer, DockBackdropCtx, DockLayoutKind, DockShelfShape, DockVisualSpec,
-    QuickSettingsVis, TopBarPopoverHit, TopBarPopoverInfo, TopBarPopoverKind,
-    TopBarPopoverLayout,
-};
+use crate::dock_themes::{bind_active_dock_backdrop_full, clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar, draw_d2d_text, draw_top_bar_popover, is_dock_surface_transparent, layout_clean_top_bar_cfg, layout_top_bar_popover, layout_top_bar_popover_page_cfg, resolve_shelf_spec, rgb_luma, rgba as dt_rgba, shade_rgb, top_bar_popover_dims_cfg, unpack_rgb, CleanTopBarItem, CleanTopBarRenderInfo, CleanTopBarSlot, ControlCenterPage, DockBackdropCtx, QuickSettingsVis, TopBarPopoverHit, TopBarPopoverInfo, TopBarPopoverKind, TopBarPopoverLayout};
+#[cfg(test)]
+use crate::dock_themes::{bind_active_dock_backdrop_wp, DockArtLayer, DockLayoutKind, DockShelfShape, DockVisualSpec};
 #[cfg(test)]
 use crate::dock_themes::{
     chamfer_geo, draw_custom_pill_backdrop, draw_dock_clock_module,
@@ -144,15 +102,15 @@ use crate::dock_themes::{
 };
 #[cfg(test)]
 use crate::dock_themes::{layout_clean_top_bar, layout_top_bar_popover_page, top_bar_popover_dims};
-use crate::liquid_backdrop::{
-    AcrylicPillRect, BackdropBlurStyle, LiquidBackdropContext, LiquidBackdropWindow,
-};
+use crate::liquid_backdrop::{AcrylicPillRect, LiquidBackdropContext, LiquidBackdropWindow};
+#[cfg(test)]
+use crate::liquid_backdrop::{BackdropBlurStyle};
 use crate::system_media::{
     AudioOutputDevice, BtDeviceItem, BtDeviceKind, CcSnapshot, ProjectTopology, WifiNetworkItem,
 };
-use crate::taskbar_hide::{
-    has_maximized_or_fullscreen_on_monitor, is_fullscreen_game_on_monitor,
-};
+use crate::taskbar_hide::{is_fullscreen_game_on_monitor};
+#[cfg(test)]
+use crate::taskbar_hide::{has_maximized_or_fullscreen_on_monitor};
 use crate::menu_bar_palette::effective_menu_bar_palette;
 use crate::theme::ThemePalette;
 

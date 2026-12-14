@@ -1,3 +1,4 @@
+#[cfg(test)]
 use std::ffi::c_void;
 use std::fs;
 use std::io::Write;
@@ -6,8 +7,12 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use windows::core::{s, w, Interface, PCWSTR};
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
+use windows::core::{s, w, PCWSTR};
+#[cfg(test)]
+use windows::core::{Interface};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, WPARAM};
+#[cfg(test)]
+use windows::Win32::Foundation::{RECT};
 use windows::Win32::Storage::FileSystem::{
     MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
 };
