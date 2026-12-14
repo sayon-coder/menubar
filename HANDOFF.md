@@ -34,10 +34,12 @@ Required behaviour:
 ### CI
 
 Latest verified Windows MSVC workflow:
-- Commit: `1e42a50e7de8326daf6e77312e2ec12237b4208c`
-- Workflow run: [49245541434](https://github.com/sayon-coder/menubar/actions/runs/49245541434)
+- Commit: `0ce1a1309c36cf9df24d7e0696605cf465ab0916`
+- Windows CI run: [49246589526](https://github.com/sayon-coder/menubar/actions/runs/49246589526)
+- Release build run: [49246589555](https://github.com/sayon-coder/menubar/actions/runs/49246589555)
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed **110 tests, 0 failed**
+- Release artifact `AutumnBar-Windows-x64`: uploaded successfully; executable size **1,841,152 bytes**.
 - `cargo check --locked --all-targets`: passed
 - `cargo test --locked`: passed
 
@@ -79,7 +81,7 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 
 ## Progress in this continuation
 
-- Reworked shipping packaging toward a single `AutumnBar.exe`: renamed the Cargo package/bin and version resource, removed the separately built watchdog target (the main process already supports `--watchdog` self-recovery), updated the local build script, and added a Windows x64 release-artifact workflow. The existing `%APPDATA%\\AutumnDeck` directory, legacy instance identifiers and clean-exit event names are intentionally preserved for upgrade compatibility. This packaging slice is awaiting fresh Windows CI and release-artifact verification.
+- Completed single-executable packaging: Cargo now builds only `AutumnBar.exe`; the separate watchdog bin/source/resource are removed, and the main executable runs its own `--watchdog` recovery mode. The Windows release workflow successfully built and uploaded the 1,841,152-byte standalone artifact in run [49246589555](https://github.com/sayon-coder/menubar/actions/runs/49246589555). Windows CI run [49246589526](https://github.com/sayon-coder/menubar/actions/runs/49246589526) passed all-target compilation and all 110 tests. The local `build.ps1` now uses the same static-CRT setting and its resource build script watches the generated `.res` file. The existing `%APPDATA%\\AutumnDeck` directory and legacy instance/event identifiers remain intentionally unchanged for upgrade compatibility.
 
 - Restored `src/mac_dock.rs` to the last verified pane/model boundary while retaining the already-verified test-only `MacDockEngine` and compatibility adapters. This resolves the accidental 83-error compile break caused by gating legacy model types before all helper references were removed. Windows MSVC run [49245541434](https://github.com/sayon-coder/menubar/actions/runs/49245541434) passed `cargo check --locked --all-targets` and the full `cargo test --locked` suite (**110 passed, 0 failed**). The pane/model gate is deferred until its helper dependency graph is extracted safely.
 - Gated the dormant `MacDockEngine` struct/implementation and all four `top_bar_pane.rs` compatibility-adapter impl blocks behind `#[cfg(test)]`. The standalone app has no production references to that legacy engine; this prevents the bottom-dock engine implementation from being compiled into the shipping runtime while retaining its existing unit/regression tests. The shared `MenuBarEngine`, `TopBarPane`, `SharedGraphicsContext`, monitor backdrops and taskbar recovery paths remain in production. Verified by Windows MSVC CI run [49157429847](https://github.com/sayon-coder/menubar/actions/runs/49157429847).
@@ -297,7 +299,7 @@ cargo +stable-x86_64-pc-windows-msvc test --locked
 .\build.ps1
 ```
 
-Current `build.ps1` emits only `AutumnBar.exe`, compiles the Windows version resource through Visual Studio's `vswhere`/`vcvars64.bat`, and uses `cargo build --release --locked --offline --bin AutumnBar`. The release workflow uploads the standalone executable as `AutumnBar-Windows-x64`. Both paths still require a passing Windows run before they are considered verified.
+Current `build.ps1` emits only `AutumnBar.exe`, compiles the Windows version resource through Visual Studio's `vswhere`/`vcvars64.bat`, and uses `cargo build --release --locked --offline --bin AutumnBar`. The release workflow uploads the standalone executable as `AutumnBar-Windows-x64`. The release-artifact workflow is verified by run [49246589555](https://github.com/sayon-coder/menubar/actions/runs/49246589555); the local PowerShell build script still needs to be exercised on the user's Windows machine.
 
 ## Current branch/session instructions
 

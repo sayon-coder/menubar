@@ -29,9 +29,16 @@ try {
         throw "Windows resource compilation failed with exit code $LASTEXITCODE."
     }
 
-    & cargo build --release --locked --offline --bin AutumnBar
-    if ($LASTEXITCODE -ne 0) {
-        throw "Cargo release build failed with exit code $LASTEXITCODE."
+    $previousRustFlags = $env:RUSTFLAGS
+    try {
+        $env:RUSTFLAGS = "-C target-feature=+crt-static"
+        & cargo build --release --locked --offline --bin AutumnBar
+        $buildCode = $LASTEXITCODE
+    } finally {
+        $env:RUSTFLAGS = $previousRustFlags
+    }
+    if ($buildCode -ne 0) {
+        throw "Cargo release build failed with exit code $buildCode."
     }
 
     $built = Join-Path $PSScriptRoot "target\release\AutumnBar.exe"

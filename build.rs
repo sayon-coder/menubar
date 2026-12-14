@@ -5,6 +5,7 @@ fn main() {
     const RESOURCE: &str = "assets/AutumnBar.res";
     println!("cargo:rerun-if-changed=assets/AutumnBar.rc");
     println!("cargo:rerun-if-changed=assets/AutumnBar.ico");
+    println!("cargo:rerun-if-changed=assets/AutumnBar.res");
 
     let resource_path = Path::new(RESOURCE);
     if let Ok(abs) = std::fs::canonicalize(resource_path) {

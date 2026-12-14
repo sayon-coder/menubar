@@ -2367,19 +2367,19 @@ mod tests {
     fn watchdog_skips_explorer_com_in_msix_and_windowsapps() {
         use std::path::Path;
         let store_wd = Path::new(
-            r"C:\Program Files\WindowsApps\AutumnDeck.AutumnDeck_1.7.0.0_x64__gd1qqzaw1wjw0\AutumnWatchdog.exe",
+            r"C:\Program Files\WindowsApps\AutumnDeck.AutumnDeck_1.7.0.0_x64__gd1qqzaw1wjw0\AutumnBar.exe",
         );
         assert!(
             !should_use_explorer_com_for_watchdog(store_wd, false),
             "WindowsApps path must NEVER be passed to Explorer COM ShellExecute"
         );
         assert!(
-            !should_use_explorer_com_for_watchdog(Path::new(r"C:\Temp\AutumnWatchdog.exe"), true),
+            !should_use_explorer_com_for_watchdog(Path::new(r"C:\Temp\AutumnBar.exe"), true),
             "MSIX packaged runtime must spawn watchdog directly without Explorer COM"
         );
         assert!(
             should_use_explorer_com_for_watchdog(
-                Path::new(r"C:\Program Files\AutumnDeck\AutumnDeck.exe"),
+                Path::new(r"C:\Program Files\AutumnDeck\AutumnBar.exe"),
                 false
             ),
             "Unpackaged install keeps Explorer COM detached watchdog launch"
@@ -2393,10 +2393,10 @@ mod tests {
             "--minimized".into()
         ]));
         assert!(is_minimized_cli_flag(&[
-            "AutumnDeck.exe".into(),
+            "AutumnBar.exe".into(),
             "--start-minimized".into()
         ]));
-        assert!(!is_minimized_cli_flag(&["AutumnDeck.exe".into()]));
+        assert!(!is_minimized_cli_flag(&["AutumnBar.exe".into()]));
 
         // First run shows the menu bar; Settings opens only when explicitly requested.
         assert!(!should_open_settings_on_deferred_init(true, false));
