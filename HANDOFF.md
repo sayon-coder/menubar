@@ -81,6 +81,8 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 
 ## Progress in this continuation
 
+- Follow-up to the config gate: move legacy pin/spacer imports into the same test-only module scope so the production `mac_dock` support module no longer imports types that are absent from release builds. Windows CI is required before treating this as verified.
+
 - Removed the legacy bottom-dock pinned-app vector, `AppShortcut` model and pin/spacer helpers from production `AppConfig`; they now compile only under `#[cfg(test)]` to preserve the existing legacy dock regression tests. Legacy `dock_pin_*` INI keys remain ignored and are never re-serialized, so upgrade compatibility does not depend on retaining dormant runtime state.
 
 - The isolated legacy-dock production gate now passes Windows MSVC CI: `DockMonitorPane`, `DockLayoutSlot`, `DockSlotKind`, dock icon worker/request/result state, pinned-drag state, pane hit/layout helpers, drop/reorder helpers and dock-only slot helpers are test-only. `MacDockEngine` and its compatibility adapters were already test-only. The live runtime retains `WinEntry` foreground resolution, `MAC_DOCK_WND_CLASS`, `DibSurface`, shared backdrop caches, tray overflow/host actions and the standalone `MenuBarEngine`. PR [#3](https://github.com/sayon-coder/menubar/pull/3) verification run [49248521999](https://github.com/sayon-coder/menubar/actions/runs/49248521999) passed `cargo check --locked --all-targets` and `cargo test --locked` (**110 passed, 0 failed**). The test-only legacy source and regression cases remain in the repository for now; no old dock engine is compiled into the production binary.

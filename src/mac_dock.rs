@@ -107,12 +107,16 @@ use windows_core::BOOL;
 use windows_numerics::Vector2;
 
 use crate::config::{
-    is_dock_spacer_pin, make_dock_spacer_pin,
-    save_config, to_wide, AppConfig, AppShortcut, CleanTopBarEdge, CleanTopBarStyle,
-    DockClockEngine, DockClockWheelAction, DockDividerStyle, DockIndicatorStyle,
-    DockRunningLabelMode, DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape,
-    MacDockEdge, StartBadgeStyle, TaskbarTheme, TrayAudioMeterStyle,
-    TrayBatteryMeterStyle, TrayNetMeterStyle, DOCK_SPACER_PATH, MAX_PINNED_APPS,
+    save_config, to_wide, AppConfig, CleanTopBarEdge, CleanTopBarStyle,
+    MacDockEdge, TaskbarTheme, TrayAudioMeterStyle, TrayBatteryMeterStyle,
+    TrayNetMeterStyle,
+};
+#[cfg(test)]
+use crate::config::{
+    is_dock_spacer_pin, make_dock_spacer_pin, AppShortcut, DockClockEngine,
+    DockClockWheelAction, DockDividerStyle, DockIndicatorStyle, DockRunningLabelMode,
+    DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape, StartBadgeStyle,
+    DOCK_SPACER_PATH, MAX_PINNED_APPS,
 };
 use crate::bar_render_support::{
     launch_app_path, load_app_bitmap_for_path,
