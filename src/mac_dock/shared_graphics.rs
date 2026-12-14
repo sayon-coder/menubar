@@ -19,8 +19,6 @@ pub(super) struct SharedGraphicsContext {
     pub(super) tf_input: Option<IDWriteTextFormat>,
     pub(super) tf_input_sub: Option<IDWriteTextFormat>,
     pub(super) tf_mono: Option<IDWriteTextFormat>,
-    pub(super) tf_tray: Option<IDWriteTextFormat>,
-    pub(super) tf_tray_key: (u16, u16),
     pub(super) liquid_ctx: LiquidBackdropContext,
 }
 
@@ -45,8 +43,6 @@ impl SharedGraphicsContext {
             tf_input: None,
             tf_input_sub: None,
             tf_mono: None,
-            tf_tray: None,
-            tf_tray_key: (0, 0),
             liquid_ctx: LiquidBackdropContext::new(),
         }
     }
@@ -335,51 +331,6 @@ impl SharedGraphicsContext {
         }
     }
 
-    pub(super) fn ensure_tray_text_format(
-        &mut self,
-        slot_w: f32,
-        slot_h: f32,
-        vis_count: usize,
-        is_vertical: bool,
-        u: f32,
-    ) {
-        let Some(ref dw) = self.dw else {
-            return;
-        };
-        let col_w = if is_vertical {
-            slot_w
-        } else {
-            slot_w / (vis_count.max(1) as f32)
-        };
-        let max_w_px = (col_w - 4.0 * u).max(10.0) / 2.35;
-        let max_h_px = if is_vertical {
-            (slot_h / (vis_count.max(1) as f32)) * 0.40
-        } else {
-            slot_h * 0.26
-        };
-        let tray_px = max_w_px.min(max_h_px).clamp(8.5 * u, 13.5 * u);
-        let key = ((tray_px * 10.0).round() as u16, (u * 100.0).round() as u16);
-        if self.tf_tray.is_some() && self.tf_tray_key == key {
-            return;
-        }
-        unsafe {
-            if let Ok(tf) = dw.CreateTextFormat(
-                w!("Segoe UI"),
-                None,
-                DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                DWRITE_FONT_STYLE_NORMAL,
-                DWRITE_FONT_STRETCH_NORMAL,
-                tray_px,
-                w!("en-US"),
-            ) {
-                let _ = tf.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-                let _ = tf.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-                let _ = tf.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                self.tf_tray = Some(tf);
-                self.tf_tray_key = key;
-            }
-        }
-    }
 
     pub(super) fn ensure_pane_backdrop(
         &mut self,
