@@ -290,40 +290,10 @@ use crate::theme::ThemePalette;
 
 pub const MAC_DOCK_WND_CLASS: PCWSTR = w!("AutumnMacDockWnd");
 
-#[cfg(test)]
-const IDM_DOCK_FOCUS: usize = 4101;
-#[cfg(test)]
-const IDM_DOCK_MINIMIZE: usize = 4103;
-#[cfg(test)]
-const IDM_DOCK_CLOSE_WIN: usize = 4105;
-#[cfg(test)]
-const IDM_DOCK_START_PIN: usize = 4107;
-#[cfg(test)]
-const IDM_DOCK_OPEN_LOC: usize = 4109;
-#[cfg(test)]
-const IDM_DOCK_MORE_SHELL: usize = 4111;
 const IDM_DOCK_SETTINGS: usize = 4113;
-#[cfg(test)]
-const IDM_DOCK_WIN_TB_SETTINGS: usize = 4114;
 const IDM_DOCK_TASKMGR: usize = 4116;
 const IDM_DOCK_SHOW_DESKTOP: usize = 4117;
 const IDM_DOCK_EXPLORER: usize = 4118;
-#[cfg(test)]
-const IDM_DOCK_RESTORE_ALL: usize = 4119;
-#[cfg(test)]
-const IDM_DOCK_EDGE_TOP: usize = 4126;
-#[cfg(test)]
-const IDM_DOCK_EDGE_RIGHT: usize = 4122;
-#[cfg(test)]
-const IDM_DOCK_HIDE_ALWAYS: usize = 4125;
-#[cfg(test)]
-const IDM_DOCK_DATETIME: usize = 4127;
-#[cfg(test)]
-const IDM_DOCK_TRAY_SOUND: usize = 4129;
-#[cfg(test)]
-const IDM_DOCK_TRAY_POWER: usize = 4131;
-#[cfg(test)]
-const IDM_DOCK_TRAY_NATIVE_QS: usize = 4154;
 const IDM_CLEAN_TOPBAR_TOGGLE: usize = 4170;
 const IDM_CLEAN_TOPBAR_TOP: usize = 4171;
 const IDM_CLEAN_TOPBAR_BOT: usize = 4172;
@@ -332,14 +302,6 @@ const IDM_CLEAN_TOPBAR_FULL: usize = 4174;
 const IDM_CLEAN_TOPBAR_FLOAT: usize = 4175;
 const IDM_CLEAN_TOPBAR_DESK_ONLY: usize = 4176;
 const IDM_CLEAN_TOPBAR_STACKED: usize = 4177;
-#[cfg(test)]
-const IDM_DOCK_ICON_SIZE_BASE: usize = 4180;
-#[cfg(test)]
-const IDM_DOCK_ADD_SPACER: usize = 4137;
-#[cfg(test)]
-const IDM_DOCK_ADD_SPACER_AFTER: usize = 4139;
-#[cfg(test)]
-const IDM_DOCK_CLEAR_SPACERS: usize = 4159;
 
 const IDM_WINX_APPS: usize = 4140;
 const IDM_WINX_POWER: usize = 4141;
@@ -356,8 +318,6 @@ const IDM_WINX_SEARCH: usize = 4151;
 const IDM_WINX_RUN: usize = 4152;
 const IDM_WINX_LOCK: usize = 4153;
 
-#[cfg(test)]
-const IDM_WIN_SWITCH_BASE: usize = 4200;
 
 // Phase 6: Modular Per-Widget Context Menu Command IDs (4500..4799)
 
@@ -835,17 +795,6 @@ fn foreground_app_full_title(win: Option<&WinEntry>) -> String {
     }
 }
 
-#[cfg(test)]
-fn is_explorer_folder_window(hwnd: HWND) -> bool {
-    let mut cls = [0u16; 64];
-    let len = unsafe { GetClassNameW(hwnd, &mut cls) };
-    if len <= 0 {
-        return false;
-    }
-    let c = String::from_utf16_lossy(&cls[..len as usize]);
-    c == "CabinetWClass"
-}
-
 fn query_process_exe(pid: u32) -> String {
     if pid == 0 {
         return String::new();
@@ -1169,61 +1118,6 @@ unsafe fn restore_prev_fg(dock_hwnd: HWND, prev_fg: HWND) {
             let _ = SetForegroundWindow(prev_fg);
         }
     }
-}
-
-#[cfg(test)]
-unsafe fn track_dock_popup(
-    hwnd: HWND,
-    hmenu: HMENU,
-    pt: POINT,
-    edge: MacDockEdge,
-    mon: RECT,
-) -> usize {
-    let h_flag = match edge {
-        MacDockEdge::Right => TPM_RIGHTALIGN,
-        MacDockEdge::Left => TPM_LEFTALIGN,
-        MacDockEdge::Bottom | MacDockEdge::Top => {
-            if pt.x > mon.right - 260 {
-                TPM_RIGHTALIGN
-            } else {
-                TPM_LEFTALIGN
-            }
-        }
-    };
-    let v_flag = match edge {
-        MacDockEdge::Bottom => {
-            if pt.y < mon.top + 340 {
-                TPM_TOPALIGN
-            } else {
-                TPM_BOTTOMALIGN
-            }
-        }
-        MacDockEdge::Top => {
-            if pt.y > mon.bottom - 340 {
-                TPM_BOTTOMALIGN
-            } else {
-                TPM_TOPALIGN
-            }
-        }
-        MacDockEdge::Left | MacDockEdge::Right => {
-            if pt.y > mon.bottom - 360 {
-                TPM_BOTTOMALIGN
-            } else {
-                TPM_TOPALIGN
-            }
-        }
-    };
-    let cmd = TrackPopupMenu(
-        hmenu,
-        TPM_RETURNCMD | TPM_RIGHTBUTTON | h_flag | v_flag,
-        pt.x,
-        pt.y,
-        Some(0),
-        hwnd,
-        None,
-    );
-    let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
-    cmd.0 as usize
 }
 
 unsafe fn is_hwnd_cloaked(hw: HWND) -> bool {
@@ -2639,22 +2533,6 @@ fn should_keep_overflow_open_after_context_menu(
     reopened_ov: bool,
 ) -> bool {
     (closed_by_esc || cursor_in_bar || bar_reclicked) && (ov_still_open || reopened_ov)
-}
-
-#[cfg(test)]
-#[inline]
-fn should_keep_overflow_open_after_menu_esc(
-    closed_by_esc: bool,
-    ov_still_open: bool,
-    reopened_ov: bool,
-) -> bool {
-    should_keep_overflow_open_after_context_menu(
-        closed_by_esc,
-        false,
-        false,
-        ov_still_open,
-        reopened_ov,
-    )
 }
 
 #[derive(Default)]
