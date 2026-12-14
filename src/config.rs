@@ -61,17 +61,6 @@ impl MacDockEdge {
             MacDockEdge::Right => "right",
         }
     }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            MacDockEdge::Bottom => "Bottom Edge",
-            MacDockEdge::Top => "Top Edge",
-            MacDockEdge::Left => "Left Edge",
-            MacDockEdge::Right => "Right Edge",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "top" => MacDockEdge::Top,
@@ -136,17 +125,6 @@ impl SurfaceMode {
             SurfaceMode::SystemDefault => "default",
         }
     }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            SurfaceMode::ClearTint => "Clear Glass",
-            SurfaceMode::Acrylic => "Acrylic Blur",
-            SurfaceMode::Blur => "Frost Blur",
-            SurfaceMode::SystemDefault => "System",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "acrylic" => SurfaceMode::Acrylic,
@@ -184,67 +162,6 @@ pub enum TaskbarVizStyle {
 }
 
 impl TaskbarVizStyle {
-    pub const ALL: [TaskbarVizStyle; 12] = [
-        TaskbarVizStyle::Off,
-        TaskbarVizStyle::EqualizerBars,
-        TaskbarVizStyle::AuroraWave,
-        TaskbarVizStyle::EdgePulse,
-        TaskbarVizStyle::AmbientGlow,
-        TaskbarVizStyle::AuroraFlow,
-        TaskbarVizStyle::HoverSnow,
-        TaskbarVizStyle::HoverFire,
-        TaskbarVizStyle::HoverWater,
-        TaskbarVizStyle::HoverSakura,
-        TaskbarVizStyle::HoverCosmic,
-        TaskbarVizStyle::HoverPlasma,
-    ];
-
-    pub const KINETIC_PAGE: [TaskbarVizStyle; 12] = [
-        TaskbarVizStyle::Off,
-        TaskbarVizStyle::HoverMacWave,
-        TaskbarVizStyle::HoverMercury,
-        TaskbarVizStyle::HoverHydroBubbles,
-        TaskbarVizStyle::HoverQuantum,
-        TaskbarVizStyle::HoverBiolum,
-        TaskbarVizStyle::HoverSynthGrid,
-        TaskbarVizStyle::CyberScan,
-        TaskbarVizStyle::EmberDrift,
-        TaskbarVizStyle::ChromeSweep,
-        TaskbarVizStyle::StarlightPulse,
-        TaskbarVizStyle::AuroraFlow,
-    ];
-
-    pub fn fx_page(page: usize) -> &'static [TaskbarVizStyle; 12] {
-        if page % 2 == 1 {
-            &Self::KINETIC_PAGE
-        } else {
-            &Self::ALL
-        }
-    }
-
-    pub const WIDGET_HOVER_FX: [TaskbarVizStyle; 7] = [
-        TaskbarVizStyle::Off,
-        TaskbarVizStyle::HoverSnow,
-        TaskbarVizStyle::HoverFire,
-        TaskbarVizStyle::HoverWater,
-        TaskbarVizStyle::HoverSakura,
-        TaskbarVizStyle::HoverCosmic,
-        TaskbarVizStyle::HoverPlasma,
-    ];
-
-    pub fn fx_short_label(self) -> &'static str {
-        match self {
-            TaskbarVizStyle::Off => "Off",
-            TaskbarVizStyle::HoverSnow => "Snow",
-            TaskbarVizStyle::HoverFire => "Fire",
-            TaskbarVizStyle::HoverWater => "Water",
-            TaskbarVizStyle::HoverSakura => "Sakura",
-            TaskbarVizStyle::HoverCosmic => "Cosmic",
-            TaskbarVizStyle::HoverPlasma => "Plasma",
-            _ => self.label(),
-        }
-    }
-
     pub fn as_str(self) -> &'static str {
         match self {
             TaskbarVizStyle::Off => "off",
@@ -271,34 +188,6 @@ impl TaskbarVizStyle {
             TaskbarVizStyle::HoverSynthGrid => "hover_synth",
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            TaskbarVizStyle::Off => "Off",
-            TaskbarVizStyle::EqualizerBars => "EQ Bars",
-            TaskbarVizStyle::AuroraWave => "Fluid Wave",
-            TaskbarVizStyle::EdgePulse => "Edge Glow",
-            TaskbarVizStyle::AmbientGlow => "Ambient",
-            TaskbarVizStyle::AuroraFlow => "Aurora",
-            TaskbarVizStyle::CyberScan => "Cyber HUD",
-            TaskbarVizStyle::EmberDrift => "Embers",
-            TaskbarVizStyle::ChromeSweep => "Chrome",
-            TaskbarVizStyle::StarlightPulse => "Starlight",
-            TaskbarVizStyle::HoverSnow => "Snowfall",
-            TaskbarVizStyle::HoverFire => "Inferno",
-            TaskbarVizStyle::HoverWater => "Water",
-            TaskbarVizStyle::HoverSakura => "Sakura",
-            TaskbarVizStyle::HoverCosmic => "Cosmic",
-            TaskbarVizStyle::HoverPlasma => "Plasma",
-            TaskbarVizStyle::HoverMacWave => "Mac Wave",
-            TaskbarVizStyle::HoverMercury => "Mercury",
-            TaskbarVizStyle::HoverHydroBubbles => "Bubbles",
-            TaskbarVizStyle::HoverQuantum => "Quantum",
-            TaskbarVizStyle::HoverBiolum => "Biolum",
-            TaskbarVizStyle::HoverSynthGrid => "Grid Warp",
-        }
-    }
-
     pub fn is_interactive(self) -> bool {
         matches!(
             self,
@@ -316,19 +205,6 @@ impl TaskbarVizStyle {
                 | TaskbarVizStyle::HoverSynthGrid
         )
     }
-
-    pub fn is_kinetic_page(self) -> bool {
-        matches!(
-            self,
-            TaskbarVizStyle::HoverMacWave
-                | TaskbarVizStyle::HoverMercury
-                | TaskbarVizStyle::HoverHydroBubbles
-                | TaskbarVizStyle::HoverQuantum
-                | TaskbarVizStyle::HoverBiolum
-                | TaskbarVizStyle::HoverSynthGrid
-        )
-    }
-
     pub fn is_ambient_live(self) -> bool {
         self.is_interactive()
             || matches!(
@@ -378,17 +254,6 @@ pub enum VizColorMode {
 }
 
 impl VizColorMode {
-    pub const SWATCHES: [(u32, &'static str); 8] = [
-        (0x00E8FF, "Cyber Cyan"),
-        (0xFF38A8, "Synth Magenta"),
-        (0x8CFF3A, "Electric Lime"),
-        (0x7A86FF, "Vivid Indigo"),
-        (0xFF7A28, "Solar Orange"),
-        (0x34E86C, "Studio Emerald"),
-        (0xFF3B5C, "Crimson Laser"),
-        (0xE8F6FF, "Frost Ice"),
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             VizColorMode::ThemeNative => "native",
@@ -396,133 +261,11 @@ impl VizColorMode {
             VizColorMode::MatchWallpaper => "wallpaper",
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            VizColorMode::ThemeNative => "Native",
-            VizColorMode::CustomAccent => "Custom",
-            VizColorMode::MatchWallpaper => "Wallpaper",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "custom" | "accent" | "custom_accent" => VizColorMode::CustomAccent,
             "wallpaper" | "match_wallpaper" | "chameleon" => VizColorMode::MatchWallpaper,
             _ => VizColorMode::ThemeNative,
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TaskbarThemeFolder {
-    ArtisanCollector,
-    CleanMinimal,
-    RealisticMaterials,
-    InteractiveDocks,
-    OsDocks,
-    KineticThemes,
-    InteractiveElements,
-    LiveThemes,
-    MusicThemes,
-    All,
-}
-
-impl TaskbarThemeFolder {
-    #[allow(dead_code)]
-    pub const ALL: [TaskbarThemeFolder; 10] = [
-        TaskbarThemeFolder::ArtisanCollector,
-        TaskbarThemeFolder::CleanMinimal,
-        TaskbarThemeFolder::RealisticMaterials,
-        TaskbarThemeFolder::InteractiveDocks,
-        TaskbarThemeFolder::OsDocks,
-        TaskbarThemeFolder::KineticThemes,
-        TaskbarThemeFolder::InteractiveElements,
-        TaskbarThemeFolder::LiveThemes,
-        TaskbarThemeFolder::MusicThemes,
-        TaskbarThemeFolder::All,
-    ];
-
-    pub const CURATED: [TaskbarThemeFolder; 9] = [
-        TaskbarThemeFolder::ArtisanCollector,
-        TaskbarThemeFolder::CleanMinimal,
-        TaskbarThemeFolder::RealisticMaterials,
-        TaskbarThemeFolder::InteractiveDocks,
-        TaskbarThemeFolder::OsDocks,
-        TaskbarThemeFolder::KineticThemes,
-        TaskbarThemeFolder::InteractiveElements,
-        TaskbarThemeFolder::LiveThemes,
-        TaskbarThemeFolder::MusicThemes,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            TaskbarThemeFolder::ArtisanCollector => "Artisan Collector (6)",
-            TaskbarThemeFolder::CleanMinimal => "Clean & Minimal (20)",
-            TaskbarThemeFolder::RealisticMaterials => "Realistic Themes (18)",
-            TaskbarThemeFolder::InteractiveDocks => "Interactive Docks (20)",
-            TaskbarThemeFolder::OsDocks => "OS & Iconic Docks (6)",
-            TaskbarThemeFolder::KineticThemes => "Kinetic Interactive (6)",
-            TaskbarThemeFolder::InteractiveElements => "Interactive Elements (6)",
-            TaskbarThemeFolder::LiveThemes => "Live & Crystal (8)",
-            TaskbarThemeFolder::MusicThemes => "Music Themes (6)",
-            TaskbarThemeFolder::All => "All Themes (96)",
-        }
-    }
-
-#[cfg(test)]
-    pub fn card_meta(self) -> (&'static str, &'static str, TaskbarTheme) {
-        match self {
-            TaskbarThemeFolder::ArtisanCollector => (
-                "Artisan Collector",
-                "Tourbillon, Kyoto, Orbital & 24K",
-                TaskbarTheme::TourbillonNoirDock,
-            ),
-            TaskbarThemeFolder::CleanMinimal => (
-                "Clean & Minimal",
-                "OS26 Glass, Matter & DockLike",
-                TaskbarTheme::Os26LiquidGlassLight,
-            ),
-            TaskbarThemeFolder::RealisticMaterials => (
-                "Realistic & Calm",
-                "Water, Metal, Hi-Fi & Wood",
-                TaskbarTheme::RealisticWaterDock,
-            ),
-            TaskbarThemeFolder::InteractiveDocks => (
-                "Interactive Docks",
-                "Split Islands, Orbs & HUDs",
-                TaskbarTheme::AuroraRibbonDock,
-            ),
-            TaskbarThemeFolder::OsDocks => (
-                "OS & Iconic Docks",
-                "Cupertino, Aero 7 & Retro 95",
-                TaskbarTheme::CupertinoDock,
-            ),
-            TaskbarThemeFolder::KineticThemes => (
-                "Kinetic Interactive",
-                "Spring Wave, Mercury & 3D Grid",
-                TaskbarTheme::KineticCupertinoWave,
-            ),
-            TaskbarThemeFolder::InteractiveElements => (
-                "Interactive Physics",
-                "Snow, Fire, Water, Sakura & Plasma",
-                TaskbarTheme::HoverInferno,
-            ),
-            TaskbarThemeFolder::LiveThemes => (
-                "Live & Crystal",
-                "Aurora, Cyber HUD, Sunset & Glass",
-                TaskbarTheme::CyberNeonDock,
-            ),
-            TaskbarThemeFolder::MusicThemes => (
-                "Music Themes",
-                "Live EQ & audio waves",
-                TaskbarTheme::LiveMusicBars,
-            ),
-            TaskbarThemeFolder::All => (
-                "All Taskbar Themes",
-                "Browse all Clean, Realistic, Docks, Kinetic, Elemental & Music",
-                TaskbarTheme::Os26LiquidGlassLight,
-            ),
         }
     }
 }
@@ -878,69 +621,6 @@ impl TaskbarTheme {
         TaskbarTheme::StarfieldWarpDock,
         TaskbarTheme::KatanaGlassDock,
     ];
-
-    pub const OS_DOCKS_FOLDER: [TaskbarTheme; 6] = [
-        TaskbarTheme::CupertinoDock,
-        TaskbarTheme::DynamicIslandDock,
-        TaskbarTheme::FrutigerAero7,
-        TaskbarTheme::UnixPolybar,
-        TaskbarTheme::CyberArasakaDeck,
-        TaskbarTheme::Retro95Classic,
-    ];
-
-    pub const KINETIC_FOLDER: [TaskbarTheme; 6] = [
-        TaskbarTheme::KineticCupertinoWave,
-        TaskbarTheme::KineticLiquidMercury,
-        TaskbarTheme::KineticHydroChamber,
-        TaskbarTheme::KineticQuantumCollider,
-        TaskbarTheme::KineticBiolumAbyss,
-        TaskbarTheme::KineticSynthTrampoline,
-    ];
-
-    pub const INTERACTIVE_FOLDER: [TaskbarTheme; 6] = [
-        TaskbarTheme::HoverSnowfall,
-        TaskbarTheme::HoverInferno,
-        TaskbarTheme::HoverWaterRipples,
-        TaskbarTheme::HoverSakuraWind,
-        TaskbarTheme::HoverNebulaStardust,
-        TaskbarTheme::HoverNeonPlasma,
-    ];
-
-    pub const LIVE_FOLDER: [TaskbarTheme; 8] = [
-        TaskbarTheme::AutumnCrystal,
-        TaskbarTheme::WallpaperGlass,
-        TaskbarTheme::FrostedSplit,
-        TaskbarTheme::AuroraBorealis,
-        TaskbarTheme::CyberNeonDock,
-        TaskbarTheme::SunsetEmber,
-        TaskbarTheme::LiquidChrome,
-        TaskbarTheme::StarlightMinimal,
-    ];
-
-    pub const MUSIC_FOLDER: [TaskbarTheme; 6] = [
-        TaskbarTheme::LiveMusicBars,
-        TaskbarTheme::NeonWave,
-        TaskbarTheme::PureClearPulse,
-        TaskbarTheme::MirrorBeatPill,
-        TaskbarTheme::BassPulseSplit,
-        TaskbarTheme::VuPeakStudio,
-    ];
-
-#[cfg(test)]
-    pub fn in_folder(folder: TaskbarThemeFolder) -> &'static [TaskbarTheme] {
-        match folder {
-            TaskbarThemeFolder::ArtisanCollector => &Self::ARTISAN_COLLECTOR_FOLDER,
-            TaskbarThemeFolder::CleanMinimal => &Self::CLEAN_MINIMAL_FOLDER,
-            TaskbarThemeFolder::RealisticMaterials => &Self::REALISTIC_FOLDER,
-            TaskbarThemeFolder::InteractiveDocks => &Self::INTERACTIVE_DOCKS_FOLDER,
-            TaskbarThemeFolder::OsDocks => &Self::OS_DOCKS_FOLDER,
-            TaskbarThemeFolder::KineticThemes => &Self::KINETIC_FOLDER,
-            TaskbarThemeFolder::InteractiveElements => &Self::INTERACTIVE_FOLDER,
-            TaskbarThemeFolder::LiveThemes => &Self::LIVE_FOLDER,
-            TaskbarThemeFolder::MusicThemes => &Self::MUSIC_FOLDER,
-            TaskbarThemeFolder::All => &Self::ALL,
-        }
-    }
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -2292,15 +1972,6 @@ impl CleanTopBarEdge {
     pub fn is_bottom(self) -> bool {
         matches!(self, CleanTopBarEdge::Bottom | CleanTopBarEdge::BottomStacked)
     }
-
-#[cfg(test)]
-    pub fn toggle(self) -> Self {
-        match self {
-            CleanTopBarEdge::Top => CleanTopBarEdge::Bottom,
-            CleanTopBarEdge::Bottom => CleanTopBarEdge::BottomStacked,
-            CleanTopBarEdge::BottomStacked => CleanTopBarEdge::Top,
-        }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -2361,14 +2032,6 @@ pub enum DockIdleAnim {
 }
 
 impl DockIdleAnim {
-    pub const ALL: [DockIdleAnim; 5] = [
-        DockIdleAnim::ThemeDefault,
-        DockIdleAnim::BreathingGlow,
-        DockIdleAnim::FloatingWave,
-        DockIdleAnim::AuroraSweep,
-        DockIdleAnim::Off,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             Self::ThemeDefault => "theme_default",
@@ -2388,16 +2051,6 @@ impl DockIdleAnim {
             _ => Self::ThemeDefault,
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::ThemeDefault => "Auto",
-            Self::BreathingGlow => "Breath",
-            Self::FloatingWave => "Float",
-            Self::AuroraSweep => "Light Sweep",
-            Self::Off => "Off",
-        }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -2411,15 +2064,6 @@ pub enum DockLayoutKind {
 }
 
 impl DockLayoutKind {
-    pub const ALL: [DockLayoutKind; 6] = [
-        DockLayoutKind::FishEyeShelf,
-        DockLayoutKind::MultiIslandBar,
-        DockLayoutKind::FullEdgeTaskbar,
-        DockLayoutKind::IndependentOrbs,
-        DockLayoutKind::InlineMorphRail,
-        DockLayoutKind::HudConsoleDeck,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockLayoutKind::FishEyeShelf => "fisheye",
@@ -2465,13 +2109,6 @@ pub enum DockShelfShape {
 }
 
 impl DockShelfShape {
-    pub const ALL: [DockShelfShape; 4] = [
-        DockShelfShape::Pill,
-        DockShelfShape::Chamfer,
-        DockShelfShape::Tile,
-        DockShelfShape::FloatingZero,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockShelfShape::Pill => "pill",
@@ -2516,18 +2153,6 @@ pub enum DockIndicatorStyle {
 }
 
 impl DockIndicatorStyle {
-    pub const ALL: [DockIndicatorStyle; 9] = [
-        DockIndicatorStyle::CircleDot,
-        DockIndicatorStyle::PillBar,
-        DockIndicatorStyle::AquaOrb,
-        DockIndicatorStyle::Diamond,
-        DockIndicatorStyle::SquareStamp,
-        DockIndicatorStyle::PhosphorCaret,
-        DockIndicatorStyle::Star4,
-        DockIndicatorStyle::EmberSpark,
-        DockIndicatorStyle::GeometricMixed,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockIndicatorStyle::CircleDot => "circle",
@@ -2624,52 +2249,6 @@ pub enum DockArtLayer {
 }
 
 impl DockArtLayer {
-    pub const ALL: [DockArtLayer; 43] = [
-        DockArtLayer::TourbillonNoir,
-        DockArtLayer::KyotoHinokiRail,
-        DockArtLayer::OrbitalTelemetryDeck,
-        DockArtLayer::LiquidGlassRefract,
-        DockArtLayer::CleanFrost,
-        DockArtLayer::LuminosityBloom,
-        DockArtLayer::CrystalWater,
-        DockArtLayer::RainWindowGlass,
-        DockArtLayer::BrushedTitanium,
-        DockArtLayer::OiledWalnutWood,
-        DockArtLayer::AbyssalTrench,
-        DockArtLayer::GlacierCrystalIce,
-        DockArtLayer::SaddleLeather,
-        DockArtLayer::ForestSunbeams,
-        DockArtLayer::CarbonWeave,
-        DockArtLayer::GoldenHourHorizon,
-        DockArtLayer::ZenCalmMist,
-        DockArtLayer::VacuumTubeHiFi,
-        DockArtLayer::SwissGuilloche,
-        DockArtLayer::CassetteDeck1984,
-        DockArtLayer::OceanTideFoam,
-        DockArtLayer::TranquilKoiPond,
-        DockArtLayer::CarraraMarble,
-        DockArtLayer::WarmLinenDusk,
-        DockArtLayer::Quartz,
-        DockArtLayer::CyberHud,
-        DockArtLayer::IslandTelemetry,
-        DockArtLayer::AquaReflect,
-        DockArtLayer::GhostAura,
-        DockArtLayer::AuroraSilk,
-        DockArtLayer::SlateTiles,
-        DockArtLayer::KumikoLattice,
-        DockArtLayer::LiquidChrome,
-        DockArtLayer::SakuraPetals,
-        DockArtLayer::AstrolabeTicks,
-        DockArtLayer::VaporGrid,
-        DockArtLayer::PaperHalftone,
-        DockArtLayer::BiolumTendrils,
-        DockArtLayer::PhosphorCrt,
-        DockArtLayer::PrismSpectral,
-        DockArtLayer::ObsidianMagma,
-        DockArtLayer::BauhausPrimary,
-        DockArtLayer::StarfieldWarp,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockArtLayer::Quartz => "quartz",
@@ -2717,55 +2296,6 @@ impl DockArtLayer {
             DockArtLayer::OrbitalTelemetryDeck => "orbital_telemetry_deck",
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            DockArtLayer::Quartz => "Quartz Sheen",
-            DockArtLayer::CyberHud => "Cyber HUD Scan",
-            DockArtLayer::IslandTelemetry => "Island Glint",
-            DockArtLayer::AquaReflect => "Aqua Ripples",
-            DockArtLayer::GhostAura => "Ghost Clear",
-            DockArtLayer::AuroraSilk => "Aurora Silk",
-            DockArtLayer::SlateTiles => "Brushed Slate",
-            DockArtLayer::KumikoLattice => "Kumiko Wood",
-            DockArtLayer::LiquidChrome => "Liquid Chrome",
-            DockArtLayer::SakuraPetals => "Sakura Petals",
-            DockArtLayer::AstrolabeTicks => "Brass Ticks",
-            DockArtLayer::VaporGrid => "Outrun Grid",
-            DockArtLayer::PaperHalftone => "Halftone Ink",
-            DockArtLayer::BiolumTendrils => "Abyssal Glow",
-            DockArtLayer::PhosphorCrt => "CRT Scanlines",
-            DockArtLayer::PrismSpectral => "Prism Facet",
-            DockArtLayer::ObsidianMagma => "Magma Embers",
-            DockArtLayer::BauhausPrimary => "Bauhaus Blocks",
-            DockArtLayer::StarfieldWarp => "Warp Stars",
-            DockArtLayer::BrushedTitanium => "Brushed Titanium",
-            DockArtLayer::VacuumTubeHiFi => "Vacuum Tube Glow",
-            DockArtLayer::SwissGuilloche => "Swiss Guilloche",
-            DockArtLayer::SaddleLeather => "Saddle Leather",
-            DockArtLayer::CarbonWeave => "Carbon 2x2 Weave",
-            DockArtLayer::CassetteDeck1984 => "1984 Tape Reels",
-            DockArtLayer::CrystalWater => "Crystal Water",
-            DockArtLayer::RainWindowGlass => "Rainy Glass",
-            DockArtLayer::OceanTideFoam => "Ocean Tide Foam",
-            DockArtLayer::ZenCalmMist => "Zen Calm Mist",
-            DockArtLayer::TranquilKoiPond => "Tranquil Koi",
-            DockArtLayer::ForestSunbeams => "Forest Sunbeams",
-            DockArtLayer::CarraraMarble => "Carrara Marble",
-            DockArtLayer::OiledWalnutWood => "Oiled Walnut",
-            DockArtLayer::GlacierCrystalIce => "Glacier Ice",
-            DockArtLayer::WarmLinenDusk => "Warm Linen",
-            DockArtLayer::AbyssalTrench => "Abyssal Trench",
-            DockArtLayer::GoldenHourHorizon => "Golden Horizon",
-            DockArtLayer::LiquidGlassRefract => "Liquid Glass",
-            DockArtLayer::CleanFrost => "Clean Frost",
-            DockArtLayer::LuminosityBloom => "Luminosity Glow",
-            DockArtLayer::TourbillonNoir => "Tourbillon Filigree",
-            DockArtLayer::KyotoHinokiRail => "Kyoto Hinoki Inlay",
-            DockArtLayer::OrbitalTelemetryDeck => "Orbital Stealth HUD",
-        }
-    }
-
     pub fn from_opt_str(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "quartz" => Some(DockArtLayer::Quartz),
@@ -2828,16 +2358,6 @@ pub enum DockSlotCardStyle {
 }
 
 impl DockSlotCardStyle {
-    pub const ALL: [DockSlotCardStyle; 7] = [
-        DockSlotCardStyle::InheritTheme,
-        DockSlotCardStyle::MatchDockIcons,
-        DockSlotCardStyle::GlassPill,
-        DockSlotCardStyle::ChamferOctagon,
-        DockSlotCardStyle::FloatingOrb,
-        DockSlotCardStyle::FlatTile,
-        DockSlotCardStyle::MinimalNone,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockSlotCardStyle::InheritTheme => "inherit",
@@ -2888,14 +2408,6 @@ pub enum DockRunningLabelMode {
 }
 
 impl DockRunningLabelMode {
-    pub const ALL: [DockRunningLabelMode; 5] = [
-        DockRunningLabelMode::InheritTheme,
-        DockRunningLabelMode::IconOnly,
-        DockRunningLabelMode::ActiveAppOnly,
-        DockRunningLabelMode::AllRunningApps,
-        DockRunningLabelMode::HoverExpandMorph,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockRunningLabelMode::InheritTheme => "inherit",
@@ -2938,14 +2450,6 @@ pub enum DockDividerStyle {
 }
 
 impl DockDividerStyle {
-    pub const ALL: [DockDividerStyle; 5] = [
-        DockDividerStyle::InheritTheme,
-        DockDividerStyle::ThinLine,
-        DockDividerStyle::CyberNotch,
-        DockDividerStyle::GlowingDiamond,
-        DockDividerStyle::BlankGap,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockDividerStyle::InheritTheme => "inherit",
@@ -2990,16 +2494,6 @@ pub enum DockClockEngine {
 }
 
 impl DockClockEngine {
-    pub const ALL: [DockClockEngine; 7] = [
-        DockClockEngine::InheritTheme,
-        DockClockEngine::StackedDigital,
-        DockClockEngine::SingleLinePill,
-        DockClockEngine::NixieTubeGlow,
-        DockClockEngine::AnalogChronograph,
-        DockClockEngine::TerminalMatrix,
-        DockClockEngine::BinaryMatrix,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockClockEngine::InheritTheme => "inherit",
@@ -3046,12 +2540,6 @@ pub enum DockClockWheelAction {
 }
 
 impl DockClockWheelAction {
-    pub const ALL: [DockClockWheelAction; 3] = [
-        DockClockWheelAction::AdjustVolume,
-        DockClockWheelAction::CycleTimezoneOffset,
-        DockClockWheelAction::None,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             DockClockWheelAction::AdjustVolume => "volume",
@@ -3087,13 +2575,6 @@ pub enum TrayAudioMeterStyle {
 }
 
 impl TrayAudioMeterStyle {
-    pub const ALL: [TrayAudioMeterStyle; 4] = [
-        TrayAudioMeterStyle::SpeakerGlyph,
-        TrayAudioMeterStyle::LiveVuEqualizer,
-        TrayAudioMeterStyle::VolumePercentText,
-        TrayAudioMeterStyle::RadialArc,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             TrayAudioMeterStyle::SpeakerGlyph => "speaker",
@@ -3132,13 +2613,6 @@ pub enum TrayBatteryMeterStyle {
 }
 
 impl TrayBatteryMeterStyle {
-    pub const ALL: [TrayBatteryMeterStyle; 4] = [
-        TrayBatteryMeterStyle::HorizontalCell,
-        TrayBatteryMeterStyle::RadialRingGauge,
-        TrayBatteryMeterStyle::PercentOnly,
-        TrayBatteryMeterStyle::Hidden,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             TrayBatteryMeterStyle::HorizontalCell => "cell",
@@ -3177,13 +2651,6 @@ pub enum TrayNetMeterStyle {
 }
 
 impl TrayNetMeterStyle {
-    pub const ALL: [TrayNetMeterStyle; 4] = [
-        TrayNetMeterStyle::SignalBars,
-        TrayNetMeterStyle::LiveThroughputText,
-        TrayNetMeterStyle::MinimalDot,
-        TrayNetMeterStyle::Hidden,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             TrayNetMeterStyle::SignalBars => "bars",
@@ -3221,12 +2688,6 @@ pub enum HudWingMode {
 }
 
 impl HudWingMode {
-    pub const ALL: [HudWingMode; 3] = [
-        HudWingMode::InheritTheme,
-        HudWingMode::AlwaysEnabled,
-        HudWingMode::Hidden,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             HudWingMode::InheritTheme => "inherit",
@@ -3234,16 +2695,6 @@ impl HudWingMode {
             HudWingMode::Hidden => "hidden",
         }
     }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            HudWingMode::InheritTheme => "Theme Default",
-            HudWingMode::AlwaysEnabled => "Always Show Wing",
-            HudWingMode::Hidden => "Hide HUD Wing",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "always" | "enabled" | "show" => HudWingMode::AlwaysEnabled,
@@ -3262,13 +2713,6 @@ pub enum HudWingShape {
 }
 
 impl HudWingShape {
-    pub const ALL: [HudWingShape; 4] = [
-        HudWingShape::InheritTheme,
-        HudWingShape::ChamferTech,
-        HudWingShape::RoundedCapsule,
-        HudWingShape::MinimalUnderline,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             HudWingShape::InheritTheme => "inherit",
@@ -3306,12 +2750,6 @@ pub enum HudTelemetryContent {
 }
 
 impl HudTelemetryContent {
-    pub const ALL: [HudTelemetryContent; 3] = [
-        HudTelemetryContent::ActiveWindowTitle,
-        HudTelemetryContent::TitleAndCpuRam,
-        HudTelemetryContent::TitleAndMediaTrack,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             HudTelemetryContent::ActiveWindowTitle => "title",
@@ -3348,14 +2786,6 @@ pub enum StartBadgeStyle {
 }
 
 impl StartBadgeStyle {
-    pub const ALL: [StartBadgeStyle; 5] = [
-        StartBadgeStyle::InheritTheme,
-        StartBadgeStyle::Windows11Grid,
-        StartBadgeStyle::CyberHexCore,
-        StartBadgeStyle::TerminalPrompt,
-        StartBadgeStyle::AquaOrb,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             StartBadgeStyle::InheritTheme => "inherit",
@@ -3365,18 +2795,6 @@ impl StartBadgeStyle {
             StartBadgeStyle::AquaOrb => "aqua_orb",
         }
     }
-
-#[cfg(test)]
-    pub fn label(self) -> &'static str {
-        match self {
-            StartBadgeStyle::InheritTheme => "Theme Default",
-            StartBadgeStyle::Windows11Grid => "Windows 11 Grid",
-            StartBadgeStyle::CyberHexCore => "Cyber Hex Core",
-            StartBadgeStyle::TerminalPrompt => "Terminal [>_]",
-            StartBadgeStyle::AquaOrb => "Crystal Orb",
-        }
-    }
-
     pub fn from_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "win11" | "grid" => StartBadgeStyle::Windows11Grid,
@@ -3426,14 +2844,6 @@ impl Default for DockShelfFrameConfig {
             show_rim: true,
             show_art: true,
         }
-    }
-}
-
-impl DockShelfFrameConfig {
-    #[inline]
-#[cfg(test)]
-    pub fn is_all_elements_off(&self) -> bool {
-        !self.show_plate && !self.show_rim && !self.show_art
     }
 }
 
@@ -3491,14 +2901,6 @@ impl Default for DockAppWidgetConfig {
     }
 }
 
-impl DockAppWidgetConfig {
-    #[inline]
-#[cfg(test)]
-    pub fn is_all_elements_off(&self) -> bool {
-        !self.show_icons && !self.show_cards && !self.show_indicators && !self.show_separators
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DockClockWidgetConfig {
     pub theme_override: Option<TaskbarTheme>,
@@ -3536,14 +2938,6 @@ impl Default for DockClockWidgetConfig {
             tz_offset_half_hours: 0,
             wheel_action: DockClockWheelAction::AdjustVolume,
         }
-    }
-}
-
-impl DockClockWidgetConfig {
-    #[inline]
-#[cfg(test)]
-    pub fn is_all_elements_off(&self) -> bool {
-        !self.show_time && !self.show_date
     }
 }
 
@@ -3593,48 +2987,6 @@ impl Default for DockTrayWidgetConfig {
 }
 
 impl DockTrayWidgetConfig {
-    #[inline]
-    pub fn eff_show_net(&self) -> bool {
-        self.show_net && self.net_style != TrayNetMeterStyle::Hidden
-    }
-
-    #[inline]
-    pub fn eff_show_audio(&self) -> bool {
-        self.show_audio
-    }
-
-    #[inline]
-    pub fn eff_show_battery(&self) -> bool {
-        self.show_battery && self.battery_style != TrayBatteryMeterStyle::Hidden
-    }
-
-    #[inline]
-    pub fn is_status_icons_any_on(&self) -> bool {
-        self.eff_show_net() || self.eff_show_audio() || self.eff_show_battery()
-    }
-
-    pub fn set_status_icons_on(&mut self, on: bool) {
-        self.show_net = on;
-        self.show_audio = on;
-        self.show_battery = on;
-        if on {
-            if self.net_style == TrayNetMeterStyle::Hidden {
-                self.net_style = TrayNetMeterStyle::SignalBars;
-            }
-            if self.battery_style == TrayBatteryMeterStyle::Hidden {
-                self.battery_style = TrayBatteryMeterStyle::HorizontalCell;
-            }
-        }
-    }
-
-    #[inline]
-    pub fn is_all_elements_off(&self) -> bool {
-        !self.eff_show_net()
-            && !self.eff_show_audio()
-            && !self.eff_show_battery()
-            && !self.show_emoji
-            && !self.show_input
-    }
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -3668,14 +3020,6 @@ impl Default for DockHudWidgetConfig {
     }
 }
 
-impl DockHudWidgetConfig {
-    #[inline]
-#[cfg(test)]
-    pub fn is_all_elements_off(&self) -> bool {
-        !self.show_telemetry && !self.show_active_app
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DockUtilityWidgetConfig {
     pub theme_override: Option<TaskbarTheme>,
@@ -3704,18 +3048,6 @@ impl Default for DockUtilityWidgetConfig {
             show_studio: true,
             show_desktop_sliver: true,
         }
-    }
-}
-
-impl DockUtilityWidgetConfig {
-    #[inline]
-#[cfg(test)]
-    pub fn is_all_elements_off(&self) -> bool {
-        !self.show_start
-            && !self.show_search
-            && !self.show_taskview
-            && !self.show_trash
-            && !self.show_studio
     }
 }
 
@@ -4039,18 +3371,6 @@ impl AppConfig {
         self.w_hud = DockHudWidgetConfig::default();
         self.w_util = DockUtilityWidgetConfig::default();
     }
-
-    #[inline]
-#[cfg(test)]
-    pub fn is_dock_all_elements_off(&self) -> bool {
-        self.w_shelf.is_all_elements_off()
-            && self.w_apps.is_all_elements_off()
-            && self.w_clock.is_all_elements_off()
-            && self.w_tray.is_all_elements_off()
-            && self.w_hud.is_all_elements_off()
-            && self.w_util.is_all_elements_off()
-    }
-
     pub fn any_match_wallpaper(&self) -> bool {
         self.tb_match_wallpaper
     }
@@ -4168,17 +3488,6 @@ impl AppConfig {
         self.tb_viz_color_mode = mode;
         self.tb_match_wallpaper = mode == VizColorMode::MatchWallpaper;
     }
-
-#[cfg(test)]
-    pub fn set_tb_match_wallpaper(&mut self, on: bool) {
-        self.tb_match_wallpaper = on;
-        if on {
-            self.tb_viz_color_mode = VizColorMode::MatchWallpaper;
-        } else if self.tb_viz_color_mode == VizColorMode::MatchWallpaper {
-            self.tb_viz_color_mode = VizColorMode::ThemeNative;
-        }
-    }
-
 }
 
 fn parse_bool(val: &str) -> bool {
@@ -5725,11 +5034,6 @@ mod tests {
         assert_eq!(TaskbarTheme::ARTISAN_COLLECTOR_FOLDER.len(), 6);
         assert_eq!(TaskbarTheme::VIRTUAL_DOCK_THEMES.len(), 64);
         assert_eq!(TaskbarTheme::ALL.len(), 96);
-        assert_eq!(TaskbarThemeFolder::CURATED.len(), 9);
-        assert_eq!(TaskbarThemeFolder::ArtisanCollector.label(), "Artisan Collector (6)");
-        assert_eq!(TaskbarThemeFolder::CleanMinimal.label(), "Clean & Minimal (20)");
-        assert_eq!(TaskbarThemeFolder::All.label(), "All Themes (96)");
-
         let mut seen_keys = std::collections::HashSet::new();
         for &th in &TaskbarTheme::CLEAN_MINIMAL_FOLDER {
             assert!(th.is_clean_minimal());
@@ -5922,9 +5226,11 @@ mod tests {
         cfg.secondary_display_enabled = false;
         cfg.w_tray.card_style = DockSlotCardStyle::FlatTile;
         cfg.w_clock.card_style = DockSlotCardStyle::MatchDockIcons;
-        cfg.w_tray.set_status_icons_on(false);
-        assert!(!cfg.w_tray.is_status_icons_any_on());
-        assert!(!cfg.w_tray.is_all_elements_off(), "Emoji/Input enabled must keep tray active");
+        cfg.w_tray.show_net = false;
+        cfg.w_tray.show_audio = false;
+        cfg.w_tray.show_battery = false;
+        assert!(!cfg.w_tray.show_net && !cfg.w_tray.show_audio && !cfg.w_tray.show_battery);
+        assert!(cfg.w_tray.show_emoji && cfg.w_tray.show_input, "Emoji/Input settings must remain independent");
 
         let ini = serialize_config_ini(&cfg);
         let parsed = parse_config_ini(&ini).expect("parse ini");
@@ -5935,7 +5241,7 @@ mod tests {
         assert_eq!(parsed.w_tray.card_style, DockSlotCardStyle::FlatTile);
         assert_eq!(parsed.w_clock.card_style, DockSlotCardStyle::MatchDockIcons);
         assert_eq!(DockSlotCardStyle::from_str("dock_match"), DockSlotCardStyle::MatchDockIcons);
-        assert!(!parsed.w_tray.is_status_icons_any_on());
+        assert!(!parsed.w_tray.show_net && !parsed.w_tray.show_audio && !parsed.w_tray.show_battery);
 
         // MSIX / WindowsApps startup registration MUST use explorer.exe shell:AppsFolder\<PFN>!AutumnDeck
         // instead of raw C:\Program Files\WindowsApps\... paths (which throw permission popups!).
