@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::path::Path;
+use crate::config::to_wide;
 
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, PROPERTYKEY, RECT};
@@ -41,15 +42,6 @@ pub(super) struct WinEntry {
     aumid: String,
     icon_hwnd: HWND,
     is_iconic: bool,
-}
-
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetApplicationUserModelId(
-        hprocess: HANDLE,
-        application_user_model_id_length: *mut u32,
-        application_user_model_id: PWSTR,
-    ) -> u32;
 }
 
 fn canonical_exe_name(path: &str) -> String {
