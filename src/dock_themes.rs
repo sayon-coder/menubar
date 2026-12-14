@@ -10592,30 +10592,35 @@ fn fmt_u32_u16(mut v: u32, buf: &mut [u16; 16]) -> usize {
     count
 }
 
+#[cfg(test)]
 #[derive(Default)]
 struct CachedGradSlot {
     key: u64,
     brush: Option<ID2D1LinearGradientBrush>,
 }
 
+#[cfg(test)]
 #[derive(Default)]
 struct CachedArcSlot {
     key: u64,
     geo: Option<ID2D1PathGeometry>,
 }
 
+#[cfg(test)]
 #[derive(Default)]
 struct CachedFmtSlot {
     key: u64,
     tf: Option<IDWriteTextFormat>,
 }
 
+#[cfg(test)]
 #[derive(Default)]
 struct CachedLayoutSlot {
     key: u64,
     layout: Option<IDWriteTextLayout>,
 }
 
+#[cfg(test)]
 struct LuxuryRtEntry {
     rt_ptr: usize,
     last_used: u64,
@@ -10630,6 +10635,7 @@ struct LuxuryRtEntry {
     layout_slots: [CachedLayoutSlot; 8],
 }
 
+#[cfg(test)]
 impl LuxuryRtEntry {
     unsafe fn new(rt: &ID2D1RenderTarget, stamp: u64) -> Option<Self> {
         let solid_br = rt.CreateSolidColorBrush(&rgba(255, 255, 255, 1.0), None).ok()?;
@@ -11017,11 +11023,13 @@ impl LuxuryRtEntry {
     }
 }
 
+#[cfg(test)]
 struct LuxHudCacheStore {
     stamp: u64,
     entries: Vec<LuxuryRtEntry>,
 }
 
+#[cfg(test)]
 impl LuxHudCacheStore {
     const fn new() -> Self {
         Self {

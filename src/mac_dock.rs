@@ -107,30 +107,40 @@ use windows_core::BOOL;
 use windows_numerics::Vector2;
 
 use crate::config::{
-    is_dock_spacer_pin, make_dock_spacer_pin,
     save_config, to_wide, AppConfig, AppShortcut, CleanTopBarEdge, CleanTopBarStyle,
     DockClockEngine, DockClockWheelAction, DockDividerStyle, DockIndicatorStyle,
     DockRunningLabelMode, DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape,
     MacDockEdge, StartBadgeStyle, TaskbarTheme, TrayAudioMeterStyle,
-    TrayBatteryMeterStyle, TrayNetMeterStyle, DOCK_SPACER_PATH, MAX_PINNED_APPS,
+    TrayBatteryMeterStyle, TrayNetMeterStyle,
 };
+#[cfg(test)]
+use crate::config::{
+    is_dock_spacer_pin, make_dock_spacer_pin, DOCK_SPACER_PATH, MAX_PINNED_APPS,
+};
+use crate::bar_render_support::launch_app_path;
+#[cfg(test)]
 use crate::bar_render_support::{
-    launch_app_path, load_app_bitmap_for_path,
-    trim_transparent_icon_pbgra, wic_src_to_d2d,
+    load_app_bitmap_for_path, trim_transparent_icon_pbgra, wic_src_to_d2d,
 };
 use crate::dock_themes::{
-    bind_active_dock_backdrop_full, bind_active_dock_backdrop_wp, chamfer_geo,
-    clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar, draw_custom_pill_backdrop,
-    draw_d2d_text, draw_dock_clock_module, draw_dock_divider_styled,
-    draw_dock_shelf_and_art_with_ripple, draw_dock_slot_fx_styled, draw_dock_tooltip,
-    draw_top_bar_popover, draw_unified_floating_tray_capsule, effective_dock_surface_luma,
-    ensure_readable_ink, is_ambient_animated_cfg, is_dock_surface_transparent,
-    layout_clean_top_bar_cfg, layout_top_bar_popover, layout_top_bar_popover_page_cfg,
-    resolve_shelf_spec, resolve_widget_spec, rgb_luma, rgba as dt_rgba, shade_rgb,
-    top_bar_popover_dims_cfg, unpack_rgb, uses_inside_tile_pill_indicator, CleanTopBarItem,
-    CleanTopBarRenderInfo, CleanTopBarSlot, ControlCenterPage, DockArtLayer, DockBackdropCtx,
-    DockLayoutKind, DockShelfShape, DockVisualSpec, QuickSettingsVis, TaskbarWidgetId,
-    TopBarPopoverHit, TopBarPopoverInfo, TopBarPopoverKind, TopBarPopoverLayout,
+    bind_active_dock_backdrop_full, bind_active_dock_backdrop_wp,
+    clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar, draw_d2d_text,
+    draw_top_bar_popover, is_dock_surface_transparent, layout_clean_top_bar_cfg,
+    layout_top_bar_popover, layout_top_bar_popover_page_cfg, resolve_shelf_spec,
+    rgb_luma, rgba as dt_rgba, shade_rgb, top_bar_popover_dims_cfg, unpack_rgb,
+    CleanTopBarItem, CleanTopBarRenderInfo, CleanTopBarSlot, ControlCenterPage,
+    DockArtLayer, DockBackdropCtx, DockLayoutKind, DockShelfShape, DockVisualSpec,
+    QuickSettingsVis, TopBarPopoverHit, TopBarPopoverInfo, TopBarPopoverKind,
+    TopBarPopoverLayout,
+};
+#[cfg(test)]
+use crate::dock_themes::{
+    chamfer_geo, draw_custom_pill_backdrop, draw_dock_clock_module,
+    draw_dock_divider_styled, draw_dock_shelf_and_art_with_ripple,
+    draw_dock_slot_fx_styled, draw_dock_tooltip,
+    draw_unified_floating_tray_capsule, effective_dock_surface_luma,
+    ensure_readable_ink, is_ambient_animated_cfg, resolve_widget_spec,
+    uses_inside_tile_pill_indicator, TaskbarWidgetId,
 };
 #[cfg(test)]
 use crate::dock_themes::{layout_clean_top_bar, layout_top_bar_popover_page, top_bar_popover_dims};
