@@ -81,6 +81,8 @@ The dedicated `menu_bar_engine.rs` module, direct `AppState` ownership, and test
 
 ## Progress in this continuation
 
+- Gated the dock-only shelf/card/art render functions, legacy backdrop/keycap/tooltip/clock helpers and dock-specific text/cache render routines to test builds; the one top-bar popover layout helper was already test-only. A dependency-graph audit identified no live menu-bar callers. Split the legacy renderer imports in `mac_dock.rs`; retained the standalone bar renderer and popover APIs. Windows MSVC CI is pending.
+
 - Follow-up to the config gate: move legacy pin/spacer imports into the same test-only module scope so the production `mac_dock` support module no longer imports types that are absent from release builds. Windows CI is required before treating this as verified.
 
 - Removed the legacy bottom-dock pinned-app vector, `AppShortcut` model and pin/spacer helpers from production `AppConfig`; they now compile only under `#[cfg(test)]` to preserve the existing legacy dock regression tests. Legacy `dock_pin_*` INI keys remain ignored and are never re-serialized, so upgrade compatibility does not depend on retaining dormant runtime state.
