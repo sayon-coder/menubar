@@ -3742,28 +3742,7 @@ pub(crate) fn resolve_compact_app_slot_rect(
 #[allow(clippy::too_many_arguments)]
 
 /// Relative WCAG 2.1 luminance in `0.0..=1.0`.
-#[cfg(test)]
-pub fn wcag_relative_luminance(c: (u8, u8, u8)) -> f32 {
-    let lin = |v: u8| {
-        let s = v as f32 / 255.0;
-        if s <= 0.03928 {
-            s / 12.92
-        } else {
-            ((s + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
-}
-
 /// WCAG 2.1 contrast ratio in `1.0..=21.0`.
-#[cfg(test)]
-pub fn wcag_contrast_ratio(a: (u8, u8, u8), b: (u8, u8, u8)) -> f32 {
-    let la = wcag_relative_luminance(a);
-    let lb = wcag_relative_luminance(b);
-    let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
-    (hi + 0.05) / (lo + 0.05)
-}
-
 /// Returns true when the active dock shelf has a genuinely transparent / barless background
 /// (used by both tooltips and right-click glass menus to fall back to crisp black-on-white).
 pub fn is_dock_surface_transparent(cfg: &AppConfig) -> bool {
