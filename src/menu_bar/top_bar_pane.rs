@@ -1,79 +1,122 @@
-use super::{
-    AC_SRC_ALPHA,
-    AC_SRC_OVER,
-    AcrylicPillRect,
+use crate::config::{
     AppConfig,
-    AudioOutputDevice,
-    BLENDFUNCTION,
-    BtDeviceItem,
-    BtDeviceKind,
-    COLORREF,
-    CcSnapshot,
     CleanTopBarEdge,
+    MacDockEdge,
+};
+use crate::dock_themes::{
     CleanTopBarItem,
     CleanTopBarRenderInfo,
     CleanTopBarSlot,
     ControlCenterPage,
-    CreateWindowExW,
-    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-    D2D1_COLOR_F,
-    D2D_RECT_F,
-    DWMWA_EXTENDED_FRAME_BOUNDS,
-    DeregisterShellHookWindow,
-    DestroyWindow,
-    DibSurface,
     DockBackdropCtx,
-    Duration,
-    DwmGetWindowAttribute,
-    GetClassNameW,
-    GetCurrentProcessId,
-    GetDpiForWindow,
-    GetForegroundWindow,
-    GetLocalTime,
-    GetWindowRect,
-    GetWindowThreadProcessId,
-    HINSTANCE,
-    HWND,
-    HWND_TOPMOST,
-    ID2D1Bitmap,
-    IDC_ARROW,
-    IDC_HAND,
-    Instant,
-    IsIconic,
-    IsWindow,
-    IsWindowVisible,
-    LRESULT,
-    LiquidBackdropWindow,
-    LoadCursorW,
-    MAC_DOCK_WND_CLASS,
-    MacDockAction,
-    MacDockEdge,
-    MonitorBackdropCache,
-    MonitorBackdropPane,
-    POINT,
-    ProjectTopology,
     QuickSettingsVis,
-    RECT,
-    RegisterShellHookWindow,
-    SIZE,
-    SWP_NOACTIVATE,
-    SWP_SHOWWINDOW,
-    SW_HIDE,
-    SYSTEMTIME,
-    SetCursor,
-    SetWindowPos,
-    SharedGraphicsContext,
-    ShowWindow,
-    TME_LEAVE,
-    TRACKMOUSEEVENT,
-    ThemePalette,
     TopBarPopoverHit,
     TopBarPopoverInfo,
     TopBarPopoverKind,
     TopBarPopoverLayout,
+    bind_active_dock_backdrop_full,
+    clean_acrylic_tint_abgr_for_cfg,
+    draw_clean_top_bar,
+    draw_top_bar_popover,
+    layout_clean_top_bar_cfg,
+    layout_top_bar_popover,
+    layout_top_bar_popover_page_cfg,
+    top_bar_popover_dims_cfg,
+};
+use crate::liquid_backdrop::{
+    AcrylicPillRect,
+    LiquidBackdropWindow,
+};
+use crate::menu_bar_palette::{
+    effective_menu_bar_palette,
+};
+use crate::system_media::{
+    AudioOutputDevice,
+    BtDeviceItem,
+    BtDeviceKind,
+    CcSnapshot,
+    ProjectTopology,
+    WifiNetworkItem,
+};
+use crate::taskbar_hide::{
+    is_fullscreen_game_on_monitor,
+};
+use crate::theme::{
+    ThemePalette,
+};
+use std::mem::{
+    size_of,
+};
+use std::time::{
+    Duration,
+    Instant,
+};
+use windows::core::{
+    w,
+};
+use windows::Win32::Foundation::{
+    COLORREF,
+    HINSTANCE,
+    HWND,
+    LRESULT,
+    POINT,
+    RECT,
+    SIZE,
+    SYSTEMTIME,
+};
+use windows::Win32::Graphics::Direct2D::{
+    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+    ID2D1Bitmap,
+};
+use windows::Win32::Graphics::Direct2D::Common::{
+    D2D1_COLOR_F,
+    D2D_RECT_F,
+};
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_EXTENDED_FRAME_BOUNDS,
+    DwmGetWindowAttribute,
+};
+use windows::Win32::Graphics::Gdi::{
+    AC_SRC_ALPHA,
+    AC_SRC_OVER,
+    BLENDFUNCTION,
+};
+use windows::Win32::System::SystemInformation::{
+    GetLocalTime,
+};
+use windows::Win32::System::Threading::{
+    GetCurrentProcessId,
+};
+use windows::Win32::UI::HiDpi::{
+    GetDpiForWindow,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    TME_LEAVE,
+    TRACKMOUSEEVENT,
     TrackMouseEvent,
-    TrayAnimState,
-    TrayBarSpec,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW,
+    DeregisterShellHookWindow,
+    DestroyWindow,
+    GetClassNameW,
+    GetForegroundWindow,
+    GetWindowRect,
+    GetWindowThreadProcessId,
+    HWND_TOPMOST,
+    IDC_ARROW,
+    IDC_HAND,
+    IsIconic,
+    IsWindow,
+    IsWindowVisible,
+    LoadCursorW,
+    RegisterShellHookWindow,
+    SWP_NOACTIVATE,
+    SWP_SHOWWINDOW,
+    SW_HIDE,
+    SetCursor,
+    SetWindowPos,
+    ShowWindow,
     ULW_ALPHA,
     UpdateLayeredWindow,
     WS_EX_LAYERED,
@@ -81,25 +124,22 @@ use super::{
     WS_EX_TOOLWINDOW,
     WS_EX_TOPMOST,
     WS_POPUP,
-    WifiNetworkItem,
-    bind_active_dock_backdrop_full,
-    clean_acrylic_tint_abgr_for_cfg,
-    draw_clean_top_bar,
-    draw_top_bar_popover,
-    effective_menu_bar_palette,
-    format_top_bar_clock,
-    is_fullscreen_game_on_monitor,
-    is_tray_overflow_active,
-    layout_clean_top_bar_cfg,
-    layout_top_bar_popover,
-    layout_top_bar_popover_page_cfg,
-    rgba,
-    size_of,
-    top_bar_popover_dims_cfg,
-    truncate_title,
-    w,
 };
 
+use super::shared_graphics::SharedGraphicsContext;
+use super::{
+    DibSurface,
+    MAC_DOCK_WND_CLASS,
+    MacDockAction,
+    MonitorBackdropCache,
+    MonitorBackdropPane,
+    TrayAnimState,
+    TrayBarSpec,
+    format_top_bar_clock,
+    is_tray_overflow_active,
+    rgba,
+    truncate_title,
+};
 pub(super) struct TopBarPopoverState {
     pub(super) hwnd: HWND,
     pub(super) surface: DibSurface,
