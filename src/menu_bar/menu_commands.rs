@@ -1,12 +1,11 @@
 use crate::config::{to_wide, AppConfig};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow,
     AppendMenuW,
-    AttachThreadInput,
     CheckMenuItem,
     GetForegroundWindow,
     GetWindowThreadProcessId,
