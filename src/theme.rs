@@ -1967,8 +1967,6 @@ pub fn resolve_palette_for(cfg: &AppConfig, match_wallpaper: bool) -> ThemePalet
     ThemePalette::autumn()
 }
 
-/// Legacy warm amber/cream icon tint used when the active App Launchers theme is classic Autumn.
-pub const AUTUMN_ICON_TINT: ((u8, u8, u8), (u8, u8, u8)) = ((224, 130, 42), (255, 243, 220));
 
 
 #[cfg(test)]

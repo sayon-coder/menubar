@@ -117,11 +117,7 @@ use crate::config::{
     DockClockWheelAction, DockDividerStyle, DockIndicatorStyle, DockRunningLabelMode,
     DockSlotCardStyle, HudTelemetryContent, HudWingMode, HudWingShape, StartBadgeStyle,
 };
-use crate::bar_render_support::{
-    launch_app_path, trim_transparent_icon_pbgra, wic_src_to_d2d,
-};
-#[cfg(test)]
-use crate::bar_render_support::load_app_bitmap_for_path;
+use crate::bar_render_support::launch_app_path;
 use crate::dock_themes::{
     bind_active_dock_backdrop_full, clean_acrylic_tint_abgr_for_cfg, draw_clean_top_bar,
     draw_d2d_text, draw_top_bar_popover, is_dock_surface_transparent,
