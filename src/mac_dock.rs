@@ -159,38 +159,53 @@ use crate::theme::ThemePalette;
 
 pub const MAC_DOCK_WND_CLASS: PCWSTR = w!("AutumnMacDockWnd");
 
+#[cfg(test)]
 const IDM_DOCK_FOCUS: usize = 4101;
 const IDM_DOCK_NEW_INST: usize = 4102;
+#[cfg(test)]
 const IDM_DOCK_MINIMIZE: usize = 4103;
 const IDM_DOCK_MAX_RESTORE: usize = 4104;
+#[cfg(test)]
 const IDM_DOCK_CLOSE_WIN: usize = 4105;
 const IDM_DOCK_PIN_TOGGLE: usize = 4106;
+#[cfg(test)]
 const IDM_DOCK_START_PIN: usize = 4107;
 const IDM_DOCK_RUN_ADMIN: usize = 4108;
+#[cfg(test)]
 const IDM_DOCK_OPEN_LOC: usize = 4109;
 const IDM_DOCK_PROPERTIES: usize = 4110;
+#[cfg(test)]
 const IDM_DOCK_MORE_SHELL: usize = 4111;
 const IDM_DOCK_EMPTY_TRASH: usize = 4112;
 const IDM_DOCK_SETTINGS: usize = 4113;
+#[cfg(test)]
 const IDM_DOCK_WIN_TB_SETTINGS: usize = 4114;
 const IDM_DOCK_EXIT_DOCK: usize = 4115;
 const IDM_DOCK_TASKMGR: usize = 4116;
 const IDM_DOCK_SHOW_DESKTOP: usize = 4117;
 const IDM_DOCK_EXPLORER: usize = 4118;
+#[cfg(test)]
 const IDM_DOCK_RESTORE_ALL: usize = 4119;
 const IDM_DOCK_EDGE_BOTTOM: usize = 4120;
+#[cfg(test)]
 const IDM_DOCK_EDGE_TOP: usize = 4126;
 const IDM_DOCK_EDGE_LEFT: usize = 4121;
+#[cfg(test)]
 const IDM_DOCK_EDGE_RIGHT: usize = 4122;
 const IDM_DOCK_HIDE_HOVER: usize = 4124;
+#[cfg(test)]
 const IDM_DOCK_HIDE_ALWAYS: usize = 4125;
 const IDM_DOCK_HIDE_STEALTH: usize = 4134;
+#[cfg(test)]
 const IDM_DOCK_DATETIME: usize = 4127;
 const IDM_DOCK_TRAY_VOL_MIXER: usize = 4128;
+#[cfg(test)]
 const IDM_DOCK_TRAY_SOUND: usize = 4129;
 const IDM_DOCK_TRAY_NET: usize = 4130;
+#[cfg(test)]
 const IDM_DOCK_TRAY_POWER: usize = 4131;
 const IDM_DOCK_TRAY_MUTE: usize = 4132;
+#[cfg(test)]
 const IDM_DOCK_TRAY_NATIVE_QS: usize = 4154;
 const IDM_CLEAN_TOPBAR_TOGGLE: usize = 4170;
 const IDM_CLEAN_TOPBAR_TOP: usize = 4171;
@@ -200,12 +215,16 @@ const IDM_CLEAN_TOPBAR_FULL: usize = 4174;
 const IDM_CLEAN_TOPBAR_FLOAT: usize = 4175;
 const IDM_CLEAN_TOPBAR_DESK_ONLY: usize = 4176;
 const IDM_CLEAN_TOPBAR_STACKED: usize = 4177;
+#[cfg(test)]
 const IDM_DOCK_ICON_SIZE_BASE: usize = 4180;
 const DOCK_ICON_SIZE_PRESETS: [u8; 8] = [24, 32, 36, 44, 48, 64, 80, 96];
+#[cfg(test)]
 const IDM_DOCK_ADD_SPACER: usize = 4137;
 const IDM_DOCK_ADD_SPACER_BEFORE: usize = 4138;
+#[cfg(test)]
 const IDM_DOCK_ADD_SPACER_AFTER: usize = 4139;
 const IDM_DOCK_REMOVE_SPACER: usize = 4158;
+#[cfg(test)]
 const IDM_DOCK_CLEAR_SPACERS: usize = 4159;
 
 const IDM_WINX_APPS: usize = 4140;
@@ -223,66 +242,93 @@ const IDM_WINX_SEARCH: usize = 4151;
 const IDM_WINX_RUN: usize = 4152;
 const IDM_WINX_LOCK: usize = 4153;
 
+#[cfg(test)]
 const IDM_WIN_SWITCH_BASE: usize = 4200;
 
 // Phase 6: Modular Per-Widget Context Menu Command IDs (4500..4799)
+#[cfg(test)]
 const IDM_W_RESET_ALL: usize = 4500;
 const IDM_W_SHELF_LAYOUT_INHERIT: usize = 4501;
+#[cfg(test)]
 const IDM_W_SHELF_LAYOUT_BASE: usize = 4502;
 const IDM_W_SHELF_SHAPE_INHERIT: usize = 4510;
+#[cfg(test)]
 const IDM_W_SHELF_SHAPE_BASE: usize = 4511;
 
 const IDM_W_APPS_CARD_BASE: usize = 4520;
+#[cfg(test)]
 const IDM_W_APPS_IND_INHERIT: usize = 4530;
 const IDM_W_APPS_IND_BASE: usize = 4531;
+#[cfg(test)]
 const IDM_W_APPS_DIV_BASE: usize = 4545;
 const IDM_W_APPS_LBL_BASE: usize = 4555;
+#[cfg(test)]
 const IDM_W_APPS_BRAND_GLOW: usize = 4565;
 const IDM_W_APPS_COUNT_BADGE: usize = 4566;
+#[cfg(test)]
 const IDM_W_APPS_RESET: usize = 4569;
 
 const IDM_W_CLOCK_ENG_BASE: usize = 4570;
+#[cfg(test)]
 const IDM_W_CLOCK_SECONDS: usize = 4580;
 const IDM_W_CLOCK_DATE: usize = 4581;
+#[cfg(test)]
 const IDM_W_CLOCK_24H_TOGGLE: usize = 4582;
 const IDM_W_CLOCK_WHEEL_BASE: usize = 4585;
+#[cfg(test)]
 const IDM_W_CLOCK_RESET: usize = 4589;
 
 const IDM_W_TRAY_AUD_BASE: usize = 4590;
+#[cfg(test)]
 const IDM_W_TRAY_BAT_BASE: usize = 4600;
 const IDM_W_TRAY_NET_BASE: usize = 4610;
+#[cfg(test)]
 const IDM_W_TRAY_RESET: usize = 4619;
 
 const IDM_W_HUD_MODE_BASE: usize = 4620;
+#[cfg(test)]
 const IDM_W_HUD_SHAPE_BASE: usize = 4625;
 const IDM_W_HUD_CONTENT_BASE: usize = 4630;
+#[cfg(test)]
 const IDM_W_HUD_MARQUEE: usize = 4635;
 const IDM_W_HUD_RESET: usize = 4639;
 
+#[cfg(test)]
 const IDM_W_UTIL_START_BASE: usize = 4640;
 const IDM_W_UTIL_TOGGLE_START: usize = 4650;
+#[cfg(test)]
 const IDM_W_UTIL_TOGGLE_SEARCH: usize = 4651;
 const IDM_W_UTIL_TOGGLE_TASKVIEW: usize = 4652;
+#[cfg(test)]
 const IDM_W_UTIL_TOGGLE_TRASH: usize = 4653;
 const IDM_W_UTIL_TOGGLE_STUDIO: usize = 4654;
+#[cfg(test)]
 const IDM_W_UTIL_TOGGLE_SLIVER: usize = 4655;
 
 const IDM_W_CLOCK_TIME: usize = 4660;
+#[cfg(test)]
 const IDM_W_CLOCK_WEEKDAY: usize = 4661;
 const IDM_W_CLOCK_CARD_BASE: usize = 4670;
+#[cfg(test)]
 const IDM_W_TRAY_CARD_BASE: usize = 4680;
 const IDM_W_TRAY_TOGGLE_HIDDEN: usize = 4690;
+#[cfg(test)]
 const IDM_W_TRAY_TOGGLE_ICONS: usize = 4691;
 const IDM_W_TRAY_TOGGLE_NET: usize = 4692;
+#[cfg(test)]
 const IDM_W_TRAY_TOGGLE_AUDIO: usize = 4693;
 const IDM_W_TRAY_TOGGLE_BATTERY: usize = 4694;
+#[cfg(test)]
 const IDM_W_TRAY_TOGGLE_EMOJI: usize = 4695;
 const IDM_W_TRAY_TOGGLE_INPUT: usize = 4696;
 
+#[cfg(test)]
 const IDM_W_THEME_SHELF_BASE: usize = 5000;
 const IDM_W_THEME_APPS_BASE: usize = 5100;
+#[cfg(test)]
 const IDM_W_THEME_CLOCK_BASE: usize = 5200;
 const IDM_W_THEME_TRAY_BASE: usize = 5300;
+#[cfg(test)]
 const IDM_W_THEME_HUD_BASE: usize = 5400;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -801,6 +847,7 @@ impl DockMonitorPane {
         self.hover_mix = 0.0;
     }
 
+#[cfg(test)]
     fn hit_slot_at_client(&self, lx: f32, ly: f32) -> Option<usize> {
         pick_topmost_dock_slot_hit(&self.layout, self.hovered_idx, lx, ly)
     }
@@ -10592,6 +10639,7 @@ fn trigger_start_menu() {
     }
 }
 
+#[cfg(test)]
 const VERTICAL_TOOLTIP_DWELL_MS: u64 = 110;
 
 #[inline]
@@ -10806,6 +10854,7 @@ unsafe fn find_tray_overflow_hwnd(only_open: bool) -> HWND {
     HWND::default()
 }
 
+#[cfg(test)]
 pub fn compute_tray_overflow_pos(
     anchor_rect: RECT,
     edge: MacDockEdge,
@@ -14759,11 +14808,14 @@ pub(crate) fn compute_dock_glass_menu_theme(cfg: &AppConfig) -> crate::glass_men
     }
 }
 
+#[cfg(test)]
 static EMOJI_PANEL_SUMMONING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
+#[cfg(test)]
 static EMOJI_PANEL_LAST_CLICK_MS: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
+#[cfg(test)]
 unsafe fn find_visible_process_flyout_hwnd(target_exe_lower: &str, max_w: i32, max_h: i32) -> HWND {
     struct SearchCtx<'a> {
         exe_lower: &'a str,
@@ -14914,6 +14966,7 @@ fn toggle_anchored_emoji_panel(anchor_rect: RECT, edge: MacDockEdge) {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg(test)]
 struct InstalledKeyboardLayout {
     hkl: isize,
     lang_code: String,
@@ -14921,6 +14974,7 @@ struct InstalledKeyboardLayout {
     display_name: String,
 }
 
+#[cfg(test)]
 impl InstalledKeyboardLayout {
     fn badge_tag(&self) -> String {
         if self.region_code.is_empty() {
@@ -14932,6 +14986,7 @@ impl InstalledKeyboardLayout {
 }
 
 #[cfg(not(test))]
+#[cfg(test)]
 unsafe fn locale_info_string(lcid: u32, lctype: u32) -> String {
     use windows::Win32::Globalization::GetLocaleInfoW;
     let mut buf = [0u16; 96];
@@ -14945,6 +15000,7 @@ unsafe fn locale_info_string(lcid: u32, lctype: u32) -> String {
     }
 }
 
+#[cfg(test)]
 fn format_lang_tag_from_lcid(lang_id: u32) -> (String, String, String) {
     #[cfg(not(test))]
     unsafe {
@@ -15291,6 +15347,7 @@ unsafe fn open_file_location(target: &str) {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg(test)]
 struct AppMenuTargets {
     launch_target: String,
     pin_target: String,
@@ -15300,6 +15357,7 @@ struct AppMenuTargets {
     start_shortcut_exists: bool,
 }
 
+#[cfg(test)]
 fn is_browser_proxy_or_host_exe(path: &str) -> bool {
     let fname = Path::new(path.trim())
         .file_name()
@@ -15318,6 +15376,7 @@ fn is_browser_proxy_or_host_exe(path: &str) -> bool {
     )
 }
 
+#[cfg(test)]
 fn is_uwp_or_pwa_aumid(aumid: &str) -> bool {
     let t = aumid.trim();
     if t.is_empty() {
@@ -17480,6 +17539,7 @@ unsafe fn draw_tray_cluster(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg(test)]
 struct TrayClusterPoints {
     wifi: Option<(f32, f32)>,
     speaker: (f32, f32),
