@@ -302,7 +302,7 @@ fn collect_monitor_lines() -> Vec<String> {
 fn build_support_report(cfg: &AppConfig, game_mode_active: bool) -> String {
     let mut out = String::with_capacity(8192);
     out.push_str("====================================================================\n");
-    out.push_str("AutumnDeck Diagnostic & Support Bundle (User Paths Sanitized)\n");
+    out.push_str("AutumnBar Diagnostic & Support Bundle (User Paths Sanitized)\n");
     out.push_str("====================================================================\n\n");
 
     let exe_path = std::env::current_exe().unwrap_or_default();

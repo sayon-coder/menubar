@@ -1,6 +1,6 @@
 #include <winver.h>
 
-1 ICON "AutumnDeck.ico"
+1 ICON "AutumnBar.ico"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION 2,2,1,0
@@ -15,13 +15,13 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName", "AutumnDeck"
-            VALUE "FileDescription", "AutumnDeck Recovery Helper"
+            VALUE "CompanyName", "AutumnBar"
+            VALUE "FileDescription", "AutumnBar Recovery Helper"
             VALUE "FileVersion", "2.2.1.0"
             VALUE "InternalName", "AutumnWatchdog"
             VALUE "LegalCopyright", "Copyright (C) 2026 AutumnDeck"
             VALUE "OriginalFilename", "AutumnWatchdog.exe"
-            VALUE "ProductName", "AutumnDeck Recovery Helper"
+            VALUE "ProductName", "AutumnBar Recovery Helper"
             VALUE "ProductVersion", "2.2.1.0"
         END
     END

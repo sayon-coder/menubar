@@ -14,6 +14,6 @@ fn emit_bin_res(bin: &str, res: &str) {
 }
 
 fn main() {
-    emit_bin_res("AutumnDeck", "assets/AutumnDeck.res");
+    emit_bin_res("AutumnBar", "assets/AutumnBar.res");
     emit_bin_res("AutumnWatchdog", "assets/AutumnWatchdog.res");
 }

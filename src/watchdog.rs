@@ -66,9 +66,15 @@ fn main() {
             }
             let mut restarted = false;
             if need_explorer {
-                // Delegate first to `AutumnDeck.exe --restore` if present so full refit/repair runs,
-                // otherwise restart Explorer directly in-process.
-                let main_exe = exe_dir().join("AutumnDeck.exe");
+                // Delegate to the current AutumnBar executable first; retain the legacy path
+                // for older AutumnDeck installations that have not been upgraded in place.
+                let current_main = exe_dir().join("AutumnBar.exe");
+                let legacy_main = exe_dir().join("AutumnDeck.exe");
+                let main_exe = if Path::new(&current_main).is_file() {
+                    current_main
+                } else {
+                    legacy_main
+                };
                 if Path::new(&main_exe).is_file() {
                     let ok = std::process::Command::new(&main_exe)
                         .arg("--restore")

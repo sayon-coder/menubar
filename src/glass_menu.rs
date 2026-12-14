@@ -1,4 +1,4 @@
-//! Modern Direct2D Frosted Liquid Glass Context Menu for AutumnDeck Dock & Top Bar.
+//! Modern Direct2D Frosted Liquid Glass Context Menu for AutumnBar.
 //!
 //! Replaces plain white Win32 `TrackPopupMenu` sheets with a theme-matched, DPI-aware,
 //! rounded-corner glass menu featuring crisp vector glyphs, accent hover pills, red destructive

@@ -369,7 +369,7 @@ fn build_watchdog_target(exe_dir: &std::path::Path, ppid: u32, portable: bool) -
         };
         (helper, args)
     } else {
-        let self_exe = exe_dir.join("AutumnDeck.exe");
+        let self_exe = exe_dir.join("AutumnBar.exe");
         let args = if portable {
             vec!["--portable".to_string(), "--watchdog".to_string(), ppid_s]
         } else {
@@ -2143,7 +2143,7 @@ fn remove_tray_icon(hwnd: HWND) {
 
 fn build_nid(hwnd: HWND, icon: HICON, hidden: bool, cfg: &AppConfig) -> NOTIFYICONDATAW {
     let tip = format!(
-        "AutumnDeck Studio • {} • {}",
+        "AutumnBar • {} • {}",
         cfg.pill_mode.label(),
         if hidden { "Hidden" } else { "Visible" }
     );
@@ -2346,17 +2346,17 @@ mod tests {
 
     #[test]
     fn watchdog_target_prefers_helper_binary_and_falls_back_cleanly() {
-        let dir = std::env::temp_dir().join(format!("autumndeck_wd_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("autumnbar_wd_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::create_dir_all(&dir);
 
         // Without AutumnWatchdog.exe beside AutumnDeck.exe, falls back to self --watchdog
         let (exe_fb, args_fb) = build_watchdog_target(&dir, 4242, false);
-        assert_eq!(exe_fb, dir.join("AutumnDeck.exe"));
+        assert_eq!(exe_fb, dir.join("AutumnBar.exe"));
         assert_eq!(args_fb, vec!["--watchdog", "4242"]);
 
         let (exe_fb_p, args_fb_p) = build_watchdog_target(&dir, 4242, true);
-        assert_eq!(exe_fb_p, dir.join("AutumnDeck.exe"));
+        assert_eq!(exe_fb_p, dir.join("AutumnBar.exe"));
         assert_eq!(args_fb_p, vec!["--portable", "--watchdog", "4242"]);
 
         // When AutumnWatchdog.exe exists beside AutumnDeck.exe, uses isolated helper binary
@@ -2411,14 +2411,14 @@ mod tests {
     #[test]
     fn issue16_minimized_cli_and_duplicate_startup_suppression() {
         assert!(is_minimized_cli_flag(&[
-            "AutumnDeck.exe".into(),
+            "AutumnBar.exe".into(),
             "--minimized".into()
         ]));
         assert!(is_minimized_cli_flag(&[
-            "AutumnDeck.exe".into(),
+            "AutumnBar.exe".into(),
             "--start-minimized".into()
         ]));
-        assert!(!is_minimized_cli_flag(&["AutumnDeck.exe".into()]));
+        assert!(!is_minimized_cli_flag(&["AutumnBar.exe".into()]));
 
         // First run shows the menu bar; Settings opens only when explicitly requested.
         assert!(!should_open_settings_on_deferred_init(true, false));

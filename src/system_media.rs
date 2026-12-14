@@ -572,7 +572,7 @@ fn to_wide(s: &str) -> Vec<u16> {
 }
 
 /// Gently defers non-essential WinRT/WASAPI worker initialization during the first 90s of Windows
-/// boot so AutumnDeck never contends with Explorer, Audio Service, or logon startup tasks.
+/// boot so AutumnBar never contends with Explorer, Audio Service, or logon startup tasks.
 fn defer_on_fresh_boot(stop: &AtomicBool) {
     if unsafe { GetTickCount64() } >= 90_000 {
         return;

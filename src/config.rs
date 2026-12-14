@@ -4305,7 +4305,7 @@ pub fn enable_portable_mode_in(
     fs::create_dir_all(&dst_data_dir)
         .map_err(|e| format!("Cannot create portable Data folder: {}", e))?;
     let marker = exe_dir.join("portable.txt");
-    let marker_body = "AutumnDeck Portable Mode\r\nKeep this file beside AutumnDeck.exe to store all settings, themes, wallpapers, backups, and diagnostics inside .\\Data\\ with zero Windows Registry entries.\r\n";
+    let marker_body = "AutumnBar Portable Mode\r\nKeep this file beside AutumnBar.exe to keep settings, themes, backups, and diagnostics in the adjacent .\\Data\\ directory.\r\n";
     fs::write(&marker, marker_body)
         .map_err(|e| format!("Cannot write portable.txt (folder may be read-only): {}", e))?;
     migrate_data_tree(src_data_dir, &dst_data_dir, cfg)?;
@@ -6160,10 +6160,10 @@ mod tests {
         assert!(cli_port);
         assert_eq!(cli_dir, exe_dir.join("Data"));
 
-        // Presence of portable.txt beside AutumnDeck.exe automatically activates Portable Mode
+        // Presence of portable.txt beside AutumnBar.exe automatically activates Portable Mode
         let dst_dir = exe_dir.join("Data");
         fs::create_dir_all(&dst_dir).unwrap();
-        fs::write(exe_dir.join("portable.txt"), "AutumnDeck Portable Mode\r\n").unwrap();
+        fs::write(exe_dir.join("portable.txt"), "AutumnBar Portable Mode\r\n").unwrap();
         let (auto_dir, auto_port) =
             resolve_app_data_dir(Some(&exe_dir), false, Some(&fake_appdata));
         assert!(auto_port);
@@ -6262,7 +6262,7 @@ mod tests {
         // MSIX / WindowsApps startup registration MUST use explorer.exe shell:AppsFolder\<PFN>!AutumnDeck
         // instead of raw C:\Program Files\WindowsApps\... paths (which throw permission popups!).
         let winapps_exe = Path::new(
-            r"C:\Program Files\WindowsApps\AutumnDeck.AutumnDeck_1.7.0.0_x64__gd1qqzaw1wjw0\AutumnDeck.exe",
+            r"C:\Program Files\WindowsApps\AutumnDeck.AutumnDeck_1.7.0.0_x64__gd1qqzaw1wjw0\AutumnBar.exe",
         );
         let (run_v, cmd_v, args_v, wd_v) =
             build_startup_launch_spec(winapps_exe, Some("AutumnDeck.AutumnDeck_gd1qqzaw1wjw0"));
@@ -6277,18 +6277,18 @@ mod tests {
         );
         assert!(wd_v.is_none());
 
-        let normal_exe = Path::new(r"C:\Program Files\AutumnDeck\AutumnDeck.exe");
+        let normal_exe = Path::new(r"C:\Program Files\AutumnDeck\AutumnBar.exe");
         let (n_run, n_cmd, n_args, n_wd) = build_startup_launch_spec(normal_exe, None);
-        assert_eq!(n_run, r#""C:\Program Files\AutumnDeck\AutumnDeck.exe""#);
-        assert_eq!(n_cmd, r"C:\Program Files\AutumnDeck\AutumnDeck.exe");
+        assert_eq!(n_run, r#""C:\Program Files\AutumnDeck\AutumnBar.exe""#);
+        assert_eq!(n_cmd, r"C:\Program Files\AutumnDeck\AutumnBar.exe");
         assert!(n_args.is_none());
         assert_eq!(n_wd.as_deref(), Some(r"C:\Program Files\AutumnDeck"));
 
         // With start_minimized=true, desktop startup spec includes --minimized in Run & Task Scheduler
         let (m_run, m_cmd, m_args, _) =
             build_startup_launch_spec_with_minimized(normal_exe, None, true);
-        assert_eq!(m_run, r#""C:\Program Files\AutumnDeck\AutumnDeck.exe" --minimized"#);
-        assert_eq!(m_cmd, r"C:\Program Files\AutumnDeck\AutumnDeck.exe");
+        assert_eq!(m_run, r#""C:\Program Files\AutumnDeck\AutumnBar.exe" --minimized"#);
+        assert_eq!(m_cmd, r"C:\Program Files\AutumnDeck\AutumnBar.exe");
         assert_eq!(m_args.as_deref(), Some("--minimized"));
 
         let mut sm_cfg = AppConfig::default();
